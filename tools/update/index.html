@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Wolfy · Firmware update</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100svh;display:grid;place-items:center;background:#051612;color:#effff7;font:1rem/1.5 system-ui,sans-serif}
+main{width:min(32rem,94vw);padding:clamp(1.2rem,4vw,2rem);background:#0b241e;border:1px solid #285745;border-radius:20px}
+header{display:flex;align-items:center;gap:.75rem;color:#6df6ae;font-weight:700;letter-spacing:.14em}
+h1{font-size:1.9rem;letter-spacing:-.04em;margin:1.5rem 0 .4rem}
+p{margin:0 0 1.5rem;color:#bbd5c9}
+input,button,progress{width:100%;border-radius:.7rem;font:inherit;accent-color:#6df6ae}
+input{padding:1rem .75rem;border:1px dashed #578b75;background:#061b15}
+input::file-selector-button{border:0;border-radius:.35rem;background:#20473a;color:white;padding:.55rem;margin-right:.6rem}
+button{border:0;background:#6df6ae;color:#05291e;font-weight:700;padding:.85rem;cursor:pointer}
+button:disabled{opacity:.55;cursor:default}
+output{display:block;margin:1rem 0;color:#cbefde}
+</style>
+<main>
+<header><svg width="36" height="32" viewBox="0 0 36 32" aria-hidden="true">
+<path fill="currentColor" d="M1 1L12 8 18 7 24 8 35 1 32 19 23 25 21 30H15L13 25 4 19Z"/>
+<path fill="#0b241e" d="M7 14L15 17 13 19 9 18ZM29 14L21 17 23 19 27 18ZM15 25H21L18 28Z"/>
+</svg>WOLFY</header>
+<h1>Firmware update</h1>
+<p>Choose a signed .wup file for Arduino Nesso N1. To transfer it, open Update on Wolfy and select Start USB. Confirm Install on the device after verification.</p>
+<input aria-label="Signed firmware" type="file" accept=".wup">
+<output aria-live="polite">Verification works offline. No device required.</output>
+<progress hidden aria-label="Transfer progress" value="0" max="1"></progress>
+<button id="send" disabled>Choose USB port and send</button>
+<button id="stop" hidden>Stop transfer</button>
+</main>
+<script src="package.js"></script>
+<script src="serial.js"></script>
+<script>
+"use strict";
+const file = document.querySelector("input"), result = document.querySelector("output");
+const progress = document.querySelector("progress");
+const send = document.querySelector("#send"), stop = document.querySelector("#stop");
+let verified;
+
+file.onchange = async () => {
+  verified = undefined;
+  send.disabled = file.disabled = true;
+  progress.hidden = true;
+  try {
+    const input = file.files[0];
+    if (!input || input.size > Firmware.limit + 128) throw new Error("Choose a valid .wup file.");
+    const bytes = new Uint8Array(await input.arrayBuffer());
+    const version = await Firmware.verify(bytes);
+    verified = bytes;
+    result.textContent = "Verified Nesso N1 release " + version + "." +
+      (navigator.serial ? " Wolfy accepts newer releases only." : " Use a Web Serial browser to send.");
+    send.disabled = !navigator.serial;
+  } catch (error) {
+    result.textContent = error.message;
+  } finally {
+    file.disabled = false;
+  }
+};
+
+send.onclick = async () => {
+  if (!verified || send.disabled) return;
+  file.disabled = send.disabled = true;
+  const controller = new AbortController();
+  try {
+    const port = await navigator.serial.requestPort();
+    result.textContent = "Keep Wolfy connected while it checks the image.";
+    progress.value = 0;
+    progress.hidden = stop.hidden = false;
+    send.hidden = true;
+    stop.onclick = () => controller.abort(new Error("Stopped. Select Cancel on Wolfy."));
+    await stageFirmware(port, verified, controller.signal, fraction => progress.value = fraction);
+    result.textContent = "Verified on Wolfy. Select Install or Cancel on the device within 30 seconds.";
+  } catch (error) {
+    result.textContent = error.message;
+  } finally {
+    stop.hidden = true;
+    send.hidden = send.disabled = file.disabled = false;
+  }
+};
+</script>
+</html>
