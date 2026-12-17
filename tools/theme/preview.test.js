@@ -12,8 +12,8 @@ const art = Array.from({ length: 24 }, (_, i) => i);
 
 const names = ["Remote", "Level", "Battery", "Wolfy", "Ports", "Nearby", "Radios", "Themes",
   "System", "Focus", "Motion", "Games", "Scope", "Sensors", "Air Mouse", "Media", "Walkie",
-  "Library", "Update", "Music"];
-const counts = [4, 2, 0, 3, 4, 2, 4, 3, 0, 5, 2, 3, 3, 3, 3, 4, 8, 4, 2, 11];
+  "Library", "Update", "Music", "FSK"];
+const counts = [4, 2, 0, 3, 4, 2, 4, 3, 0, 5, 2, 3, 3, 3, 3, 4, 8, 4, 2, 11, 6];
 const pages = Math.ceil(names.length / 4);
 
 function render(device, selected = theme) {
@@ -355,6 +355,13 @@ test("representative examples use the firmware control positions and local state
   tap(70, 110, "Add B");
   tap(130, 110, "ReadyB");
   tap(10, 78, "LoRa TX locked");
+  open("FSK");
+  tap(100, 80, "B > A");
+  tap(180, 80, "Pair 2");
+  tap(20, 80, "Demo RX  TX locked");
+  tap(20, 115, "In 42    Out 1");
+  tap(200, 115, "Demo RX  TX locked");
+  tap(20, 80, "In -    Out 0");
   open("Library");
   tap(190, 95, "Night");
   tap(45, 120, "Demo: restore settings?");

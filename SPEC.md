@@ -41,6 +41,7 @@ or computer. The proposed release outcomes are listed below.
 | Library | Manage themes and settings | Select a valid slot or back up and restore settings over USB |
 | Update | Install a signed build | Stage a newer version over USB and select it for boot only with local approval |
 | Music | Compose an eight-beat melody | Edit notes and rests, set a tempo and follow playback even when muted |
+| FSK | Read a byte from an owned peer | Receive a matching GFSK frame and ignore duplicates during the session |
 
 Remote is the proposed headline tool. It needs one known appliance and a
 verified set of infrared commands. If no appliance is available, the first
@@ -68,7 +69,8 @@ left of Remote, Level and Battery on the first page. By default the next page ho
 Ports, Nearby, Radios and Themes. Each additional page holds up to four
 tools in a two-by-two grid. Page three starts with System, Focus, Motion
 and Games. Page four has Scope, Sensors, Air Mouse and Media. The fifth
-page has Walkie, Library, Update and Music. Advancing again returns to page one.
+page has Walkie, Library, Update and Music. Page six starts with FSK.
+Advancing again returns to page one.
 The Evergreen theme uses mint highlights, ivory text and a dark pine background.
 An outline marks the selection.
 
@@ -268,6 +270,10 @@ radio compatibility and power use still need hardware checks.
   60–180 BPM in RAM. Play once at the saved volume, showing each beat
   even when muted. Stop on request, exit, blanking or buzzer failure.
   Keep the draft until restart. Studio simulates the beats silently.
+- [FSK](docs/fsk.md) listens for one-byte values from an owned peer for
+  up to 60 seconds. Stop on exit, blanking or device failure. Require a
+  reviewed region, verified hardware and explicit antenna confirmation
+  before any send. Leave transmission locked by default.
 
 ## 5. Power and firmware design
 

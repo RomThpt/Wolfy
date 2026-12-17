@@ -19,7 +19,8 @@ class Toolbox {
                                media.active(), media.ready(), native.get<FocusApp>().active(),
                                native.get<GamesApp>().active(), native.get<WalkieApp>().active(),
                                library.active(), library.reviewing(), native.get<UpdateApp>().state(),
-                               native.get<MusicApp>().active());
+                               native.get<MusicApp>().active(), native.get<FskApp>().active(),
+                               native.get<FskApp>().antenna());
     }
 
 public:
@@ -50,12 +51,14 @@ public:
             native.get<MediaApp>().active()) return "BLE";
         if (radios.mode() == RadioMode::LoRa) return "LoRa";
         if (radios.mode() == RadioMode::Ieee) return "802.15.4";
+        if (native.get<FskApp>().active()) return "FSK";
         return "Off";
     }
 
     bool stopping() const {
         return nearby.stopping() || radios.stopping() || themes.stopping() ||
-               native.get<AirMouseApp>().stopping() || native.get<MediaApp>().stopping();
+               native.get<AirMouseApp>().stopping() || native.get<MediaApp>().stopping() ||
+               native.get<FskApp>().stopping();
     }
 
     template<class Devices>
@@ -74,6 +77,7 @@ public:
         const bool retry = stopping();
         native.get<AirMouseApp>().retry(devices.hid);
         native.get<MediaApp>().retry(devices.hid);
+        native.get<FskApp>().retry(devices.fsk);
         const auto previousShare = nearby.mode();
         const auto previousRadio = radios.mode();
         const auto previousTheme = themes.mode();

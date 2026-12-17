@@ -88,6 +88,11 @@ struct Fixture {
         int percent() const { return 0; }
         uint32_t release() const { return 2; }
     } updates;
+    struct Fsk : Device {
+        bool start() { ++starts; return true; }
+        FskRead read(FskPacket&) { return FskRead::Idle; }
+        bool send(const FskPacket&, bool) { assert(false); return false; }
+    } fsk;
     WalkieDevice walkie;
     DailyMotionSample dailyMotion;
     int reads = 0;
@@ -905,7 +910,7 @@ void hidLifecycle() {
     f.poll(30250);
     f.tap(30260, 10, 10);
     for (int i = 0; i < Navigation::pageCount && f.app.navigation.pageIndex() != 1; ++i)
-        f.tap(30270 + 10 * i, 125, 10);
+        f.tap(30266 + 6 * i, 125, 10);
     assert(f.app.navigation.pageIndex() == 1);
     f.tap(30300, 50, 110);
     f.tap(30310, 190, 50, false);
@@ -1003,7 +1008,43 @@ void librarySession() {
     assert(!library.active() && f.config.cancels == 2);
 }
 
+void fskLifecycle() {
+    Fixture f;
+    auto& app = f.open<FskApp>();
+    assert(f.app.navigation.nativeIndex() + Navigation::firstNative == 20);
+    assert(!app.active() && !f.fsk.starts);
+    f.poll(70, {false, false, true, 20, 80});
+    f.poll(75, {false, false, true, 100, 80});
+    f.poll(80);
+    assert(!f.fsk.starts);
+    f.poll(85, {false, true});
+    f.poll(90);
+    assert(app.active() && !std::strcmp(f.app.toolbox.radioStatus(), "FSK"));
+    f.fsk.stopOk = false;
+    f.poll(30090);
+    assert(!app.active() && f.fsk.stops == 1 && f.app.toolbox.stopping());
+    f.poll(30091);
+    assert(f.fsk.stops == 2);
+    f.poll(30100, {false, false, true, 20, 80});
+    f.poll(30105);
+    assert(!app.active() && f.fsk.starts == 1);
+    f.tap(30120, 10, 10);
+    for (int i = 0; i < Navigation::pageCount && f.app.navigation.pageIndex() != 1; ++i)
+        f.tap(30130 + i * 10, 125, 10);
+    f.tap(30150, 50, 110);
+    assert(f.app.navigation.screen() == Screen::Radios);
+    const Input start{false, false, true, 190, 50};
+    f.poll(30160, start);
+    f.fsk.stopOk = true;
+    f.poll(30165, start);
+    f.poll(30170);
+    assert(!f.app.toolbox.stopping() && !f.radios.starts);
+    f.tap(30180, 190, 50);
+    assert(f.radios.starts == 1);
+}
+
 int main() {
+    fskLifecycle();
     offlineEntry();
     musicSession();
     librarySession();

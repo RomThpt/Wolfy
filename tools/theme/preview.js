@@ -38,7 +38,10 @@ const Preview = (() => {
       labels: ["A", "B", "USB", "Confirm"] },
     { name: "Update", buttons: [[4, 91, 112, 40], [124, 91, 112, 40]], labels: ["Start USB", "Install"] },
     { name: "Music", buttons: [...music, [4, 100, 57, 31], [65, 100, 42, 31], [194, 100, 42, 31]],
-      labels: ["Play", "-10", "+10"] }
+      labels: ["Play", "-10", "+10"] },
+    { name: "FSK", buttons: [[4, 70, 75, 29], [83, 70, 74, 29], [161, 70, 75, 29],
+      [4, 102, 75, 29], [83, 102, 74, 29], [161, 102, 75, 29]],
+      labels: ["Listen", "A > B", "Pair 1", "Byte +", "Ant?", "Send"] }
   ];
   const pages = Math.ceil(tools.length / 4);
   const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ 0123456789.?!";
@@ -106,6 +109,11 @@ const Preview = (() => {
           break;
         case "Library": if (running) labels[2] = "Cancel"; break;
         case "Update": if (running) labels[0] = "Cancel"; break;
+        case "FSK":
+          if (running) labels[0] = "Stop";
+          if (s.sideB) labels[1] = "B > A";
+          labels[2] = "Pair " + (s.pair || 1);
+          break;
         case "Music":
           if (running) labels[0] = "Stop";
           return [...this.melody.map(n => pitches[n]), ...labels];
@@ -220,6 +228,14 @@ const Preview = (() => {
         case "Wolfy":
           if (i === 2) this.sound = !this.sound;
           else return i === 0 ? "Happy" : "Howl";
+          break;
+        case "FSK":
+          if (i === 0) {
+            this.active = running ? -1 : 0;
+            s.byte = 0;
+          } else if (!running && i === 1) s.sideB = !s.sideB;
+          else if (!running && i === 2) s.pair = (s.pair || 1) % 16 + 1;
+          else if (running && i === 3) s.byte = (s.byte + 1) % 256;
           break;
         case "Music":
           if (i === 8 && this.melody.some(Boolean)) {
@@ -432,6 +448,7 @@ const Preview = (() => {
         let value = labels[i];
         if (name === "Library" && i < 2) value += "  " + (i ? "Night" : theme.name);
         const disabled = tool === 0 || value === "-" ||
+          (name === "FSK" && (i >= 4 || (i === 3 ? !running : i > 0 && running))) ||
           ((name === "Media" || name === "Air Mouse") && i > 0 && !(s.enabled || (running && i === 1))) ||
           (name === "Walkie" && i > 0 && !running) || (name === "Update" && i === 1 && !running) ||
           (name === "Library" && (i < 2 ? running : i === 3 && !running));
@@ -609,6 +626,10 @@ const Preview = (() => {
         label("LoRa TX locked", 120, 43, 1.5, accent);
         label("Local demo only", 120, 63, 1.5);
       }
+    }
+    if (name === "FSK") {
+      label(running ? "Demo RX  TX locked" : "Attach antenna  TX locked", 120, 41, 1, accent);
+      label("In " + (running ? "42" : "-") + "    Out " + (s.byte || 0), 120, 58, 1.5);
     }
     if (name === "Library") {
       label(running ? "Demo: restore settings?" : s.slot ? "Night" : theme.name, 120, 44, 1.5, accent);
