@@ -138,13 +138,67 @@ void drawTile(Canvas& c, int x, int y, int offset, int width) {
     }
 }
 
+// A v1 theme can fill the entire 80 px tile. Keep all animated marks
+// within that same tile, including on the direct display path.
+template<typename Canvas>
+void drawEffect(Canvas& c, int x, int y, Pose pose, int frame) {
+    constexpr uint8_t star[]{8, 8, 28, 127, 28, 8, 8};
+    constexpr uint8_t moon[]{28, 14, 7, 7, 71, 62, 28};
+    constexpr uint8_t spark[]{4, 8, 16, 8, 4, 8, 16};
+    constexpr uint8_t turn[]{8, 28, 63, 92, 72, 64, 62};
+    constexpr uint8_t tick[]{0, 64, 96, 49, 27, 14, 4};
+    constexpr uint8_t clock[]{127, 34, 20, 8, 20, 42, 127};
+    constexpr uint8_t crown[]{8, 73, 93, 127, 62, 0, 62};
+    constexpr uint8_t brush[]{96, 112, 56, 20, 14, 14, 7};
+    constexpr uint8_t drop[]{8, 8, 28, 62, 54, 62, 28};
+    const auto mark = [&](const uint8_t* rows, int left, int top, int ink) {
+        for (int j = 0; j < 7; ++j) {
+            for (int i = 0; i < 7; ++i) {
+                if (rows[j] & (1 << i))
+                    c.fillRect(x + left + 2 * i, y + top + 2 * j, 2, 2, color(ink));
+            }
+        }
+    };
+    const int bob = frame == 3 ? 2 : frame * 2;
+    switch (pose) {
+    case Pose::Shake:
+        mark(spark, frame % 2 * 4, 20, 5);
+        mark(spark, 66 - frame % 2 * 4, 20, 5);
+        break;
+    case Pose::Flip: mark(turn, 6 + frame * 18, 8 - bob, 5); break;
+    case Pose::Success: mark(tick, 56, 8 - bob, 5); break;
+    case Pose::Focus: mark(clock, 7, 6 + bob, 5); break;
+    case Pose::Win: mark(crown, 33, 5 - bob, 5); break;
+    case Pose::Paint: mark(brush, 58 - bob, 4 + bob, 4 + frame % 3); break;
+    case Pose::Miss: mark(drop, 60, 3 + frame * 5, 6); break;
+    case Pose::Meteor:
+        mark(star, 64 - frame * 19, 2 + frame * 5, 5);
+        mark(star, 55 - frame * 10, 4, 6);
+        break;
+    case Pose::Night:
+        mark(moon, 4, 4 + bob, 5);
+        mark(star, 32 + frame * 10, 1, 6);
+        mark(star, 65, 17 + bob, 4);
+        break;
+    default: break;
+    }
+}
+
 } // namespace detail
 
 template<typename Canvas>
 void drawSprite(Canvas& c, int x, int y, Pose pose, uint8_t frame) {
-    if (pose < Pose::Idle || pose > Pose::Run || frame >= 4) return;
-    const int id = detail::header()[detail::animations + int(pose) * 4 + frame];
+    if (frame >= 4) return;
+    auto base = pose;
+    if (pose >= Pose::Shake && pose <= Pose::Night) {
+        constexpr Pose bases[]{Pose::Run, Pose::Wake, Pose::Happy, Pose::Blink, Pose::Howl,
+                               Pose::Happy, Pose::Tired, Pose::Run, Pose::Doze};
+        base = bases[int(pose) - int(Pose::Shake)];
+    }
+    if (base < Pose::Idle || base > Pose::Run) return;
+    const int id = detail::header()[detail::animations + int(base) * 4 + frame];
     detail::drawTile(c, x, y, id * detail::spritePixels, 80);
+    if (base != pose) detail::drawEffect(c, x, y, pose, frame);
 }
 
 template<typename Canvas>
