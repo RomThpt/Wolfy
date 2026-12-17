@@ -10,7 +10,12 @@ The firmware prototype includes portable C++17 logic. Run `make check`
 with GNU Make and a C++17 compiler. This runs `make lint` and `make typecheck`
 as one warnings-as-errors syntax pass, then builds and runs each
 `tests/*.cpp` as a standalone host test in a temporary directory.
-Keep board validation separate from host results.
+Cross-compile the sketch with
+`arduino-cli compile -b esp32:esp32:arduino_nesso_n1 firmware/Wolfy`.
+See [README.md](README.md) for the tested versions. Keep board validation
+separate from host results. The shared Wire bus must stay active when leaving
+Level. Avoid the battery initialization helper when reading charge status
+because it changes charger settings.
 
 ## Agile development
 
