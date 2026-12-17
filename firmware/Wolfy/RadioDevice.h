@@ -105,10 +105,12 @@ private:
         }
         // M5GFX owns SPI2_HOST. Share its Arduino SPI lock, never begin/end the bus.
         uint8_t response[5];
-        if (bytes.size() > sizeof(response)) return false;
+        if (bytes.size() < (dbm ? 3u : 2u) || bytes.size() > sizeof(response)) return false;
         SPI.beginTransaction(SPISettings(2000000, MSBFIRST, SPI_MODE0));
         digitalWrite(LORA_CS, LOW);
-        SPI.transferBytes(bytes.begin(), response, bytes.size());
+        // The ESP32 bulk transfer reads whole words, even for short commands.
+        size_t i = 0;
+        for (auto byte : bytes) response[i++] = SPI.transfer(byte);
         digitalWrite(LORA_CS, HIGH);
         SPI.endTransaction();
         delayMicroseconds(2); // Allow BUSY to assert after NSS rises.
