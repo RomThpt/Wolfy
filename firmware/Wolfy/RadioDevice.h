@@ -26,8 +26,12 @@ public:
         // Even a partial MAC init may have powered up the RF front end.
         ieee_ = true;
         return esp_ieee802154_enable() == ESP_OK &&
-               esp_ieee802154_set_rx_when_idle(false) == ESP_OK &&
-               esp_ieee802154_set_channel(15) == ESP_OK;
+               esp_ieee802154_set_rx_when_idle(false) == ESP_OK;
+    }
+
+    bool setChannel(int channel) {
+        return ieee_ && channel >= Radios::firstChannel && channel <= Radios::lastChannel &&
+               esp_ieee802154_set_channel(channel) == ESP_OK;
     }
 
     bool read(int& dbm) {

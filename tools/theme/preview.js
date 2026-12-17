@@ -20,7 +20,8 @@ const Preview = (() => {
     { name: "Wolfy", buttons: rows, labels: ["Pet", "Howl", "Sound"] },
     { name: "Ports", buttons: grid, labels: ["Qwiic", "Grove", "HAT D2/D3", "USB stream"] },
     { name: "Nearby", buttons: pair, labels: ["Wi-Fi", "BLE"] },
-    { name: "Radios", buttons: pair, labels: ["LoRa", "802.15.4"] },
+    { name: "Radios", buttons: [three[0], three[2], three[1], [4, 35, 162, 96]],
+      labels: ["LoRa", "802.15.4", "Limit", "LoRa history"] },
     { name: "Themes", buttons: three, labels: ["USB", "Wi-Fi", "Reset"] },
     { name: "System", buttons: [], labels: [] },
     { name: "Focus", buttons: [...three, [4, 101, 79, 30], [87, 101, 79, 30]],
@@ -49,12 +50,22 @@ const Preview = (() => {
     -106, -108, -60, -43, -50, -67, -84, -92, -98, -104, -109, -108
   ];
 
+  function record(stats, dbm) {
+    stats.min = Math.min(stats.min ?? dbm, dbm);
+    stats.max = Math.max(stats.max ?? dbm, dbm);
+    stats.sum += dbm;
+    stats.count++;
+    stats.mean = -Math.round(-stats.sum / stats.count);
+  }
+
   class Device {
     tool = 0;
     open = false;
     focus = 0;
     active = -1;
     sound = false;
+    threshold = -80;
+    history = [];
     melody = Array(8).fill(0);
     bpm = 120;
     state = {};
@@ -65,7 +76,12 @@ const Preview = (() => {
       const s = this.state, running = this.active >= 0;
       switch (this.name) {
         case "Wolfy": labels[2] += this.sound ? " on" : " off"; break;
-        case "Nearby": case "Radios": case "Themes":
+        case "Radios":
+          if (running) labels[this.active] = "Stop";
+          labels[2] = s.energy ? "Channel " + s.energy.channel : "Limit " + this.threshold;
+          if (s.pulse) labels[3] = s.showPeaks ? "Statistics" : "Peaks";
+          break;
+        case "Nearby": case "Themes":
           if (running && this.active < 2) labels[this.active] = "Stop";
           break;
         case "Focus":
@@ -120,6 +136,7 @@ const Preview = (() => {
         if (!this.open) this.tool = (this.tool + 1) % tools.length;
         else if (this.rects.length) this.focus = (this.focus + 1) % this.rects.length;
       } else if (key === "back") {
+        this.archivePulse();
         this.open = false;
         this.active = -1;
         this.state = {};
@@ -138,8 +155,15 @@ const Preview = (() => {
       }
     }
 
+    archivePulse() {
+      const p = this.state.pulse;
+      if (!p) return;
+      this.history.unshift({ count: p.count, min: p.min, mean: p.mean, max: p.max });
+      if (this.history.length > 5) this.history.pop();
+    }
+
     get tickMs() {
-      if (this.state.pulse) return pulseMs;
+      if (this.state.pulse || this.state.energy) return pulseMs;
       if (this.state.beat !== undefined) return 60000 / this.bpm;
       return 0;
     }
@@ -153,14 +177,23 @@ const Preview = (() => {
         }
         return;
       }
-      const p = this.state.pulse;
-      if (!p) return;
-      if (p.count * pulseMs >= 60000) {
+      const { pulse: p, energy } = this.state;
+      const session = p || energy;
+      if (!session) return;
+      if (session.count * pulseMs >= 60000) {
+        this.archivePulse();
         this.active = -1;
         this.state = { timedOut: true };
         return;
       }
-      const dbm = readings[p.count++ % readings.length];
+      if (energy) {
+        const { channel, channels } = energy;
+        energy.dbm = -105 + (17 * channel + 3 * energy.count++) % 62;
+        record(channels[channel] ??= { sum: 0, count: 0 }, energy.dbm);
+        return;
+      }
+      const dbm = readings[p.count % readings.length];
+      record(p, dbm);
       let peak = false;
       if (p.trace.length >= 4) {
         const mean = p.trace.slice(-4).reduce((sum, sample) => sum + sample.dbm, 0) / 4;
@@ -199,10 +232,23 @@ const Preview = (() => {
           }
           break;
         case "Radios":
-          this.active = i === this.active ? -1 : i;
-          this.state = {};
-          if (this.active === 0) {
-            this.state.pulse = { count: 0, armed: true, alert: 0, peaks: [], trace: [] };
+          if (i === 2) {
+            if (s.energy) {
+              s.energy.channel = s.energy.channel === 26 ? 11 : s.energy.channel + 1;
+              s.energy.dbm = undefined;
+            } else this.threshold = this.threshold === -40 ? -120 : this.threshold + 5;
+          } else if (i === 3) {
+            if (s.pulse) s.showPeaks = !s.showPeaks;
+            else s.historyPage = ((s.historyPage || 0) + 1) % (this.history.length + 1);
+          } else {
+            this.archivePulse();
+            this.active = i === this.active ? -1 : i;
+            this.state = {};
+            if (this.active === 0) {
+              this.state.pulse = { count: 0, sum: 0, armed: true, alert: 0, peaks: [], trace: [] };
+            } else if (this.active === 1) {
+              this.state.energy = { count: 0, channel: 15, channels: {} };
+            }
             this.tick();
           }
           break;
@@ -306,6 +352,14 @@ const Preview = (() => {
       ctx.textBaseline = "middle";
       ctx.fillText(value, x, y, max);
     }
+    const high = s.pulse && s.pulse.trace.at(-1).dbm >= device.threshold;
+    function stats(values, y) {
+      ["Min", "Mean", "Max >"].forEach((name, i) => {
+        const x = 35 + 50 * i;
+        label(name, x, y + 5, 1, muted);
+        label(String([values?.min, values?.mean, values?.max][i] ?? "--"), x, y + 16, 1.25);
+      });
+    }
     function wolf() {
       ctx.drawImage(art[frame], 10, 33);
       ctx.drawImage(art[19], 14, 113);
@@ -344,6 +398,7 @@ const Preview = (() => {
         label("Wolfy   Lv 2  35 XP", 116, 8, 1, accent);
         label("Happy  3/9 badges", 116, 24, 1, muted);
       } else if (s.pulse) label("LoRa 868 MHz", 116, 16, 1.5);
+      else if (s.energy) label("2.4 GHz", 116, 16, 2);
       else label(tool === 0 ? "No remote configured" : name, 116, 16, tool === 0 ? 1 : 2);
     }
     device.rects.forEach(([x, y, w, h], i) => {
@@ -360,6 +415,11 @@ const Preview = (() => {
         const offset = index >= 8 ? 0 : page ? 32 : 36;
         const width = page ? (index >= 8 ? w : 72) : tools[index].name.length * 12;
         label(tools[index].name, x + offset + width / 2, cy, tools[index].name.length > 8 ? 1.5 : 2, chosen ? accent : text, width);
+      } else if (name === "Radios" && i >= 2) {
+        if (i === 2) {
+          label(s.energy ? "Channel >" : "Limit >", cx, 76, 1, muted);
+          label(String(s.energy?.channel ?? device.threshold), cx, 89, 1.5, high ? accent : text);
+        }
       } else if (name === "Music") {
         const dim = i < 8 ? !device.melody[i] : i === 8 ? !device.melody.some(Boolean) :
           running || device.bpm === (i === 9 ? 60 : 180);
@@ -398,9 +458,9 @@ const Preview = (() => {
     }
     if (s.pulse) {
       const { trace, peaks, alert } = s.pulse;
-      rect(4, 35, 162, 96, panel, 8);
-      label("Listening", 62, 46, 1.5, good);
-      label(trace.at(-1).dbm + " dBm", 62, 65, 2);
+      label("Listening", high ? 44 : 62, 46, high ? 1.25 : 1.5, good);
+      if (high) label("HIGH", 96, 46, 1.25, accent);
+      label(trace.at(-1).dbm + " dBm", 62, 65, 2, high ? accent : text);
       // WFY1 sequences start with Idle (0) and include Wake (7).
       miniWolf(theme.sequences[alert ? 7 : 0][0]);
       if (alert) {
@@ -412,25 +472,53 @@ const Preview = (() => {
           }
         }
       }
-      rect(10, 80, 150, 31, bg);
+      rect(10, 80, 150, 24, bg);
       trace.forEach(({ dbm, peak }, i) => {
-        const height = 1 + Math.floor(30 * Math.max(0, Math.min(80, dbm + 120)) / 80);
-        rect(10 + 3 * (traceWidth - trace.length + i), 111 - height, 2, height, peak ? accent : good);
+        const height = 1 + Math.floor(23 * Math.max(0, Math.min(80, dbm + 120)) / 80);
+        rect(10 + 3 * (traceWidth - trace.length + i), 104 - height, 2, height, peak ? accent : good);
       });
-      label("Peaks", 31, 120, 1.25, muted);
-      for (let i = 0; i < 3; i++) label(String(peaks[i] ?? "--"), 70 + 36 * i, 120, 1.25);
-    } else if (tool >= 5 && tool <= 7) {
+      if (s.showPeaks) {
+        label("Peaks >", 31, 120, 1, muted);
+        for (let i = 0; i < 3; i++) label(String(peaks[i] ?? "--"), 70 + 36 * i, 120, 1.25);
+      } else stats(s.pulse, 105);
+    } else if (name === "Radios") {
+      const e = s.energy;
+      const power = (e?.dbm ?? "--") + " dBm";
+      if (s.historyPage) {
+        const summary = device.history[s.historyPage - 1];
+        label(e ? "802.15.4 Ch " + e.channel + "  " + power : "LoRa history (dBm)", 85, 47, e ? 1 : 1.25, good);
+        label("LoRa " + s.historyPage + "/" + device.history.length + "  " + summary.count + " samples >", 85, 63);
+        stats(summary, 74);
+      } else if (e) {
+        label("Ch " + e.channel, 37, 46, 1.5, good);
+        label(power, 112, 46, 1.5);
+        rect(10, 55, 150, 18, bg);
+        for (let ch = 11; ch <= 26; ch++) {
+          const x = 14 + (ch - 11) * 9;
+          if (e.channels[ch]) {
+            const height = 1 + Math.floor(13 * Math.max(0, Math.min(80, e.channels[ch].mean + 120)) / 80);
+            rect(x, 69 - height, 7, height, ch === e.channel ? accent : good);
+          }
+          rect(x, 71, 7, 2, ch === e.channel ? text : muted);
+        }
+        stats(e.channels[e.channel], 74);
+      } else {
+        label(s.timedOut ? "Timed out" : "Radios off", 85, 52, 2, s.timedOut ? accent : text);
+        label("Listen up to 1 min", 85, 73, 1.25);
+        label(device.history.length ? "LoRa history >" : "No history", 85, 91, 1, muted);
+      }
+      label("LoRa needs antenna", 85, 113, 1.25, accent);
+    } else if (tool === 5 || tool === 7) {
       rect(4, 35, 162, 96, panel, 8);
       const lines = tool === 5 ? ["Sharing off", "Share battery", "Until blank or 2 min"] :
-        tool === 6 ? [s.timedOut ? "Timed out" : "Radios off", "Listen up to 1 min", "Attach LoRa antenna"] :
         ["Active theme", theme.name, "Choose USB or Wi-Fi"];
       if (active >= 0) {
         lines[0] = tools[tool].labels[active];
         lines[1] = "Simulation only";
       }
-      label(lines[0], 85, 53, 2, active >= 0 ? good : s.timedOut ? accent : text);
+      label(lines[0], 85, 53, 2, active >= 0 ? good : text);
       label(lines[1], 85, 80, 1.5, text, 150);
-      label(lines[2], 85, 113, tool === 6 ? 1.25 : 1, tool === 5 ? muted : accent);
+      label(lines[2], 85, 113, 1, tool === 5 ? muted : accent);
     }
     if (tool === 8) {
       const values = ["160 KiB", "16384 KiB", "32.0 C", "0d 00:01:30", "Unset", "Off"];

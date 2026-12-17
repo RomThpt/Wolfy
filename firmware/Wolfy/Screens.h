@@ -254,6 +254,8 @@ void renderScreen(Canvas& canvas, const Navigation& nav, const BatteryDisplay& b
     case Screen::Radios:
         if (toolbox.radios.pulse().count())
             ui::label(canvas, layout::title, "LoRa 868 MHz", 1.5f);
+        else if (toolbox.radios.mode() == RadioMode::Ieee && !toolbox.radios.stopping())
+            ui::label(canvas, layout::title, "2.4 GHz", 2);
         else ui::label(canvas, layout::title, "Radios", 2);
         ui::radios(canvas, nav.focus(), toolbox.radios);
         break;

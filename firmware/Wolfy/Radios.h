@@ -12,6 +12,14 @@ public:
     static constexpr uint32_t limitMs = 60000;
     static constexpr uint32_t sampleMs = 250;
     static constexpr int historyCapacity = 5;
+    static constexpr int firstChannel = 11;
+    static constexpr int lastChannel = 26;
+
+    int channel() const { return energy_.channel; }
+    bool fresh() const { return energy_.fresh; }
+    const PulseStats& channelStats(int channel) const {
+        return energy_.stats[channel - firstChannel];
+    }
 
     RadioMode mode() const { return mode_; }
     const Pulse& pulse() const { return pulse_; }
@@ -47,7 +55,15 @@ public:
             return stop(device, "Timed out");
 
         // Selection changes never delay a due sample or extend the session.
-        if (pressed == 2) threshold_ = threshold_ == -40 ? -120 : threshold_ + 5;
+        if (pressed == 2) {
+            if (mode_ == RadioMode::Ieee) {
+                const int next = channel() == lastChannel ? firstChannel : channel() + 1;
+                if (!device.setChannel(next)) return stop(device, "Channel error");
+                energy_.channel = next;
+                energy_.fresh = false;
+                dbm_ = 0;
+            } else threshold_ = threshold_ == -40 ? -120 : threshold_ + 5;
+        }
         if (pressed == 3) {
             if (mode_ == RadioMode::LoRa) showPeaks_ = !showPeaks_;
             else historyPage_ = (historyPage_ + 1) % (historyCount_ + 1);
@@ -65,6 +81,8 @@ public:
             started_ = now;
             if (!device.start(mode_))
                 return stop(device, next == RadioMode::LoRa ? device.loraError() : "Start failed");
+            if (mode_ == RadioMode::Ieee && !device.setChannel(channel()))
+                return stop(device, "Channel error");
         } else if (mode_ == RadioMode::Off || now - sampled_ < sampleMs) {
             return pressed == 2 || pressed == 3;
         }
@@ -73,6 +91,10 @@ public:
         if (!device.read(dbm_))
             return stop(device, mode_ == RadioMode::LoRa ? device.loraError() : "Read failed");
         if (mode_ == RadioMode::LoRa) pulse_.push(now, dbm_);
+        else {
+            energy_.stats[channel() - firstChannel].add(dbm_);
+            energy_.fresh = true;
+        }
         return true;
     }
 
@@ -88,6 +110,7 @@ private:
         historyPage_ = 0;
         showPeaks_ = false;
         pulse_ = {};
+        energy_ = {};
         dbm_ = 0;
         stopping_ = !device.stop();
         if (!stopping_) mode_ = RadioMode::Off;
@@ -95,6 +118,11 @@ private:
         return true;
     }
 
+    struct Energy {
+        PulseStats stats[lastChannel - firstChannel + 1]{};
+        int channel = 15;
+        bool fresh = false;
+    } energy_;
     Pulse pulse_;
     PulseStats history_[historyCapacity]{};
     int historyCount_ = 0;

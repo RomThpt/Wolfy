@@ -220,6 +220,7 @@ static void batteryStates() {
 static void radioPulse() {
     struct {
         int dbm = -128;
+        bool setChannel(int) { return true; }
         bool start(RadioMode) { return true; }
         bool read(int& value) { value = dbm; return true; }
         bool stop() { return true; }
@@ -273,12 +274,16 @@ static void radioPulse() {
     press(2);
     assert(c.has("-75", layout::radios[2]));
     press(0);
-    assert(c.has("LoRa history >") && c.has("Attach LoRa antenna"));
+    assert(c.has("LoRa history >") && c.has("LoRa needs antenna"));
     press(3);
-    assert(c.has("LoRa 1/1  51 samples >") && c.has("-125") && c.has("Attach LoRa antenna"));
+    assert(c.has("LoRa 1/1  51 samples >") && c.has("-125") && c.has("LoRa needs antenna"));
     press(1);
+    assert(c.has("2.4 GHz") && c.has("Ch 15") && c.has("0 dBm") && c.has("Channel >"));
+    assert(c.has("LoRa needs antenna") && c.has("Mean"));
+    press(2);
+    assert(c.has("Ch 16") && c.has("-- dBm") && c.has("--"));
     press(3);
-    assert(c.has("802.15.4 Ch 15  0 dBm") && c.has("-125") && c.has("Attach LoRa antenna"));
+    assert(c.has("802.15.4 Ch 16  -- dBm") && c.has("-125") && c.has("LoRa needs antenna"));
 }
 
 static void customTheme() {
