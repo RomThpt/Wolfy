@@ -54,6 +54,13 @@ confirmation. All on-device screens change immediately. The Nearby battery
 page uses the active colors. The browser installer keeps its own fixed
 colors so it remains readable during recovery.
 
+### Device library
+
+On builds with **Library**, select **A** or **B** to switch between validated
+installed themes. Back up or restore device settings in Studio over USB.
+See the [device library guide](../docs/library.md) for rollback and local
+confirmation. Studio also links to the [signed updater](../tools/update/index.html).
+
 ### Recovery
 
 - **Timed out** or **Upload failed** leaves the previous selection in use.

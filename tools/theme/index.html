@@ -8,6 +8,7 @@
   <link rel="stylesheet" href="style.css">
   <script defer src="format.js"></script>
   <script defer src="serial.js"></script>
+  <script defer src="config.js"></script>
   <script defer src="evergreen.js"></script>
   <script defer src="studio.js"></script>
   <script defer src="preview.js"></script>
@@ -108,6 +109,16 @@
           </div>
           <div class="grid" id="timeline"></div>
           <p>Select a step to edit its sprite. Use the numbers to assign frames.</p>
+          <h2>Device settings <small>USB</small></h2>
+          <p id="configHelp">On Wolfy, open Library and choose USB. Back up your settings or select a .wfs file to restore.</p>
+          <div class="row config">
+            <input id="settingsFile" type="file" accept=".wfs" aria-label="Settings backup">
+          </div>
+          <div class="row">
+            <button id="settingsBackup">Back up settings</button>
+            <button id="settingsRestore" disabled>Restore settings</button>
+          </div>
+          <p><a href="../update/index.html" target="_blank" rel="noopener">Verify a signed firmware update</a></p>
           <details>
             <summary>Install on Nesso N1</summary>
             <p id="usbHelp">Open Themes on Wolfy, select USB and choose Send via USB here. Select the verified board’s port.</p>

@@ -246,3 +246,53 @@ test("cancelling USB during an exchange closes both streams and sends no other b
   assert.equal(writes, 2);
   assert.ok(port.closed);
 });
+
+const Config = require("./config");
+function settings() {
+  const bytes = Uint8Array.from([87, 70, 83, 49, 1, 0, 3, 0, 0, 2, 6, 7, 8,
+    ...Array.from({ length: 32 }, (_, i) => i + 4), 0xa3, 0xff, 0x7d, 0x87]);
+  return Config.check(bytes);
+}
+
+test("WFS1 matches the device default and rejects damage or invalid settings", () => {
+  const file = settings();
+  assert.throws(() => Config.check(file.subarray(1)));
+  assert.throws(() => Config.check(file.with(48, 0)));
+  for (const [index, value] of [[0, 0], [4, 2], [6, 4], [9, 6], [13, 5], [44, 36]]) {
+    const bytes = file.with(index, value);
+    new DataView(bytes.buffer).setUint32(45, Theme.crc32(bytes.subarray(0, 45)), true);
+    assert.throws(() => Config.check(bytes));
+  }
+});
+
+test("back up in fragments and stop restore at on-device review", async () => {
+  const file = settings();
+  let controller;
+  const port = mockPort(() => {});
+  port.readable = new ReadableStream({ start(c) { controller = c; } });
+  port.writable = new WritableStream({
+    write(bytes) {
+      assert.equal(Buffer.from(bytes).toString(), "GET1\n");
+      controller.enqueue(file.slice(0, 6));
+      controller.enqueue(file.slice(6));
+    }
+  });
+  assert.deepEqual(await Config.transfer(port), file);
+  assert.ok(port.closed);
+  const target = mockPort(bytes => {
+    assert.equal(Buffer.from(bytes.slice(0, 5)).toString(), "PUT1\n");
+    assert.deepEqual(bytes.slice(5), file);
+    return "REVIEW";
+  });
+  await Config.transfer(target, file);
+  assert.ok(target.closed);
+  for (const reply of ["ERR", "OK", null, ""]) {
+    const failed = mockPort(() => reply);
+    await assert.rejects(Config.transfer(failed, file, undefined, 50));
+    assert.ok(failed.closed);
+  }
+  const cancel = new AbortController();
+  const stopped = mockPort(() => { cancel.abort(); });
+  await assert.rejects(Config.transfer(stopped, undefined, cancel.signal), /abort/i);
+  assert.ok(stopped.closed);
+});

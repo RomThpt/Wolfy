@@ -495,6 +495,46 @@ byId("usb").onclick = () => run(async () => {
   }
 });
 
+let settingsFile;
+if (!navigator.serial) {
+  byId("configHelp").textContent = "Settings transfers require Web Serial. Try desktop Chrome or Edge.";
+  byId("settingsFile").disabled = byId("settingsBackup").disabled = true;
+}
+byId("settingsFile").onchange = () => run(async () => {
+  const file = byId("settingsFile").files[0];
+  settingsFile = undefined;
+  byId("settingsRestore").disabled = true;
+  if (!file) return;
+  if (file.size !== Config.size) throw new Error("Choose a 49-byte .wfs file.");
+  settingsFile = Config.check(new Uint8Array(await file.arrayBuffer()));
+  byId("settingsRestore").disabled = false;
+  message("Settings checked. Choose Restore settings to send the file for confirmation.");
+});
+
+function settingsUsb(backup) {
+  return run(async () => {
+    const port = await navigator.serial.requestPort();
+    transfer = new AbortController();
+    byId("cancel").hidden = false;
+    message("Checking settings over USB…");
+    try {
+      const bytes = await Config.transfer(port, backup, transfer.signal);
+      if (backup) message("Choose Confirm on Wolfy to apply the settings, or Cancel to keep yours.");
+      else {
+        download(new Blob([bytes], { type: "application/octet-stream" }), "wolfy-settings.wfs");
+        message("Downloaded settings backup.");
+      }
+    } catch (error) {
+      message(error.message + " Cancel on Wolfy before retrying.", true);
+    } finally {
+      byId("cancel").hidden = true;
+      transfer = null;
+    }
+  });
+}
+byId("settingsBackup").onclick = () => settingsUsb();
+byId("settingsRestore").onclick = () => settingsUsb(settingsFile);
+
 const builtIn = Object.entries(evergreen).map(([name, data]) =>
   new File([Studio.fromBase64(data)], name, { type: name.endsWith(".png") ? "image/png" : "application/json" }));
 byId("open").onclick = () => run(async () => {

@@ -110,6 +110,51 @@ static void storage() {
     theme::apply(nullptr);
 }
 
+static void library() {
+    Flash flash;
+    Store store(flash);
+    assert(!store.slotName(-1) && !store.slotName(2) && !store.selectSlot(0));
+    for (const char* name : {"Pines", "Lake"}) {
+        renameTheme(name);
+        assert(store.prepare() && store.append(bytes, sizeof bytes));
+        assert(!store.selectSlot(0));
+        assert(store.commit());
+    }
+    assert(!std::strcmp(store.slotName(0), "Pines") && !std::strcmp(store.slotName(1), "Lake"));
+    const int writes = flash.changes;
+    assert(store.selectSlot(1) && flash.changes == writes);
+    flash.torn = true;
+    assert(!store.selectSlot(0));
+    restore(flash, "Lake");
+    flash.torn = false;
+    assert(store.selectSlot(0) && flash.changes == writes + 2);
+    restore(flash, "Pines");
+    store.load();
+    flash.torn = true;
+    assert(!store.reset());
+    restore(flash, "Pines");
+    flash.torn = false;
+    assert(store.reset());
+    restore(flash, "Evergreen");
+    flash.torn = true;
+    assert(!store.selectSlot(0));
+    restore(flash, "Evergreen");
+    flash.torn = false;
+    assert(store.selectSlot(0));
+    restore(flash, "Pines");
+    assert(store.selectSlot(1));
+    restore(flash, "Lake");
+    flash.bytes[Store::slot + 6000] ^= 1;
+    assert(!store.slotName(1) && !store.selectSlot(1));
+    store.load();
+    assert(!std::strcmp(theme::name(), "Pines"));
+    assert(store.prepare() && store.append(bytes, 64));
+    store.cancel();
+    assert(!store.selectSlot(1) && store.selectSlot(0));
+    restore(flash, "Pines");
+    theme::apply(nullptr);
+}
+
 struct Port {
     std::string input, output;
     size_t index = 0;
@@ -255,6 +300,7 @@ int main() {
     renameTheme("Pines");
     interruptedClaim();
     storage();
+    library();
     serial();
     sessions();
     publishedBeforeDisconnect();
