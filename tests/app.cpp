@@ -8,6 +8,10 @@ struct Fixture {
     Application app;
     bool displayReady = true;
     struct {
+        int reads = 0;
+        SystemReading read() { ++reads; return {}; }
+    } system;
+    struct {
         int probes = 0, lines = 0, samples = 0;
         struct Pair { int d2, d3; };
         uint8_t probe(uint8_t) { ++probes; return 2; }
@@ -251,15 +255,15 @@ void portLifecycle() {
     f.tap(31220, 10, 10);
     f.poll(32220);
     assert(f.ports.lines == 2 && f.app.navigation.more());
-    f.tap(32230, 125, 10);
-    assert(f.poll(32480) && f.app.companion.frame() == 1);
-    f.tap(32490, 125, 10);
-    f.poll(62490);
-    f.poll(62495, {false, false, true, 125, 10});
-    f.poll(62500); // Wake consumes Home.
+    for (int i = 1; i < Navigation::pageCount; ++i) f.tap(32220 + 10 * i, 125, 10);
+    assert(f.poll(32220 + 10 * (Navigation::pageCount - 1) + 250) && f.app.companion.frame() == 1);
+    f.tap(32600, 125, 10);
+    f.poll(62600);
+    f.poll(62605, {false, false, true, 125, 10});
+    f.poll(62610); // Wake consumes the page change.
     assert(f.app.navigation.more());
-    f.tap(62510, 125, 10);
-    assert(f.poll(62760) && f.app.companion.frame() == 1);
+    for (int i = 1; i < Navigation::pageCount; ++i) f.tap(62610 + 10 * i, 125, 10);
+    assert(f.poll(62610 + 10 * (Navigation::pageCount - 1) + 250) && f.app.companion.frame() == 1);
 }
 
 void radioLifecycle() {
@@ -438,7 +442,44 @@ void themeRadioExclusion() {
     assert(f.themes.starts == 2);
 }
 
+void controlsAndSystem() {
+    Fixture f;
+    f.poll(0);
+    assert(!f.system.reads && !f.nearby.starts && !f.radios.starts && !f.themes.starts);
+    auto shortcuts = [&](int t) {
+        f.poll(t, {false, false, true, 110, 8});
+        f.poll(t + 10, {false, false, true, 110, 100});
+        assert(f.poll(t + 20) && f.app.navigation.screen() == Screen::Controls);
+    };
+    shortcuts(10);
+    f.tap(40, 160, 50);
+    assert(f.app.navigation.screen() == Screen::Radios && !f.radios.starts);
+    f.tap(50, 180, 50);
+    assert(!std::strcmp(f.app.toolbox.radioStatus(), "LoRa"));
+    f.radios.stopOk = false;
+    f.tap(60, 10, 10);
+    shortcuts(70);
+    f.tap(100, 160, 100);
+    assert(f.app.navigation.nativeIndex() == 0 && f.system.reads == 1);
+    assert(!std::strcmp(f.app.toolbox.radioStatus(), "Stopping"));
+    f.radios.stopOk = true;
+    assert(f.poll(110) && !std::strcmp(f.app.toolbox.radioStatus(), "Off"));
+    f.poll(1099);
+    assert(f.system.reads == 1);
+    assert(f.poll(1100) && f.system.reads == 2);
+    f.poll(30100);
+    f.poll(31100);
+    assert(f.system.reads == 2 && !f.app.navigation.awake());
+    f.poll(31110, {false, true});
+    f.poll(31120);
+    assert(f.system.reads == 3 && f.app.navigation.nativeIndex() == 0);
+    f.tap(31130, 10, 10);
+    f.poll(33000);
+    assert(f.system.reads == 3 && f.app.navigation.focus() == Navigation::firstNative);
+}
+
 int main() {
+    controlsAndSystem();
     themeLifecycle();
     themeRadioExclusion();
     staleActivation();

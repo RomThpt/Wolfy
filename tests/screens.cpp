@@ -91,11 +91,11 @@ static void launcherAndRemote() {
         assert(c.has("Wolfy", layout::tools[3]) && c.has("-", layout::battery));
         assert(c.has("Remote", layout::tools[0]) && c.has("Level", layout::tools[1]));
         assert(c.has("Battery", layout::tools[2]));
-        assert(c.has("More >", layout::page));
+        assert(c.has(("1/" + std::to_string(Navigation::pageCount) + " >").c_str(), layout::page));
         c.checkFocus(tool);
         next(nav);
     }
-    tap(nav, layout::page);
+    while (nav.more()) tap(nav, layout::page);
     tap(nav, layout::tools[0]);
     renderScreen(c, nav, {}, {}, "", false, "Sent");
     assert(c.has("Back", layout::back) && c.has("No remote configured", layout::title));
@@ -123,7 +123,8 @@ static void secondPage() {
     tap(nav, layout::page);
     for (int i = 0; i < int(std::size(names)); ++i) {
         renderScreen(c, nav, {}, {}, "", false, "");
-        assert(c.has("< Home", layout::page) && c.has(names[i], layout::remote[i]));
+        assert(c.has(("2/" + std::to_string(Navigation::pageCount) + " >").c_str(), layout::page));
+        assert(c.has(names[i], layout::remote[i]));
         c.checkFocus(layout::remote[i]);
         tap(nav, layout::remote[i]);
         renderScreen(c, nav, {}, {}, "", false, "");
@@ -225,7 +226,7 @@ static void customTheme() {
     Navigation nav;
     Canvas c;
     for (int i = 0; i < Navigation::toolCount; ++i) {
-        const auto button = nav.more() ? layout::remote[i - Navigation::firstExtra] : layout::tools[i];
+        const auto button = nav.more() ? layout::remote[i % Navigation::pageSize] : layout::tools[i];
         renderScreen(c, nav, {}, {}, "", false, "");
         c.checkFocus(button);
         assert(c.background == 0 && ui::amber == 0xffff && ui::mint == ui::amber);
@@ -241,7 +242,41 @@ static void customTheme() {
     assert(c.background == theme::color(1) && ui::mint == theme::color(8));
 }
 
+static void systemView() {
+    Canvas c;
+    Navigation nav;
+    Toolbox box;
+    struct {
+        struct {
+            SystemReading sample;
+            SystemReading read() { return sample; }
+        } system;
+    } devices;
+    nav.update(0, {false, false, true, 110, 0});
+    nav.update(0, {false, false, true, 110, 90});
+    nav.update(0, {});
+    renderScreen(c, nav, {}, {}, "", false, "");
+    assert(c.has("Controls") && c.has("System", layout::remote[3]));
+    c.checkFocus(layout::remote[0]);
+    tap(nav, layout::remote[3]);
+    auto draw = [&](uint32_t t, const char* status) {
+        box.native.get<SystemApp>().update(t, -1, devices, status);
+        renderScreen(c, nav, {}, {}, "", false, "", {}, true, true, box);
+    };
+    draw(1, "Stopping");
+    assert(c.has("System") && c.has("Unset") && c.has("Stopping") && c.has("-"));
+    devices.system.sample = {200 * 1024, 16777216, 42.5f, 90061, 1439};
+    draw(1001, "Off");
+    assert(c.has("200 KiB") && c.has("16384 KiB") && c.has("42.5 C"));
+    assert(c.has("1d 01:01:01") && c.has("23:59") && c.has("Off"));
+    tap(nav, layout::back);
+    renderScreen(c, nav, {}, {}, "", false, "");
+    assert(c.has("System", layout::remote[0]));
+    c.checkFocus(layout::remote[0]);
+}
+
 int main() {
+    systemView();
     customTheme();
     launcherAndRemote();
     secondPage();

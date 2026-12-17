@@ -8,6 +8,7 @@
 #include "PortDevice.h"
 #include "RadioDevice.h"
 #include "ThemeDevice.h"
+#include "SystemDevice.h"
 #include <Preferences.h>
 
 namespace {
@@ -19,6 +20,7 @@ struct Devices {
     wolfy::NearbyDevice nearby;
     wolfy::RadioDevice radios;
     wolfy::ThemeDevice themes;
+    wolfy::SystemDevice system;
 } devices;
 NessoDisplay display;
 LGFX_Sprite frame(&display);

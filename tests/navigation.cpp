@@ -35,13 +35,17 @@ struct Rig {
     }
 };
 
+static Screen screen(int tool) {
+    return tool < Navigation::firstNative ? screens[tool] : Screen::Native;
+}
+
 static void keyNavigation() {
     Rig rig;
     assert(rig.nav.screen() == Screen::Launcher && rig.nav.awake());
-    for (int i = 0; i < int(std::size(screens)); ++i) {
+    for (int i = 0; i < Navigation::toolCount; ++i) {
         assert(rig.nav.focus() == i);
         rig.press(key2);
-        assert(rig.nav.screen() == screens[i]);
+        assert(rig.nav.screen() == screen(i));
         if (i == 0) {
             assert(rig.nav.focus() == 3);
             rig.sample(key2);
@@ -71,7 +75,7 @@ static void keyNavigation() {
             }
             assert(rig.nav.focus() == 0);
         } else {
-            const int count = i == 4 ? 4 : i == 7 ? 3 : 2;
+            const int count = Navigation::descriptor(i).count;
             for (int j = 0; j < count; ++j) {
                 assert(rig.nav.focus() == j);
                 rig.press(key2, Action::Activate);
@@ -81,7 +85,7 @@ static void keyNavigation() {
         }
         rig.sample(key2);
         rig.sample(key2, 699);
-        assert(rig.nav.screen() == screens[i]);
+        assert(rig.nav.screen() == screen(i));
         rig.sample(key2);
         assert(rig.nav.screen() == Screen::Launcher);
         rig.sample(key2, 1200);
@@ -105,13 +109,13 @@ static void touchNavigation() {
     Rig rig;
     rig.press(contact(layout::back));
     assert(rig.nav.screen() == Screen::Launcher);
-    for (int i = 0; i < int(std::size(screens)); ++i) {
-        if (i == 4) {
+    for (int i = 0; i < Navigation::toolCount; ++i) {
+        if (i && i % Navigation::pageSize == 0) {
             rig.press(contact(layout::page));
-            assert(rig.nav.more() && rig.nav.focus() == 4);
+            assert(rig.nav.more() && rig.nav.focus() == i);
         }
-        rig.press(contact(i < 4 ? layout::tools[i] : layout::remote[i - 4]));
-        assert(rig.nav.screen() == screens[i]);
+        rig.press(contact(i < 4 ? layout::tools[i] : layout::remote[i % Navigation::pageSize]));
+        assert(rig.nav.screen() == screen(i));
         if (i == 0) {
             assert(rig.nav.focus() == 3);
             for (int j = 0; j < 4; ++j) {
@@ -132,8 +136,8 @@ static void touchNavigation() {
             rig.sample(contact(layout::companion[0]));
             rig.sample({});
         } else if (i >= 4) {
-            const int count = i == 4 ? 4 : i == 7 ? 3 : 2;
-            const Rect* controls = i == 4 ? layout::remote : i == 7 ? layout::themes : layout::level;
+            const int count = Navigation::descriptor(i).count;
+            const Rect* controls = Navigation::descriptor(i).controls;
             for (int j = 0; j < count; ++j) {
                 rig.press(contact(controls[j]), Action::Activate);
                 assert(rig.nav.focus() == j);
@@ -224,9 +228,9 @@ static void blankAndWake() {
 static void repeatedUse() {
     Rig rig;
     for (int i = 0; i < 50; ++i) {
-        const int tool = i % std::size(screens);
+        const int tool = i % Navigation::toolCount;
         rig.press(key2);
-        assert(rig.nav.screen() == screens[tool]);
+        assert(rig.nav.screen() == screen(tool));
         rig.sample(key2);
         rig.sample(key2, 700);
         rig.sample({});
@@ -235,7 +239,65 @@ static void repeatedUse() {
     }
 }
 
+static void controlCenter() {
+    Rig rig(UINT32_MAX - 100);
+    rig.press(contact(layout::page));
+    rig.sample(key1);
+    rig.sample({true, true}, 700);
+    rig.sample({});
+    assert(rig.nav.screen() == Screen::Launcher && rig.nav.focus() == 4);
+    rig.sample(key1);
+    rig.sample(key1, 699);
+    assert(rig.nav.screen() == Screen::Launcher);
+    rig.sample(key1);
+    rig.sample(key1, 700);
+    rig.sample({});
+    assert(rig.nav.screen() == Screen::Controls && rig.nav.focus() == 0);
+    rig.press(contact(layout::back));
+    assert(rig.nav.focus() == 4);
+    rig.sample(key1);
+    rig.sample({}, 701);
+    rig.press(key1);
+    rig.press(key2);
+    assert(rig.nav.screen() == Screen::Radios);
+    rig.press(contact(layout::back));
+    assert(rig.nav.focus() == 6);
+
+    const Input start{false, false, true, 120, 10};
+    const Input end{false, false, true, 120, 90};
+    for (auto cancel : {Input{false, false, true, 148, 72}, Input{false, false, true, 120, 40},
+                        Input{false, false, false, 0, 0, false}, key1, key2}) {
+        rig.sample(start);
+        rig.sample(end);
+        rig.sample(cancel);
+        rig.sample({});
+        assert(rig.nav.screen() == Screen::Launcher && rig.nav.focus() == 6);
+    }
+    rig.sample(start);
+    rig.sample({false, false, true, 120, 54});
+    rig.sample({});
+    rig.sample(start, 30000); // Swipe used to wake.
+    rig.sample(end);
+    rig.sample({});
+    assert(rig.nav.screen() == Screen::Launcher && rig.nav.focus() == 6);
+    rig.sample(start);
+    rig.sample(end);
+    assert(rig.nav.screen() == Screen::Launcher);
+    rig.sample({});
+    assert(rig.nav.screen() == Screen::Controls);
+    rig.press(contact(layout::remote[3]));
+    assert(rig.nav.nativeIndex() == 0);
+    rig.press(contact(layout::back));
+    assert(rig.nav.focus() == Navigation::firstNative);
+    while (rig.nav.pageIndex() + 1 < Navigation::pageCount) rig.press(contact(layout::page));
+    for (int i = Navigation::toolCount % 4; i && i < 4; ++i) {
+        rig.press(contact(layout::remote[i]));
+        assert(rig.nav.screen() == Screen::Launcher);
+    }
+}
+
 int main() {
+    controlCenter();
     keyNavigation();
     touchNavigation();
     cancelGestures();

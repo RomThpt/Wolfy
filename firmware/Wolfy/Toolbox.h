@@ -14,6 +14,16 @@ public:
     Nearby nearby;
     Radios radios;
     ThemeInstall themes;
+    NativeApps native;
+
+    const char* radioStatus() const {
+        if (stopping()) return "Stopping";
+        if (nearby.mode() == NearbyMode::Wifi || themes.mode() == ThemeMode::Wifi) return "Wi-Fi";
+        if (nearby.mode() == NearbyMode::Ble) return "BLE";
+        if (radios.mode() == RadioMode::LoRa) return "LoRa";
+        if (radios.mode() == RadioMode::Ieee) return "802.15.4";
+        return "Off";
+    }
 
     bool stopping() const { return nearby.stopping() || radios.stopping() || themes.stopping(); }
 
@@ -43,10 +53,13 @@ public:
         const bool themeChange = themes.update(now, installing, request, devices.themes);
         const bool changedMode = previousShare != nearby.mode() || previousRadio != radios.mode() ||
                                  previousTheme != themes.mode();
-        const bool blocked = (sharing || listening || installing) &&
+        const bool blocked = (sharing || listening || installing || nav.nativeIndex() >= 0) &&
                              (retry || stopping() || changedMode);
         if (!displayReady || blocked) nav.cancelActivation();
-        return portChange || (retry ? !stopping() : shareChange || radioChange || themeChange);
+        if (nav.woke()) native.update(-1, now, -1, devices, radioStatus());
+        const int index = displayReady && nav.awake() ? nav.nativeIndex() : -1;
+        const bool appChange = native.update(index, now, blocked ? -1 : pressed, devices, radioStatus());
+        return appChange || portChange || (retry ? !stopping() : shareChange || radioChange || themeChange);
     }
 
 private:

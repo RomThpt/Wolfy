@@ -2,11 +2,11 @@
 
 #include <iterator>
 #include <stdint.h>
-#include "Layout.h"
+#include "NativeApps.h"
 
 namespace wolfy {
 
-enum class Screen { Launcher, Remote, Level, Battery, Companion, Ports, Nearby, Radios, Themes };
+enum class Screen { Launcher, Remote, Level, Battery, Companion, Ports, Nearby, Radios, Themes, Native, Controls };
 enum class Action { None, Power, Mute, VolumeDown, VolumeUp, Zero, Reset, Pet, Howl, Sound, Activate };
 
 // Debounced levels. Coordinates describe a live contact, never a release.
@@ -21,21 +21,37 @@ struct Input {
 };
 
 class Navigation {
-    static constexpr Screen tools[]{
+    static constexpr Screen screens[]{
         Screen::Remote, Screen::Level, Screen::Battery, Screen::Companion,
         Screen::Ports, Screen::Nearby, Screen::Radios, Screen::Themes
     };
+    static constexpr AppDescriptor builtins[]{
+        {"Remote", layout::remote}, {"Level", layout::level}, {"Battery"},
+        {"Wolfy", layout::companion}, {"Ports", layout::remote}, {"Nearby", layout::level},
+        {"Radios", layout::level}, {"Themes", layout::themes}
+    };
+    static_assert(std::size(screens) == std::size(builtins));
 
 public:
-    static constexpr int firstExtra = std::size(layout::tools);
-    static constexpr int toolCount = std::size(tools);
-    static_assert(toolCount - firstExtra <= int(std::size(layout::remote)));
+    static constexpr int pageSize = std::size(layout::remote);
+    static_assert(pageSize == std::size(layout::tools));
+    static constexpr int firstNative = std::size(builtins);
+    static constexpr int toolCount = firstNative + NativeApps::count;
+    static constexpr int pageCount = (toolCount + pageSize - 1) / pageSize;
+    static constexpr int shortcuts[]{2, 6, 7, firstNative};
+    static_assert(std::size(shortcuts) == pageSize);
+
+    static constexpr AppDescriptor descriptor(int tool) {
+        return tool < firstNative ? builtins[tool] : NativeApps::descriptors[tool - firstNative];
+    }
 
     explicit Navigation(uint32_t now = 0) : lastInput_(now) {}
 
     Screen screen() const { return screen_; }
     int focus() const { return screen_ == Screen::Launcher ? tool_ : control_; }
-    bool more() const { return screen_ == Screen::Launcher && tool_ >= firstExtra; }
+    int pageIndex() const { return tool_ / pageSize; }
+    bool more() const { return screen_ == Screen::Launcher && pageIndex() != 0; }
+    int nativeIndex() const { return screen_ == Screen::Native ? tool_ - firstNative : -1; }
     bool awake() const { return awake_; }
     bool woke() const { return woke_; }
 
@@ -68,10 +84,12 @@ public:
         }
 
         // A chord or a handoff without a neutral sample cancels both inputs.
-        const bool cancelKey = gesture_ == Gesture::Key2 && (input.key1 || touch);
-        const bool cancelTap = gesture_ == Gesture::Tap &&
+        const bool cancelKey = (gesture_ == Gesture::Key2 && (input.key1 || touch)) ||
+                               (gesture_ == Gesture::Key1 && (input.key2 || touch));
+        const bool cancelTap = (gesture_ == Gesture::Tap || gesture_ == Gesture::Header) &&
                                (input.key1 || input.key2 || !input.touchAvailable);
         if (pressed > 1 || cancelKey || cancelTap) {
+            if (gesture_ == Gesture::Key1) tool_ = previousTool_;
             gesture_ = Gesture::Consumed;
         }
 
@@ -84,22 +102,51 @@ public:
             if (!continuingPress) cancelled_ = false;
             if (input.key1) {
                 if (screen_ == Screen::Launcher) {
+                    // Keep the immediate KEY1 highlight. Holding restores the
+                    // original selection before opening the control center.
+                    previousTool_ = tool_;
                     tool_ = (tool_ + 1) % toolCount;
-                } else if (screen_ == Screen::Companion || screen_ == Screen::Themes) {
-                    control_ = (control_ + 1) % 3;
-                } else if (screen_ == Screen::Remote || screen_ == Screen::Ports) {
-                    control_ = (control_ + 1) % 4;
-                } else if (screen_ == Screen::Level || screen_ == Screen::Nearby ||
-                           screen_ == Screen::Radios) {
-                    control_ = (control_ + 1) % 2;
+                    keyDown_ = now;
+                    gesture_ = Gesture::Key1;
+                } else {
+                    const int count = current().count;
+                    if (count) control_ = (control_ + 1) % count;
+                    gesture_ = Gesture::Consumed;
                 }
-                gesture_ = Gesture::Consumed;
             } else if (input.key2) {
                 keyDown_ = now;
                 gesture_ = Gesture::Key2;
             } else if (touch) {
                 target_ = hit(input.x, input.y);
-                gesture_ = target_ == miss ? Gesture::Consumed : Gesture::Tap;
+                if (screen_ == Screen::Launcher && layout::header.contains(input.x, input.y)) {
+                    gesture_ = Gesture::Header;
+                    startX_ = input.x;
+                    startY_ = bottom_ = lastY_ = input.y;
+                } else {
+                    gesture_ = target_ == miss ? Gesture::Consumed : Gesture::Tap;
+                }
+            }
+            break;
+        case Gesture::Key1:
+            if (now - keyDown_ >= 700) {
+                tool_ = previousTool_;
+                openControls();
+                gesture_ = pressed ? Gesture::Consumed : Gesture::Idle;
+            } else if (!pressed) {
+                gesture_ = Gesture::Idle;
+            }
+            break;
+        case Gesture::Header:
+            if (!pressed) {
+                gesture_ = Gesture::Idle;
+                if (lastY_ - startY_ >= 45) openControls();
+                else if (target_ == page) return activate(page);
+            } else {
+                if (hit(input.x, input.y) != target_) target_ = miss;
+                if (input.y > bottom_) bottom_ = input.y;
+                if (input.x < startX_ - 24 || input.x > startX_ + 24 || input.y < bottom_ - 12)
+                    gesture_ = Gesture::Consumed;
+                lastY_ = input.y;
             }
             break;
         case Gesture::Key2:
@@ -131,31 +178,33 @@ public:
     }
 
 private:
-    enum class Gesture { Idle, Key2, Tap, Consumed };
+    enum class Gesture { Idle, Key1, Key2, Header, Tap, Consumed };
     static constexpr int miss = -1;
     static constexpr int back = -2;
     static constexpr int page = -3;
-    template<int N>
-    static int find(const Rect (&rects)[N], int x, int y) {
-        for (int i = 0; i < N; ++i) {
-            if (rects[i].contains(x, y)) return i;
-        }
-        return miss;
+    AppDescriptor current() const {
+        return screen_ == Screen::Controls ? AppDescriptor{"Controls", layout::remote}
+                                           : descriptor(tool_);
+    }
+
+    void openControls() {
+        screen_ = Screen::Controls;
+        control_ = 0;
     }
 
     int hit(int x, int y) const {
         if (screen_ == Screen::Launcher) {
             if (layout::page.contains(x, y)) return page;
-            if (!more()) return find(layout::tools, x, y);
-            const int index = find(layout::remote, x, y);
-            return index != miss && index + firstExtra < toolCount ? index + firstExtra : miss;
+            const auto* tiles = more() ? layout::remote : layout::tools;
+            const int start = pageIndex() * pageSize;
+            for (int i = 0; i < pageSize && start + i < toolCount; ++i)
+                if (tiles[i].contains(x, y)) return start + i;
+            return miss;
         }
         if (layout::back.contains(x, y)) return back;
-        if (screen_ == Screen::Themes) return find(layout::themes, x, y);
-        if (screen_ == Screen::Companion) return find(layout::companion, x, y);
-        if (screen_ == Screen::Remote || screen_ == Screen::Ports) return find(layout::remote, x, y);
-        if (screen_ == Screen::Level || screen_ == Screen::Nearby || screen_ == Screen::Radios)
-            return find(layout::level, x, y);
+        const auto app = current();
+        for (int i = 0; i < app.count; ++i)
+            if (app.controls[i].contains(x, y)) return i;
         return miss;
     }
 
@@ -163,10 +212,10 @@ private:
         if (index == back) {
             screen_ = Screen::Launcher;
         } else if (index == page) {
-            tool_ = more() ? 0 : firstExtra;
-        } else if (screen_ == Screen::Launcher) {
-            tool_ = index;
-            screen_ = tools[index];
+            tool_ = ((pageIndex() + 1) % pageCount) * pageSize;
+        } else if (screen_ == Screen::Launcher || screen_ == Screen::Controls) {
+            tool_ = screen_ == Screen::Launcher ? index : shortcuts[index];
+            screen_ = tool_ < firstNative ? screens[tool_] : Screen::Native;
             control_ = screen_ == Screen::Remote ? 3 : 0;
         } else if (screen_ == Screen::Companion) {
             constexpr Action controls[]{Action::Pet, Action::Howl, Action::Sound};
@@ -181,8 +230,7 @@ private:
         } else if (screen_ == Screen::Level) {
             control_ = index;
             return index == 0 ? Action::Zero : Action::Reset;
-        } else if (screen_ == Screen::Ports || screen_ == Screen::Nearby ||
-                   screen_ == Screen::Radios || screen_ == Screen::Themes) {
+        } else if (current().count) {
             if (cancelled_) return Action::None;
             control_ = index;
             return Action::Activate;
@@ -195,6 +243,8 @@ private:
     int control_ = 0;
     Gesture gesture_ = Gesture::Idle;
     int target_ = miss;
+    int previousTool_ = 0;
+    int startX_ = 0, startY_ = 0, bottom_ = 0, lastY_ = 0;
     uint32_t keyDown_ = 0;
     uint32_t lastInput_;
     bool awake_ = true;
