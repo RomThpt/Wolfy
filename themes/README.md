@@ -5,23 +5,34 @@ a fixed-size data file with no code, fonts, URLs or scripts.
 
 ## Make your own theme
 
-1. Copy the Evergreen folder. Give the copy a new name in `theme.json`.
-   Edit its two PNGs at native resolution. Leave unused pixels transparent.
-2. Open [the theme packer](../tools/theme/index.html) in a browser from your
-   local checkout. No server, network connection or package install is needed.
-   Choose the folder itself, or use **Select files** for all three files.
-3. Choose an animation and use **Pause** and **Step** to inspect each pose.
-   The preview uses the packed pixels and colors. It cycles through four
-   steps at a fixed pace so you can inspect even a blink.
-4. To recolor a theme, select a palette entry and click the color swatch.
-   The editor preserves the palette index of each pixel. Correct any
-   contrast warnings before export or use **Reset palette**.
-5. Choose **Download .wfy** to keep your theme. Reopen that file with
-   **Select files** to edit it again. The original source files stay unchanged.
+Open [Wolfy Studio](../tools/theme/index.html) directly in a modern browser.
+Evergreen opens immediately. No server, network or package install is needed.
+
+1. Give the theme a name. To start from another theme, choose its folder,
+   or use **Select files** for a .wfy file or the three source files below.
+2. Select a frame or icon, then a palette swatch. Draw with **Pencil**,
+   **Erase**, **Fill** or **Pick**. With the canvas focused, use the arrows
+   to move and Space to apply the tool. Undo and redo cover the last 40 edits.
+   Import or export a single tile as a native-size PNG.
+3. Choose an animation. Assign each of its four steps a frame number, or
+   click a step to edit the shared frame. Play advances every 300 ms.
+   Tap the preview or use Next, Select and Back to explore the launcher.
+   The simulation uses packed pixels, approximate fonts and sample readings.
+   Preview buttons cannot control hardware or start a transfer.
+4. Choose a palette entry and change its color. The editor preserves pixel
+   indices. Fix contrast warnings or empty tiles before saving or sending.
+   **Reset palette** restores the colors from when the theme was opened.
+5. **Save to library** stores the packed theme in this browser under its name.
+   File storage can depend on browser settings and the folder location.
+   **Back up** downloads all saved themes. **Restore** validates the entire
+   backup before asking to replace the saved library. Unsaved edits are
+   excluded. Keep a separate copy before clearing browser data or moving Studio.
+6. **Download .wfy** exports the current theme for installation or later editing.
+   The original source files stay unchanged.
 
 ### Install
 
-Open **More >** and **Themes**. Tap a control or cycle with KEY1 and
+Open the second launcher page and **Themes**. Tap a control or cycle with KEY1 and
 short-press KEY2 to select USB, Wi-Fi or Reset. Wait for any previous
 wireless session to finish stopping. Each installer stays awake for up to
 two minutes. Tap **Stop** to cancel. Tap **Back** or hold KEY2 for 700 ms
@@ -32,7 +43,7 @@ to leave.
   in your browser and choose the downloaded `.wfy` there. The device page
   handles the upload locally (`POST /theme` with the raw file body).
 - **USB** — Use a data cable and close any serial monitor. Open the USB
-  installer on Wolfy. In the packer, choose **Send via USB** and select
+  installer on Wolfy. In Studio, choose **Send via USB** and select
   the port for the Nesso N1 you identified. If Web Serial is unavailable,
   try desktop Chrome or Edge, or use Wi-Fi. On a timeout or interrupted
   transfer, reopen the installer and send the whole file again.
@@ -143,9 +154,10 @@ five seconds without completing an exchange. Each `\n` is one LF byte.
 
 ## Checks
 
-From the repository root, run `node --test tools/theme/theme.test.js`
-with Node 20 or newer. This exercises the codec, palette edits, invalid
-inputs and USB with simulated streams. To compare a browser export of the
+From the repository root, run `node --test tools/theme/*.test.js`
+with Node 20 or newer. This exercises editing, library backups, navigation,
+the codec and simulated USB. Regenerate the offline Evergreen bundle after
+source changes with `node tools/theme/bundle.js`. To compare a browser export of the
 unchanged Evergreen folder against the built-in artwork, compile
 `tests/theme.cpp` as a C++17 host test with `-Ifirmware/Wolfy` and pass the
 path to the downloaded file as its only argument. Hardware checks remain

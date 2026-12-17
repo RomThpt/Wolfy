@@ -4,97 +4,124 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob:">
-  <title>Wolfy · Theme packer</title>
+  <title>Wolfy Studio</title>
   <link rel="stylesheet" href="style.css">
   <script defer src="format.js"></script>
   <script defer src="serial.js"></script>
+  <script defer src="evergreen.js"></script>
+  <script defer src="studio.js"></script>
+  <script defer src="preview.js"></script>
   <script defer src="app.js"></script>
 </head>
 <body>
-  <header>
-    <svg viewBox="0 0 32 32" width="36" height="36" aria-hidden="true">
+  <header class="row">
+    <svg viewBox="0 0 32 32" width="32" height="32" aria-hidden="true">
       <path fill="currentColor" d="M1 1l10 6h10L31 1l-2 12 2 6-7 1-8 11-8-11-7-1 2-6z"/>
-      <path fill="#98f1a9" d="M6 12l7 3v2l-5-1zm20 0-7 3v2l5-1zM13 22h6l-3 4z"/>
+      <path fill="#123026" d="M6 12l7 3v2l-5-1zm20 0-7 3v2l5-1zM13 22h6l-3 4z"/>
     </svg>
-    Wolfy <span class="local">Offline tool</span>
+    <h1>Wolfy <span>Studio</span></h1>
+    <small>Offline</small>
+    <a href="../../themes/README.md" target="_blank" rel="noopener">Guide</a>
   </header>
   <main>
-    <h1>Theme packer</h1>
-    <p>Preview your mascot and icons, then install the theme on your Nesso N1.</p>
-    <div class="workspace">
-      <div class="controls">
+    <fieldset id="workspace" disabled>
+      <div class="row bar">
+        <label for="name">Theme</label>
+        <input id="name" maxlength="23" placeholder="Theme name">
+        <button id="save">Save to library</button>
+        <button class="push" id="usb" aria-describedby="usbHelp">Send via USB</button>
+        <button class="primary" id="download">Download .wfy</button>
+      </div>
+      <div class="columns">
         <section>
-          <h2><span>01</span> Load artwork</h2>
-          <p>Choose your theme folder, select all three files together or reopen a .wfy file.</p>
-          <ul>
-            <li>theme.json <small>Palette &amp; animation</small></li>
-            <li>sprites.png <small>320 × 320</small></li>
-            <li>icons.png <small>128 × 16</small></li>
-          </ul>
+          <h2>Sprites <small>16 frames</small></h2>
+          <div class="grid" id="frames"></div>
+          <h2>Icons <small>8 tools</small></h2>
+          <div class="grid" id="icons"></div>
+          <h2>Library</h2>
+          <div class="row">
+            <select id="library" aria-label="Saved themes"></select>
+            <button id="open">Open</button>
+          </div>
+          <div class="row">
+            <button id="backup">Back up</button>
+            <button id="restore">Restore</button>
+            <button id="remove">Delete</button>
+          </div>
+          <input type="file" id="archive" accept=".json" hidden>
+          <p id="storage"></p>
+          <h2>Import theme</h2>
           <input type="file" id="folder" webkitdirectory multiple hidden>
           <input type="file" id="files" accept=".json,.png,.wfy" multiple hidden>
           <div class="row">
-            <button id="chooseFolder" class="primary">Choose folder</button>
+            <button id="chooseFolder">Choose folder</button>
             <button id="chooseFiles">Select files</button>
           </div>
-          <p id="status" role="status"></p>
+          <p>Open a .wfy file or select theme.json, sprites.png and icons.png together.</p>
+        </section>
+        <section class="editor">
+          <h2><span id="title">Frame 0</span><small id="dimensions"></small></h2>
+          <div class="row tools">
+            <button id="pencil">Pencil</button>
+            <button id="erase">Erase</button>
+            <button id="fill">Fill</button>
+            <button id="pick">Pick</button>
+            <button id="undo" class="push">Undo</button>
+            <button id="redo">Redo</button>
+          </div>
+          <div class="stage">
+            <canvas id="canvas" width="480" height="480" tabindex="0" role="application"
+              aria-label="Pixel editor" aria-describedby="keys"></canvas>
+          </div>
+          <div class="row">
+            <small id="coords" aria-live="polite"></small>
+            <input id="tile" type="file" accept=".png" hidden>
+            <button id="import" class="push">Import PNG</button>
+            <button id="export">Export PNG</button>
+          </div>
+          <p id="keys">Arrow keys move the cursor. Space applies the tool.</p>
+          <h2>Palette <small>RGB565</small></h2>
+          <div id="palette"></div>
+          <div class="row">
+            <select id="key" aria-label="Palette entry"></select>
+            <input type="color" id="color" aria-label="Change selected color">
+            <button id="reset">Reset palette</button>
+          </div>
         </section>
         <section>
-          <h2><span>02</span> Install theme</h2>
-          <p>For Wi-Fi, download the file, join the network on Wolfy’s Wi-Fi install screen and open the address shown there.</p>
-          <button id="download" class="primary" disabled>Download .wfy</button>
-          <p id="usbHelp">For USB, open the USB install screen on Wolfy, then choose its serial port.</p>
-          <button id="usb" disabled>Send via USB</button>
-          <progress id="progress" hidden></progress>
-          <p id="transfer" role="status"></p>
+          <h2>Device preview <small>240 × 135</small></h2>
+          <div class="bezel">
+            <canvas id="screen" width="240" height="135" aria-label="Simulated Wolfy display"></canvas>
+          </div>
+          <div class="row controls">
+            <button id="next">KEY1 · Next</button>
+            <button id="select">KEY2 · Select</button>
+            <button id="back">Back</button>
+          </div>
+          <p id="view" aria-live="polite"></p>
+          <p>Tap the screen or use the keys. Readings are examples. Preview controls stay offline.</p>
+          <h2>Timeline <small id="info"></small></h2>
+          <div class="row">
+            <select id="animation" aria-label="Animation"></select>
+            <button id="play">Play</button>
+            <button id="step">Step</button>
+          </div>
+          <div class="grid" id="timeline"></div>
+          <p>Select a step to edit its sprite. Use the numbers to assign frames.</p>
+          <details>
+            <summary>Install on Nesso N1</summary>
+            <p id="usbHelp">Open Themes on Wolfy, select USB and choose Send via USB here. Select the verified board’s port.</p>
+            <p>For Wi-Fi, download the .wfy file and follow the network and upload instructions on Wolfy.</p>
+          </details>
         </section>
       </div>
-      <section class="preview">
-        <h2>Preview <small>240 × 135</small></h2>
-        <div class="screen">
-          <svg id="landscape" viewBox="0 0 240 135" role="img" aria-label="Night over a pine forest">
-            <defs>
-              <path id="pine" d="M0 0l-6 14h3l-6 10h5l-7 12h9v6h4v-6h9l-7-12h5L3 14h3z"/>
-            </defs>
-            <rect width="240" height="135" fill="#062c25"/>
-            <g fill="#b9f1bd">
-              <path d="M178 16a16 16 0 1 0 18 21 18 18 0 0 1-18-21"/>
-              <path d="M18 34h1v1h-1zm35-20h1v1h-1zm44 16h1v1h-1zm37 11h1v1h-1zm82-26h1v1h-1zM74 30h2v2h-2zm69-11h2v2h-2z"/>
-            </g>
-            <path fill="#216451" d="M0 80l46-32 31 22 17-11 38 32 47-27 14 7 28-23 19 14v73H0z"/>
-            <path fill="#124837" d="M0 66l51 24 31-16 46 32 37-21 25 8 50-26v68H0z"/>
-            <g fill="#09231d">
-              <path d="M0 92l81 22 52-5 107-20v46H0z"/>
-              <use href="#pine" x="6" y="58"/><use href="#pine" x="24" y="71"/>
-              <use href="#pine" x="48" y="77"/><use href="#pine" x="65" y="94"/>
-              <use href="#pine" x="192" y="79"/><use href="#pine" x="211" y="65"/>
-              <use href="#pine" x="227" y="73"/><use href="#pine" x="238" y="53"/>
-            </g>
-            <text x="120" y="60" fill="white" text-anchor="middle" font-size="8">Load artwork to preview</text>
-          </svg>
-          <canvas width="240" height="135" hidden aria-label="Packed mascot and tool icons"></canvas>
-        </div>
-        <div class="row playback">
-          <label for="animation">Animation</label>
-          <select id="animation" disabled></select>
-          <button id="play" disabled>Play</button>
-          <button id="step" disabled>Step</button>
-        </div>
-        <h2>Palette <small>RGB565</small></h2>
-        <canvas id="palette" width="450" height="36" aria-label="Packed colors in palette order"></canvas>
-        <div class="row" id="editor" hidden>
-          <select id="key" aria-label="Palette entry"></select>
-          <input type="color" id="color" aria-label="Change selected color">
-          <button id="reset">Reset palette</button>
-        </div>
-        <p id="validation" role="status"></p>
-        <p id="info">Colors and frames will appear as encoded in the .wfy file.</p>
-      </section>
+    </fieldset>
+    <div id="notice">
+      <p id="validation" role="alert"></p>
+      <p id="status" role="status">Opening Evergreen…</p>
+      <progress id="progress" aria-label="USB upload" hidden></progress>
+      <button id="cancel" hidden>Cancel transfer</button>
     </div>
   </main>
-  <footer>
-    <a href="../../themes/README.md">Theme format guide</a>
-    <span>Wolfy Theme v1</span>
-  </footer>
 </body>
 </html>

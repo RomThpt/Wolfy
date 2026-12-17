@@ -156,3 +156,93 @@ test("USB fails closed on a rejection, unexpected reply, disconnect or timeout",
     assert.ok(port.closed);
   }
 });
+
+const Studio = require("./studio");
+const Preview = require("./preview");
+
+test("offline bundle matches the three Evergreen sources", () => {
+  const bundle = require("./evergreen");
+  const { readFileSync } = require("node:fs");
+  for (const name of ["theme.json", "sprites.png", "icons.png"]) {
+    assert.equal(bundle[name], readFileSync(__dirname + "/../../themes/Evergreen/" + name, "base64"));
+  }
+});
+
+test("studio preserves WFY1, including duplicate colors, edits the final frame, icon and step", () => {
+  const original = Theme.recolor(theme, colors.with(14, colors[3]));
+  const draft = Studio.unpack(original);
+  assert.deepEqual(Studio.pack(draft).bytes, original.bytes);
+  draft.name = "Ice";
+  draft.sequences[8][3] = 2;
+  draft.tiles[15][0] = 8;
+  draft.tiles[23][255] = 1;
+  const edited = Theme.decode(Studio.pack(draft).bytes);
+  assert.equal(edited.name, "Ice");
+  assert.equal(edited.sequences[8][3], 2);
+  assert.equal(edited.bytes[48096], 0x8f);
+  assert.equal(edited.bytes[52319] & 15, 1);
+  draft.tiles[23].fill(0);
+  assert.throws(() => Studio.pack(draft), /empty Themes icon/);
+});
+
+test("draw a continuous stroke, erase and fill without wrapping between rows", () => {
+  const tile = new Uint8Array(16);
+  Studio.line(tile, { x: 2, y: 3 }, { x: 2, y: 0 }, 3);
+  Studio.fill(tile, 3, 5);
+  Studio.fill(tile, -1, 7);
+  assert.deepEqual([...tile], [0, 0, 3, 5, 0, 0, 3, 5, 0, 0, 3, 5, 0, 0, 3, 5]);
+  Studio.line(tile, { x: 2, y: 1 }, { x: 2, y: 1 }, 0);
+  assert.equal(tile[6], 0);
+});
+
+test("library restores exact bytes and rejects partial, damaged or duplicate archives", () => {
+  const second = Theme.recolor(theme, colors, "Second");
+  const items = new Map([[theme.name, theme.bytes], [second.name, second.bytes]]);
+  assert.deepEqual(Studio.restore(Studio.backup(items)), items);
+  const archive = JSON.parse(Studio.backup(items));
+  assert.throws(() => Studio.restore(JSON.stringify({ version: 2, themes: [] })));
+  archive.themes[1] = archive.themes[0];
+  assert.throws(() => Studio.restore(JSON.stringify(archive)), /Duplicate/);
+  archive.themes[1] = "A" + archive.themes[1].slice(1);
+  assert.throws(() => Studio.restore(JSON.stringify(archive)), /header/);
+  archive.themes[1] = "";
+  assert.throws(() => Studio.restore(JSON.stringify(archive)), /Invalid/);
+});
+
+test("preview preserves launcher focus, ignores empty cells and clears simulated activity", () => {
+  const device = new Preview.Device();
+  for (let i = 0; i < 50; i++) {
+    const tool = i % 9;
+    assert.equal(device.tool, tool);
+    const [x, y] = device.rects[tool % 4];
+    assert.equal(device.hit(x, y), tool);
+    device.press("select");
+    assert.ok(device.open);
+    assert.equal(device.active, -1);
+    device.press("select");
+    device.press(device.hit(0, 0));
+    assert.equal(device.tool, tool);
+    assert.equal(device.active, -1);
+    device.press("next");
+  }
+  device.press(device.hit(101, 2));
+  assert.equal(device.page, 2);
+  assert.equal(device.hit(130, 50), undefined);
+  device.press("page");
+  device.press(3);
+  assert.equal(device.press("select"), "Happy");
+  assert.equal(device.press(1), "Howl");
+});
+
+test("cancelling USB during an exchange closes both streams and sends no other block", async () => {
+  const abort = new AbortController();
+  let writes = 0;
+  const port = mockPort(() => {
+    if (++writes === 1) return "READY";
+    queueMicrotask(() => abort.abort());
+    return "";
+  });
+  await assert.rejects(uploadTheme(port, theme.bytes, assert.fail, 500, abort.signal), { name: "AbortError" });
+  assert.equal(writes, 2);
+  assert.ok(port.closed);
+});

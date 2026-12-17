@@ -1,6 +1,6 @@
 "use strict";
 
-async function uploadTheme(port, bytes, onProgress, timeout = 5000) {
+async function uploadTheme(port, bytes, onProgress, timeout = 5000, signal) {
   let reader, writer;
 
   async function exchange(data, expected) {
@@ -22,19 +22,24 @@ async function uploadTheme(port, bytes, onProgress, timeout = 5000) {
   }
 
   async function send(data, expected) {
-    let timer;
+    signal?.throwIfAborted();
+    let timer, cancel;
     try {
       await Promise.race([
         exchange(data, expected),
         new Promise((_, reject) => {
+          cancel = () => reject(signal.reason);
+          signal?.addEventListener("abort", cancel);
           timer = setTimeout(() => reject(new Error("USB timed out.")), timeout);
         })
       ]);
     } finally {
       clearTimeout(timer);
+      signal?.removeEventListener("abort", cancel);
     }
   }
 
+  signal?.throwIfAborted();
   await port.open({ baudRate: 115200 });
   try {
     reader = port.readable.getReader();
