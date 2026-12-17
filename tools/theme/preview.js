@@ -38,6 +38,12 @@ const Preview = (() => {
   const pages = Math.ceil(tools.length / 4);
   const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ 0123456789.?!";
   const phrases = ["Ready", "On my way", "Wait here", "Meet at base", "OK"];
+  const pulseMs = 250, traceWidth = 50;
+  const readings = [
+    -109, -111, -108, -110, -79, -68, -81, -95, -101, -106, -109, -107,
+    -102, -55, -66, -86, -97, -99, -104, -106, -91, -99, -108, -110,
+    -106, -108, -60, -43, -50, -67, -84, -92, -98, -104, -109, -108
+  ];
 
   class Device {
     tool = 0;
@@ -98,7 +104,9 @@ const Preview = (() => {
       const i = this.rects.findIndex(inside);
       if (i !== -1) return this.open ? i : this.page * 4 + i;
     }
-    press(key) {
+    press(key, origin = this.state) {
+      // A held Stop must not become a fresh LoRa start after a timeout.
+      if (origin !== this.state) return;
       if (key === "next") {
         if (!this.open) this.tool = (this.tool + 1) % tools.length;
         else if (this.rects.length) this.focus = (this.focus + 1) % this.rects.length;
@@ -121,6 +129,35 @@ const Preview = (() => {
       }
     }
 
+    // One local sample per tick. Redrawing or editing a theme never advances time.
+    tick() {
+      const p = this.state.pulse;
+      if (!p) return;
+      if (p.count * pulseMs >= 60000) {
+        this.active = -1;
+        this.state = { timedOut: true };
+        return;
+      }
+      const dbm = readings[p.count++ % readings.length];
+      let peak = false;
+      if (p.trace.length >= 4) {
+        const mean = p.trace.slice(-4).reduce((sum, sample) => sum + sample.dbm, 0) / 4;
+        if (p.armed && dbm >= mean + 10) {
+          p.armed = false;
+          p.peaks.unshift(dbm);
+          if (p.peaks.length > 3) p.peaks.pop();
+          peak = true;
+        } else if (!p.armed && dbm > p.peaks[0]) {
+          p.peaks[0] = dbm;
+          peak = true;
+        }
+        if (dbm <= mean + 5) p.armed = true;
+      }
+      p.alert = peak ? 500 / pulseMs : Math.max(0, p.alert - 1);
+      p.trace.push({ dbm, peak });
+      if (p.trace.length > traceWidth) p.trace.shift();
+    }
+
     // Show deterministic example states. No clocks, sensors, storage or transport.
     activate(i) {
       const s = this.state, running = this.active >= 0;
@@ -128,6 +165,14 @@ const Preview = (() => {
         case "Wolfy":
           if (i === 2) this.sound = !this.sound;
           else return i === 0 ? "Happy" : "Howl";
+          break;
+        case "Radios":
+          this.active = i === this.active ? -1 : i;
+          this.state = {};
+          if (this.active === 0) {
+            this.state.pulse = { count: 0, armed: true, alert: 0, peaks: [], trace: [] };
+            this.tick();
+          }
           break;
         case "Focus":
           if (this.labels[i] === "-") break;
@@ -234,6 +279,21 @@ const Preview = (() => {
       ctx.drawImage(art[19], 14, 113);
       label(open ? "Twist" : "Wolfy", 60, 121, 1, !open && tool === 3 ? text : muted);
     }
+    function miniWolf(pose) {
+      // Match the board's 2:1 sampling. Thin custom art may miss an entire pass.
+      const pixels = theme.frames[pose];
+      for (const [dx, dy] of [[1, 1], [0, 1], [1, 0], [0, 0]]) {
+        let visible = false;
+        for (let y = dy; y < 80; y += 2) {
+          for (let x = dx; x < 80; x += 2) {
+            if (!pixels[(y * 80 + x) * 4 + 3]) continue;
+            ctx.drawImage(art[pose], x, y, 1, 1, 119 + (x >> 1), 38 + (y >> 1), 1, 1);
+            visible = true;
+          }
+        }
+        if (visible) return;
+      }
+    }
 
     rect(0, 0, 240, 135, bg);
     label("78%", 197, 16);
@@ -251,7 +311,8 @@ const Preview = (() => {
       if (name === "Wolfy") {
         label("Wolfy   Lv 2  35 XP", 116, 8, 1, accent);
         label("Happy  3/9 badges", 116, 24, 1, muted);
-      } else label(tool === 0 ? "No remote configured" : name, 116, 16, tool === 0 ? 1 : 2);
+      } else if (s.pulse) label("LoRa 868 MHz", 116, 16, 1.5);
+      else label(tool === 0 ? "No remote configured" : name, 116, 16, tool === 0 ? 1 : 2);
     }
     device.rects.forEach(([x, y, w, h], i) => {
       const index = page * 4 + i;
@@ -278,7 +339,7 @@ const Preview = (() => {
           (name === "Walkie" && i > 0 && !running) || (name === "Update" && i === 1 && !running) ||
           (name === "Library" && (i < 2 ? running : i === 3 && !running));
         const size = name === "Library" && i < 2 || name === "Walkie" && value.length > 5 ? 1 :
-          tool >= 7 ? 1.5 : 2;
+          value === "802.15.4" ? 1.25 : tool >= 7 ? 1.5 : 2;
         label(value, cx, cy, size, disabled ? muted : tool === 3 && chosen ? accent : text, w - 8);
       }
     });
@@ -294,18 +355,41 @@ const Preview = (() => {
       rect(16, 95, 208, 1, line);
       label("Discharging", 120, 113, 2);
     }
-    if (tool >= 5 && tool <= 7) {
+    if (s.pulse) {
+      const { trace, peaks, alert } = s.pulse;
+      rect(4, 35, 162, 96, panel, 8);
+      label("Listening", 62, 46, 1.5, good);
+      label(trace.at(-1).dbm + " dBm", 62, 65, 2);
+      // WFY1 sequences start with Idle (0) and include Wake (7).
+      miniWolf(theme.sequences[alert ? 7 : 0][0]);
+      if (alert) {
+        for (const x of [119 + 22, 119 + 29]) {
+          for (let row = 0; row <= 10; row++) {
+            const half = Math.floor(row / 4);
+            rect(x - half, 46 + row, 1 + 2 * half, 1, accent);
+            if (row >= 6 && row <= 9) rect(x, 46 + row, 1, 1, text);
+          }
+        }
+      }
+      rect(10, 80, 150, 31, bg);
+      trace.forEach(({ dbm, peak }, i) => {
+        const height = 1 + Math.floor(30 * Math.max(0, Math.min(80, dbm + 120)) / 80);
+        rect(10 + 3 * (traceWidth - trace.length + i), 111 - height, 2, height, peak ? accent : good);
+      });
+      label("Peaks", 31, 120, 1.25, muted);
+      for (let i = 0; i < 3; i++) label(String(peaks[i] ?? "--"), 70 + 36 * i, 120, 1.25);
+    } else if (tool >= 5 && tool <= 7) {
       rect(4, 35, 162, 96, panel, 8);
       const lines = tool === 5 ? ["Sharing off", "Share battery", "Until blank or 2 min"] :
-        tool === 6 ? ["Radios off", "Listen up to 1 min", "Attach LoRa antenna"] :
+        tool === 6 ? [s.timedOut ? "Timed out" : "Radios off", "Listen up to 1 min", "Attach LoRa antenna"] :
         ["Active theme", theme.name, "Choose USB or Wi-Fi"];
       if (active >= 0) {
         lines[0] = tools[tool].labels[active];
         lines[1] = "Simulation only";
       }
-      label(lines[0], 85, 53, 2, active >= 0 ? good : text);
+      label(lines[0], 85, 53, 2, active >= 0 ? good : s.timedOut ? accent : text);
       label(lines[1], 85, 80, 1.5, text, 150);
-      label(lines[2], 85, 113, 1, tool === 5 ? muted : accent);
+      label(lines[2], 85, 113, tool === 6 ? 1.25 : 1, tool === 5 ? muted : accent);
     }
     if (tool === 8) {
       const values = ["160 KiB", "16384 KiB", "32.0 C", "0d 00:01:30", "Unset", "Off"];
@@ -405,7 +489,7 @@ const Preview = (() => {
       label(running ? "Demo: verified v2" : s.done ? "Simulation complete" : "Signed firmware only", 120, 70, 1.5, accent);
     }
   }
-  return { Device, render };
+  return { Device, render, pulseMs };
 })();
 
 if (typeof module !== "undefined") module.exports = Preview;

@@ -8,7 +8,7 @@ const undo = [], redo = [], art = [], timeline = [], swatches = [];
 const device = new Preview.Device();
 let draft, theme, initialColors, library = new Map(), dirty = false;
 let selected = 0, tool = "pencil", cursor = { x: 0, y: 0 }, stroke;
-let step = 0, timer, transfer, storageAvailable = true;
+let step = 0, timer, pulseTimer, transfer, storageAvailable = true;
 
 function message(text, error = false) {
   byId("status").textContent = text;
@@ -83,6 +83,21 @@ function showStep() {
   screenCanvas.setAttribute("aria-label", "Wolfy preview · " + device.description);
 }
 
+function syncPulse() {
+  const active = timer && device.state.pulse;
+  if (!active && pulseTimer) {
+    clearInterval(pulseTimer);
+    pulseTimer = null;
+  } else if (active && !pulseTimer) {
+    pulseTimer = setInterval(() => {
+      if (document.hidden || !theme) return;
+      device.tick();
+      showStep();
+      if (!device.state.pulse) syncPulse();
+    }, Preview.pulseMs);
+  }
+}
+
 function play(active) {
   clearInterval(timer);
   timer = active ? setInterval(() => {
@@ -90,6 +105,7 @@ function play(active) {
     step = (step + 1) % 4;
     showStep();
   }, 300) : null;
+  syncPulse();
   byId("play").textContent = active ? "Pause" : "Play";
 }
 
@@ -285,16 +301,29 @@ canvas.onkeydown = event => {
   }
 };
 
-function press(action) {
+function press(action, origin) {
   if (byId("workspace").disabled || !theme) return;
-  const pose = device.press(action);
+  const pose = device.press(action, origin);
+  syncPulse();
   if (pose) {
     animation.value = pose;
     step = 0;
     showTimeline();
   } else showStep();
 }
-for (const id of ["next", "select", "back"]) byId(id).onclick = () => press(id);
+for (const id of ["next", "back"]) byId(id).onclick = () => press(id);
+let selectOrigin;
+byId("select").onpointerdown = () => { selectOrigin = device.state; };
+byId("select").onkeydown = event => {
+  if (event.key !== " " && event.key !== "Enter") return;
+  if (event.repeat) event.preventDefault();
+  else selectOrigin = device.state;
+};
+byId("select").onclick = () => {
+  press("select", selectOrigin);
+  selectOrigin = undefined;
+};
+
 function target(event) {
   const { x, y } = point(event, screenCanvas);
   return device.hit(x, y);
@@ -303,16 +332,16 @@ let touch;
 screenCanvas.onpointerdown = event => {
   if (event.button || touch || byId("workspace").disabled) return;
   screenCanvas.setPointerCapture(event.pointerId);
-  touch = { id: event.pointerId, action: target(event) };
+  touch = { id: event.pointerId, action: target(event), origin: device.state };
 };
 screenCanvas.onpointermove = event => {
   if (touch?.id === event.pointerId && target(event) !== touch.action) touch = null;
 };
 screenCanvas.onpointerup = event => {
   if (touch?.id !== event.pointerId) return;
-  const { action } = touch;
+  const { action, origin } = touch;
   touch = null;
-  if (action !== undefined && action === target(event)) press(action);
+  if (action !== undefined && action === target(event)) press(action, origin);
 };
 screenCanvas.onlostpointercapture = screenCanvas.onpointercancel = () => { touch = null; };
 
@@ -360,7 +389,12 @@ for (let i = 0; i < 4; i++) {
 }
 animation.onchange = () => { step = 0; showTimeline(); };
 byId("play").onclick = () => play(!timer);
-byId("step").onclick = () => { play(false); step = (step + 1) % 4; showStep(); };
+byId("step").onclick = () => {
+  play(false);
+  if (theme) device.tick();
+  step = (step + 1) % 4;
+  showStep();
+};
 
 Theme.colors.forEach((name, i) => {
   key.add(new Option(name));
