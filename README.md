@@ -25,7 +25,7 @@ device actions locally.
 | Battery | Fuel gauge and charger | Read charge, voltage and charging state. A dash means unavailable. |
 | Wolfy | BMI270, LED and buzzer | Pet the wolf, make it howl, twist, shake or flip the board. |
 | Ports | Qwiic, Grove, HAT, fuel gauge and USB | Check connected accessories and export readings. |
-| Nearby | Wi-Fi or Bluetooth LE | Share battery percentage with a nearby device. |
+| Nearby | Wi-Fi or Bluetooth LE | Check battery level, locate Wolfy or broadcast a temporary name. |
 | Radios | SX1262 and ESP32-C6 | Read channel power in dBm. Attach the LoRa antenna before choosing LoRa. |
 | Themes | Flash, USB or Wi-Fi | Install a custom mascot, palette and tool icons or restore Evergreen. |
 | System | ESP32-C6 | Inspect free heap memory, flash capacity, chip temperature, uptime, UTC time and radio status. |
@@ -102,12 +102,14 @@ before starting another wireless session.
 
 ### Nearby
 
-Choose **Wi-Fi**, join the local **Wolfy** access point using the temporary
-password on screen and visit `http://192.168.4.1`. The page refreshes every
-five seconds. Alternatively, choose **BLE** and read the Battery Service
-on **Wolfy** with a BLE client. Nearby clients can read the charge percentage
-without pairing. A disconnect ends the BLE session. Both modes share only
-battery percentage and stop on a missing reading, **Stop** or after two minutes.
+Choose **Wi-Fi** to open [Wolfy Link](docs/link.md). Join **Wolfy** using
+the temporary password on screen and visit `http://192.168.4.1`. Check the
+live percentage or tap **Find Wolfy** for a visible alert and optional chirp.
+Choose **BLE** to read the **Wolfy** Battery Service without pairing.
+Disconnecting ends that BLE session. A missing reading stops either mode.
+Choose [Beacon](docs/beacon.md) to advertise a temporary name without
+sharing charge or accepting connections. All three modes end on **Stop**,
+exit, screen blanking or after two minutes.
 
 ### Radios
 

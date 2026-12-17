@@ -32,6 +32,7 @@ public:
     NativeApps native;
 
     uint16_t toneHz(uint32_t now) {
+        if (nearby.finding()) return nearby.toneHz(now);
         const auto& music = native.get<MusicApp>();
         return music.active() ? music.toneHz(now) : radios.toneHz(now);
     }

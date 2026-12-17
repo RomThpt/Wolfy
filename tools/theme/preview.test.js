@@ -13,7 +13,7 @@ const art = Array.from({ length: 24 }, (_, i) => i);
 const names = ["Remote", "Level", "Battery", "Wolfy", "Ports", "Nearby", "Radios", "Themes",
   "System", "Focus", "Motion", "Games", "Scope", "Sensors", "Air Mouse", "Media", "Walkie",
   "Library", "Update", "Music", "FSK", "Home", "LoRaWAN"];
-const counts = [4, 2, 0, 3, 4, 3, 4, 3, 0, 5, 2, 3, 3, 3, 3, 4, 8, 4, 2, 11, 6, 3, 3];
+const counts = [5, 2, 0, 3, 4, 3, 4, 3, 0, 5, 2, 3, 3, 3, 3, 4, 8, 4, 2, 11, 6, 3, 3];
 const pages = Math.ceil(names.length / 4);
 
 function render(device, selected = theme) {
@@ -176,6 +176,32 @@ test("Music edits eight beats, keeps the draft on Back and stops after one pass"
   assert.ok(render(d).labels.includes("60 BPM"));
 });
 
+test("Remote switches TV and AC layouts with the title tile", () => {
+  const d = new Preview.Device();
+  d.press(0);
+  assert.ok(render(d).labels.includes("TV > AC"));
+  d.press(d.hit(116, 16));
+  assert.deepEqual(d.labels, ["Off", "Fan only", "Cool 22 C", "Cool 24 C", "AC > TV"]);
+  assert.ok(render(d).labels.includes("No remote configured"));
+  d.press("select");
+  assert.ok(render(d).labels.includes("Power"));
+});
+
+test("Nearby simulates Find without a connection and drops the stale Stop", () => {
+  const d = new Preview.Device();
+  d.press(names.indexOf("Nearby"));
+  d.press(0);
+  const held = d.state;
+  assert.ok(render(d).labels.includes("Simulation only"));
+  for (let i = 0; i < 3; i++) d.tick();
+  assert.ok(render(d).labels.includes("Here I am!"));
+  d.tick();
+  assert.ok(render(d).labels.includes("Wi-Fi: Wolfy"));
+  for (let i = 4; i < 120; i++) d.tick();
+  d.press(0, held);
+  assert.ok(render(d).labels.includes("Timed out"));
+});
+
 test("Nearby simulates a temporary nonconnecting beacon and consumes a held Stop", () => {
   const d = new Preview.Device();
   d.press(names.indexOf("Nearby"));
@@ -194,7 +220,7 @@ test("Nearby simulates a temporary nonconnecting beacon and consumes a held Stop
   assert.ok(render(d).labels.includes("Timed out"));
   d.press(2);
   d.press(1);
-  assert.equal(d.tickMs, 0);
+  assert.equal(d.tickMs, 1000);
   assert.ok(!render(d).labels.includes("Wolfy-DEB064"));
   d.press(2);
   d.press("back");
