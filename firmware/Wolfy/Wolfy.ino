@@ -10,6 +10,7 @@
 #include "ThemeDevice.h"
 #include "SystemDevice.h"
 #include <Preferences.h>
+#include <esp_sleep.h>
 
 namespace {
 wolfy::Registers<TwoWire> registers(Wire);
@@ -30,14 +31,18 @@ int backlight = -1;
 
 wolfy::Motion motion(registers);
 wolfy::Feedback feedback;
-bool soundSaved = true;
+wolfy::SettingsStore settingsStore;
+wolfy::Settings lastAttempt;
+bool saved = true;
 
-bool saveSound(bool enabled) {
-    Preferences prefs;
-    if (!prefs.begin("wolfy", false)) return false;
-    const bool saved = prefs.putBool("sound", enabled) == 1;
-    prefs.end();
-    return saved;
+bool setBacklight(bool awake) {
+    if (awake == backlight) return true;
+    const uint8_t mask = 1u << LCD_BACKLIGHT.pin;
+    uint8_t port;
+    if (!registers.read(LCD_BACKLIGHT.address, 0x05, &port, 1)) return false;
+    port = awake ? port | mask : port & ~mask;
+    backlight = registers.write(LCD_BACKLIGHT.address, 0x05, &port, 1) ? awake : -1;
+    return backlight == awake;
 }
 
 // Keep the transmitter disconnected until the profile and driver are verified.
@@ -47,12 +52,13 @@ struct DisabledSender {
 } // namespace
 
 void setup() {
+    if (esp_sleep_get_wakeup_cause() == ESP_SLEEP_WAKEUP_TIMER) controls.waitForNeutral();
     devices.themes.begin();
     Preferences prefs;
-    if (prefs.begin("wolfy", true)) {
-        app.companion.setSound(prefs.getBool("sound", false));
-        prefs.end();
-    }
+    app.companion.life().load(prefs);
+    lastAttempt = settingsStore.load(prefs, wolfy::Navigation::toolCount);
+    saved = !settingsStore.protectedRecord();
+    app.navigation.applySettings(lastAttempt);
     pinMode(LORA_CS, OUTPUT);
     digitalWrite(LORA_CS, HIGH);
     Wire.begin(SDA, SCL, 400000);
@@ -68,15 +74,30 @@ void setup() {
 void loop() {
     const uint32_t now = millis();
     const auto input = controls.poll(now, registers);
-    const bool sound = app.companion.sound();
-    const bool redraw = app.update(now, input, registers, motion, sender, devices, displayReady);
-    feedback.update(registers, app.companion);
-    if (sound != app.companion.sound()) soundSaved = saveSound(app.companion.sound());
-    if (redraw && displayReady) {
+    bool redraw = app.update(now, input, registers, motion, sender, devices, displayReady);
+    const auto& settings = app.navigation.settings();
+    feedback.update(registers, app.companion, settings.volume);
+    Preferences prefs;
+    auto& life = app.companion.life();
+    const bool failed = life.failed();
+    life.save(now, prefs);
+    if (failed != life.failed()) redraw = true;
+    if (std::memcmp(&settings, &lastAttempt, sizeof settings)) {
+        lastAttempt = settings;
+        saved = settingsStore.save(prefs, settings, wolfy::Navigation::toolCount);
+        redraw = true;
+    }
+    if (app.sleepRequested) {
+        if (saved && feedback.quiet() && setBacklight(false) &&
+            esp_sleep_enable_timer_wakeup(60000000ULL) == ESP_OK)
+            esp_deep_sleep_start();
+        app.navigation.message = "Sleep failed";
+    }
+    if (redraw && displayReady && app.navigation.awake()) {
         auto draw = [](auto& canvas) {
             wolfy::renderScreen(canvas, app.navigation, app.battery.display(), app.level,
                                 app.remote.model(), app.remote.configured(), app.remote.status(),
-                                app.companion, soundSaved, app.gyroReady(), app.toolbox);
+                                app.companion, saved, app.gyroReady(), app.toolbox);
         };
         if (buffered) {
             draw(frame);
@@ -86,15 +107,6 @@ void loop() {
         }
     }
 
-    // PI4IOE5V6408 output port. Preserve adjacent outputs and retry failed writes.
-    const bool awake = app.navigation.awake();
-    if (awake != backlight) {
-        const uint8_t mask = 1u << LCD_BACKLIGHT.pin;
-        uint8_t port;
-        if (registers.read(LCD_BACKLIGHT.address, 0x05, &port, 1)) {
-            port = awake ? port | mask : port & ~mask;
-            backlight = registers.write(LCD_BACKLIGHT.address, 0x05, &port, 1) ? awake : -1;
-        }
-    }
+    setBacklight(app.navigation.awake());
     delay(5);
 }

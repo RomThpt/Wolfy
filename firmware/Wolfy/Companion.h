@@ -20,9 +20,10 @@ public:
         since_ = now;
         pose_ = waking ? Pose::Wake : pending_;
         rare_ = !waking && pendingRare_;
-        pending_ = Pose::Idle;
-        pendingRare_ = false;
+        clearPending();
     }
+
+    void clearPending() { pending_ = Pose::Idle; pendingRare_ = false; }
 
     void leave() {
         active_ = light_ = beep_ = rare_ = false;

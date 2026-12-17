@@ -1,8 +1,11 @@
 # Companion progression
 
 The companion keeps its progress between views. These are prototype choices
-for [issue #37](https://github.com/RomThpt/Wolfy/issues/37). The application
-wiring for storage, the title, tool results and acceleration is separate.
+for [issue #37](https://github.com/RomThpt/Wolfy/issues/37). [Controls](../README.md#customize-controls)
+shares the companion mute switch and sets the buzzer level. The companion
+title shows progress. Successful Level zeroing and committed theme installs
+award five XP each, including an installation whose browser reply was lost.
+Focus, Win and Miss are available to apps that report those outcomes.
 
 | Accepted event | XP | Mood | Animation |
 | --- | ---: | --- | --- |
@@ -17,7 +20,7 @@ XP stops at 2,474. A meteor follows a reaction that crosses a multiple of
 100 XP. Leaving the view cancels animations and feedback. After 12 idle
 seconds the mascot dozes. After 18 seconds a moving night sky appears
 inside the mascot tile. Charging and low charge still take priority. Controls
-stay visible and the backlight timeout is unchanged. All new effects use
+stay visible until the configured timeout. Saver blanks before the night sky. All new effects use
 the current WFY1 theme's sprites and colors.
 
 ## Integration

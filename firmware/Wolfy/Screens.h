@@ -7,6 +7,8 @@
 
 #include "Battery.h"
 #include "Level.h"
+#include "LifeView.h"
+#include "SettingsView.h"
 #include "Navigation.h"
 #include "NearbyView.h"
 #include "PortsView.h"
@@ -51,7 +53,12 @@ void header(Canvas& c, const Navigation& nav, const char* percent, bool stopping
         c.fillRoundRect(p.x, 2, p.w, p.h - 4, 6, selected);
         char page[16];
         std::snprintf(page, sizeof page, "%d/%d >", nav.pageIndex() + 1, Navigation::pageCount);
-        label(c, p, page, 1.5f, amber);
+        if (nav.launcherUtc >= 0 && nav.launcherUtc < 1440) {
+            label(c, {p.x, p.y, 36, p.h}, page, 1, amber);
+            char time[12];
+            std::snprintf(time, sizeof time, "%02d:%02d", nav.launcherUtc / 60, nav.launcherUtc % 60);
+            label(c, {p.x + 36, p.y, 40, p.h}, time, 1);
+        } else label(c, p, page, 1.5f, amber);
         c.fillRect(4, 27, 232, 1, amber);
     } else {
         static constexpr char arrow[][6] = {"..#..", ".#...", "#####", ".#...", "..#.."};
@@ -87,15 +94,16 @@ void wolf(Canvas& c, const Companion& companion, bool focused, const char* capti
 }
 
 template<typename Canvas>
-void launcher(Canvas& c, int focus, const Companion& companion) {
+void launcher(Canvas& c, const Navigation& nav, const Companion& companion) {
+    const int focus = nav.focus();
     if (focus >= Navigation::pageSize) {
         const int start = focus - focus % Navigation::pageSize;
         for (int i = 0; i < Navigation::pageSize && start + i < Navigation::toolCount; ++i) {
             const auto r = layout::remote[i];
-            const int index = start + i;
+            const int index = nav.settings().tool(start + i);
             const auto name = Navigation::descriptor(index).title;
-            const auto ink = index == focus ? amber : white;
-            tile(c, r, index == focus);
+            const auto ink = start + i == focus ? amber : white;
+            tile(c, r, start + i == focus);
             if (index < Navigation::firstNative) {
                 theme::drawIcon(c, r.x + 10, r.y + 15, index);
                 label(c, {r.x + 32, r.y, 72, r.h}, name, 2, ink);
@@ -119,7 +127,7 @@ void launcher(Canvas& c, int focus, const Companion& companion) {
 template<typename Canvas>
 void companionView(Canvas& c, int focus, const Companion& companion, bool soundSaved,
                    bool gyroReady) {
-    label(c, layout::title, "Wolfy", 2);
+    lifeTitle(c, companion);
     wolf(c, companion, false, !soundSaved ? "Unsaved" : gyroReady ? "Twist" : "No gyro");
     const char* names[] = {"Pet", "Howl", companion.sound() ? "Sound on" : "Sound off"};
     for (int i = 0; i < 3; ++i) {
@@ -215,18 +223,18 @@ void renderScreen(Canvas& canvas, const Navigation& nav, const BatteryDisplay& b
                   const Level& level, const char* model, bool configured, const char* status,
                   const Companion& companion = {}, bool soundSaved = true, bool gyroReady = true,
                   const Toolbox& toolbox = {}) {
+    theme::dim = nav.settings().dim;
     ui::palette = {};
     canvas.fillScreen(ui::background);
     ui::header(canvas, nav, battery.percent, toolbox.stopping());
     switch (nav.screen()) {
-    case Screen::Launcher: ui::launcher(canvas, nav.focus(), companion); break;
+    case Screen::Launcher: ui::launcher(canvas, nav, companion); break;
     case Screen::Controls:
-        ui::label(canvas, layout::title, "Controls", 2);
-        for (int i = 0; i < Navigation::pageSize; ++i) {
-            const auto r = layout::remote[i];
-            ui::tile(canvas, r, i == nav.focus());
-            ui::label(canvas, r, Navigation::descriptor(Navigation::shortcuts[i]).title, 2);
-        }
+    case Screen::Setup:
+    case Screen::Arrange:
+    case Screen::Clock:
+    case Screen::Sleep:
+        ui::settingsView(canvas, nav, soundSaved);
         break;
     case Screen::Native:
         ui::label(canvas, layout::title, NativeApps::descriptors[nav.nativeIndex()].title, 2);

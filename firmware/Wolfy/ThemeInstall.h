@@ -64,6 +64,7 @@ public:
     using Password = char[13];
 
     ThemeMode mode() const { return mode_; }
+    bool installed() const { return installed_; }
     bool active() const { return mode_ != ThemeMode::Off && !stopping_; }
     bool stopping() const { return stopping_; }
     const char* message() const { return stopping_ ? "Stop failed" : message_; }
@@ -73,6 +74,7 @@ public:
     // (0 USB, 1 Wi-Fi, 2 reset) can start a session or change the theme.
     template<class Device>
     bool update(uint32_t now, bool visible, int pressed, Device& device) {
+        installed_ = false;
         if (stopping_) return stop(device, message_);
         if (!visible) {
             if (active()) return stop(device, "");
@@ -92,6 +94,7 @@ public:
             if (now - started_ >= limitMs) return stop(device, "Timed out");
             if (pressed < 0) {
                 const auto status = device.poll(now);
+                installed_ = status == Transfer::Committed || status == Transfer::Installed;
                 if (status == Transfer::Committed) committed_ = true;
                 if (committed_ || status == Transfer::Waiting) return false;
                 return stop(device, status == Transfer::Installed ? "Installed" : "Upload failed");
@@ -128,6 +131,7 @@ private:
     Password password_{};
     const char* message_ = "";
     bool committed_ = false;
+    bool installed_ = false;
     bool stopping_ = false;
 };
 

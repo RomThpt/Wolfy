@@ -9,7 +9,10 @@ struct Fixture {
     bool displayReady = true;
     struct {
         int reads = 0;
-        SystemReading read() { ++reads; return {}; }
+        SystemReading reading;
+        int utcMinutes() const { return reading.utcMinutes; }
+        bool setUtcMinutes(int utc) { reading.utcMinutes = utc; return true; }
+        SystemReading read() { ++reads; return reading; }
     } system;
     struct {
         int probes = 0, lines = 0, samples = 0;
@@ -73,10 +76,10 @@ struct Fixture {
     bool start() { ++starts; return available; }
     bool stop() { ++stops; return stopOk; }
     bool startGyro() { ++gyroStarts; return available; }
-    Sample readGyro(float& z) {
+    float gravity = 1;
+    MotionReading readMotion() {
         assert(gyroStarts && app.navigation.screen() == Screen::Companion);
-        z = speed;
-        return sample;
+        return {sample, sample, speed, 0, 0, gravity};
     }
     Sample read(float& x, float& y, float& z) {
         assert(available && starts > stops);
@@ -120,7 +123,7 @@ void level() {
     for (uint32_t t = 460; t <= 740; t += 40) f.poll(t);
     f.sample = Sample::Pending;
     f.tap(750, 190, 60);
-    assert(f.app.level.relative());
+    assert(f.app.level.relative() && f.app.companion.life().xp() == 5);
     f.sample = Sample::Error;
     assert(f.poll(755));
     assert(f.app.level.status() == LevelStatus::Unavailable);
@@ -396,7 +399,7 @@ void themeLifecycle() {
     f.poll(150120); // Releasing Stop must not restart USB.
     assert(!std::strcmp(install.message(), "Installed") && f.themes.starts == 2);
     f.tap(150130, 190, 110);
-    assert(f.themes.resets == 1);
+    assert(f.themes.resets == 1 && f.app.companion.life().xp() == 5);
 
     f.themes.result = Transfer::Waiting;
     f.tap(150140, 190, 80);
@@ -478,7 +481,108 @@ void controlsAndSystem() {
     assert(f.system.reads == 3 && f.app.navigation.focus() == Navigation::firstNative);
 }
 
+void progression() {
+    Fixture f;
+    f.tap(10, 50, 80);
+    f.sample = Sample::Fresh;
+    f.poll(50);
+    f.gravity = -1;
+    f.poll(90);
+    f.poll(130);
+    assert(f.app.companion.pose() == Pose::Flip);
+    f.gravity = 1;
+    f.poll(2000);
+    f.gravity = 2;
+    f.poll(2040);
+    f.gravity = 1;
+    f.poll(2080);
+    f.gravity = 2;
+    f.poll(2120);
+    assert(f.app.companion.pose() == Pose::Shake && f.app.companion.life().xp() == 2);
+    f.tap(2130, 10, 10);
+    f.tap(2140, 125, 10);
+    f.tap(2150, 150, 110);
+    f.tap(2160, 190, 80);
+    f.themes.result = Transfer::Committed;
+    f.poll(2170);
+    f.poll(2180);
+    f.themes.result = Transfer::Installed;
+    f.poll(2190);
+    assert(f.app.companion.life().xp() == 7);
+}
+
+void sleepBlocked() {
+    Fixture f;
+    f.tap(10, 125, 10);
+    f.tap(20, 50, 110);
+    f.tap(30, 190, 50);
+    f.radios.stopOk = false;
+    f.tap(40, 10, 10);
+    f.poll(50, {true});
+    f.poll(750);
+    f.tap(760, 140, 10);
+    f.tap(770, 150, 110);
+    f.tap(780, 150, 110);
+    assert(!f.app.sleepRequested && !std::strcmp(f.app.navigation.message, "Busy - retry"));
+    f.radios.stopOk = true;
+    f.tap(790, 150, 110);
+    f.poll(800, {false, false, true, 150, 110});
+    f.displayReady = false;
+    f.poll(810);
+    assert(!f.app.sleepRequested && f.app.navigation.screen() == Screen::Setup);
+    assert(!f.app.navigation.settings().dim);
+}
+
+void configuration() {
+    Fixture f;
+    auto& nav = f.app.navigation;
+    f.poll(0, {true});
+    f.poll(700);
+    f.tap(710, 140, 10);
+    assert(nav.screen() == Screen::Setup);
+    f.tap(720, 20, 45);
+    assert(f.app.companion.sound() && nav.settings().volume == 1);
+    f.tap(730, 20, 75);
+    assert(nav.settings().saver);
+    f.tap(740, 150, 75);
+    assert(nav.screen() == Screen::Clock && nav.utc == 0);
+    f.tap(750, 30, 45);
+    f.tap(760, 150, 45);
+    f.tap(770, 30, 110);
+    assert(f.system.utcMinutes() == -1);
+    f.system.reading.utcMinutes = 1439;
+    f.tap(780, 150, 75);
+    f.tap(790, 30, 45);
+    f.tap(800, 150, 45);
+    f.tap(810, 150, 110);
+    assert(f.system.utcMinutes() == 0);
+    f.tap(820, 10, 10);
+    f.tap(830, 150, 110);
+    assert(nav.screen() == Screen::Sleep && !f.app.sleepRequested);
+    f.poll(15829);
+    assert(nav.awake());
+    f.poll(15830);
+    assert(!nav.awake() && nav.screen() == Screen::Setup);
+    f.tap(15840, 150, 110, false);
+    assert(nav.screen() == Screen::Setup && !f.app.sleepRequested);
+    f.tap(15850, 150, 110);
+    f.tap(15860, 150, 110);
+    assert(f.app.sleepRequested);
+    f.poll(15865);
+    assert(!f.app.sleepRequested);
+    f.app.companion.event(15866, LifeEvent::Tool);
+    f.tap(15880, 150, 110);
+    f.tap(15890, 150, 110);
+    assert(!f.app.sleepRequested && !std::strcmp(nav.message, "Save pending"));
+    f.tap(15900, 10, 10);
+    f.tap(15910, 10, 10);
+    assert(nav.launcherUtc == 0 && !f.nearby.starts && !f.themes.starts && !f.radios.starts);
+}
+
 int main() {
+    sleepBlocked();
+    configuration();
+    progression();
     controlsAndSystem();
     themeLifecycle();
     themeRadioExclusion();

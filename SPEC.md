@@ -53,9 +53,9 @@ and [board datasheet](https://docs.arduino.cc/resources/datasheets/TPX00227-data
 
 The confirmed launcher starts with Remote highlighted. The WOLFY wordmark
 and battery status sit above a divider. An animated wolf appears to the
-left of Remote, Level and Battery on the first page. Tap the page counter
-for Ports, Nearby, Radios and Themes. Each additional page holds up to four
-tools in a two-by-two grid. System starts the third page. Advancing from
+left of Remote, Level and Battery on the first page. By default the next page holds
+Ports, Nearby, Radios and Themes. Each additional page holds up to four
+tools in a two-by-two grid. System initially starts the third page. Advancing from
 the last page returns to the first.
 The Evergreen theme uses mint highlights, ivory text and a dark pine background.
 An outline marks the selection.
@@ -66,13 +66,13 @@ The input rules below also apply to this view.
 | Input | Launcher | Inside a tool |
 | --- | --- | --- |
 | Tap a labeled target | Open the tool | Activate that control |
-| Tap the back arrow | No action | Return to the launcher |
+| Tap the back arrow | No action | Return to the parent screen or launcher |
 | Press KEY1 briefly | Cycle through all tools in page order | Move to the next control, if any |
 | Hold KEY1 for 700 ms or swipe down from the header | Open Controls | No shortcut |
 | Release KEY2 after a short press | Open the highlighted tool | Activate the highlighted control |
 | Hold KEY2 for 700 ms | Stay on the launcher | Return to the launcher and consume the release |
 
-Controls offers shortcuts to Battery, Radios, Themes and System. Closing it
+Controls initially links to Battery, Radios, Themes and System. Closing it
 without choosing a shortcut preserves the launcher selection. Require at
 least 45 pixels of downward travel from the launcher header and release.
 Cancel on lateral movement over 24 pixels, upward reversal over 12 pixels,
@@ -89,6 +89,19 @@ interface labels for the prototype, subject to the language decision below.
 
 ## 4. Tool behavior
 
+### Controls
+
+**Setup** is the fifth Controls target. Allow any tool in one of four
+distinct favorite slots. Keep the mascot and three first-page tools fixed.
+Reorder later tools across page boundaries and preserve the selected tool.
+Persist these choices together with volume, mute, color dimming and saver
+mode. Keep unreadable settings intact and indicate unsaved changes.
+
+Set UTC hours and minutes offline with explicit confirmation. Show the
+clock on the launcher when known. Do not persist a stale time of day.
+Provide three buzzer duty levels and mute. Use software dimming because
+the backlight is binary. No vibration control is available.
+
 ### Companion
 
 The confirmed prototype behavior is as follows.
@@ -100,9 +113,12 @@ The confirmed prototype behavior is as follows.
 - **Pet** makes Wolfy happy. **Howl** shows a howling pose. Only the companion
   view reads the gyroscope. A twist from rest makes Wolfy run. The two
   explicit actions remain available when “No gyro” indicates missing data.
+  Read acceleration alongside rotation for shake and flip reactions.
+  Show [mood, level, XP and badges](docs/life.md). Award a tool bonus
+  for successful Level zeroing and a theme bonus on installation.
 - A reaction requests a 180 ms LED flash and, if enabled, an 80 ms beep.
   **Sound off** and **Sound on** show the current setting. Start muted when
-  no setting can be read. Save locally only on an explicit toggle. Indicate
+  no setting can be read. Save locally on explicit changes. Indicate
   a failed save with “Unsaved”.
 - Leaving the view or blanking stops feedback and motion sensing.
   Animations and twists do not extend the backlight timeout.
@@ -189,12 +205,16 @@ clock. Never request network access for diagnostics.
 
 ## 5. Power and firmware design
 
-After 30 seconds without input, switch off the backlight. Keep it on while
+Switch off the backlight after 30 seconds without input. Saver shortens
+that interval to 15 seconds outside Themes. Keep it on while
 Level is active or a theme transfer is open. Start a fresh 30-second
 interval when the installer finishes so the result stays visible. The first
 touch or key press after blanking wakes the screen and consumes the entire
 gesture. Measure current draw with the display on and off before setting a
-runtime target or choosing a deeper sleep mode.
+runtime target. Never enter deep sleep on idle. Require a second action
+with Cancel selected by default and a working 60-second wake timer. Block
+sleep on outstanding shutdown, save or backlight failure. Consume inputs
+held across timer restart.
 
 The prototype uses C++ with the Arduino ESP32 board package and Arduino_Nesso_N1.
 Keep input handling, rendering and device access separate
@@ -240,6 +260,9 @@ observed results when testing.
 | W18 | Interrupt an upload, reject a damaged file, simulate unavailable storage and reset a valid installation | Keep the previous valid selection on failed transfer. Fall back to Evergreen if nothing loads. Reset survives reboot |
 | W19 | Leave Themes idle during transfer, hold Stop through completion and switch to Nearby or Radios after exit | Stay awake for up to two minutes, then show the result for 30 seconds. No restart on release. No overlapping radio activity |
 | W20 | Open Controls by swipe and KEY1, cancel each path and open System offline | Cancellation and wake trigger no shortcut. The correct tool stays highlighted after exit. System shows available values and marks an unset clock |
+| W21 | Rearrange later tools, swap favorites, set UTC and adjust volume, colors and saver. Restart offline | Launcher routing and preferences persist. UTC appears when set. Saver blanks at 15 seconds outside Level and Themes |
+| W22 | Cancel deep sleep, retry with shutdown pending, then confirm when ready | Only the final confirmation sleeps. Restart after 60 seconds consumes held inputs |
+| W23 | Shake, flip, zero Level and install a theme. Wait for save and restart offline | Each accepted event earns its reward once. XP and badges persist |
 
 Before any firmware replacement, confirm the connected board, obtain
 permission to flash, save a private backup of the current flash contents
