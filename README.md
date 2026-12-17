@@ -44,6 +44,9 @@ device actions locally.
 | [Home](docs/home.md) | USB and Mac | Read a configured light and sensor through a private bridge. Switch the light and check the hub's reported state. |
 | [LoRaWAN](docs/lorawan.md) | SX1262 and battery | Join an owner-provisioned EU868 network, then send one battery reading. Transmission is locked by default. |
 
+The [Thread profile](docs/thread.md) extends Home to one CoAP endpoint
+through an owner-configured Thread Border Router.
+
 ## Customize Controls
 
 Select **Setup** in the Controls header or press KEY1 four times from the

@@ -289,6 +289,11 @@ radio compatibility and power use still need hardware checks.
   and private provisioning. Reserve a fresh DevNonce durably before joining.
   Send a valid battery percentage only on request. End the session after
   one uplink, on cancel, exit, blanking, failure or after 60 seconds.
+- The [Thread profile](docs/thread.md) uses Home over USB. Route a single
+  configured CoAP resource through the owner's Thread Border Router and
+  check the endpoint's reported state after On or Off. Require a matching
+  Mac IPv6 route, interface and gateway before each request. Failed
+  routing or endpoint exchanges leave the write controls disabled.
 
 ## 5. Power and firmware design
 

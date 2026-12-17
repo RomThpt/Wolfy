@@ -47,6 +47,9 @@ device. Anyone with access to it could operate the configured light.
    bridge profile, the light state and the raw sensor value in its configured
    unit. A reading expires after ten seconds. Select Read again to refresh.
 
+Use the [Thread profile](thread.md) for a CoAP endpoint on an owned
+Thread mesh with an explicit border router.
+
 ## Results and cancellation
 
 On and Off require a recent known lamp state. Each action targets only
