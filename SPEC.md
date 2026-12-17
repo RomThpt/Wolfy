@@ -1,12 +1,12 @@
 # Wolfy
 
-**Product specification · Draft 0.1 · 17 December 2026**
+**Product specification · Draft 0.2 · 17 December 2026**
 
 Wolfy is a pocket multitool for the Arduino Nesso N1. The design takes
 inspiration from the Flipper Zero's small, self-contained tools. The goal is
 to take Wolfy out of a pocket, choose a tool and use it with one hand.
 
-The name, target board and multitool concept are confirmed. The first release
+The name, target board, multitool concept and interactive wolf are confirmed. The first release
 described below is a proposal for discussion. An English prototype has
 passed host tests and compiled for the Nesso N1. See the [build instructions](README.md).
 Remote has no appliance profile and cannot transmit. Physical validation
@@ -33,7 +33,7 @@ hardware demonstration can use Level and Battery while Remote remains unverified
 | --- | --- |
 | 135 × 240 color touchscreen and two programmable keys | Use landscape mode at 240 × 135 and support both touch and physical controls |
 | Infrared transmitter | Send known commands. Learning from another remote requires an external receiver |
-| BMI270 accelerometer and gyroscope | Measure tilt while the board is stationary |
+| BMI270 accelerometer and gyroscope | Measure stationary tilt and detect twists on the companion screen |
 | Rechargeable 250 mAh battery and fuel gauge | Read the gauge and measure runtime on a real device |
 | ESP32-C6, 16 MB flash, Wi-Fi, Bluetooth LE and a separate LoRa radio | Store settings locally. Leave wireless features inactive in the proposed first release |
 | Grove, Qwiic and expansion pins | Allow future accessories. NFC and 125 kHz RFID each require suitable external hardware |
@@ -43,16 +43,19 @@ and [board datasheet](https://docs.arduino.cc/resources/datasheets/TPX00227-data
 
 ## 3. Interaction design
 
-On startup, show the launcher with Remote highlighted. A small wolf silhouette
-identifies Wolfy in the header. Reserve the rest of the header for battery
-status. Use a dark background, high-contrast text and an amber selection
-outline. Pair every icon with a text label.
+The confirmed launcher starts with Remote highlighted. The WOLFY wordmark
+and battery status sit above a divider. An animated wolf appears to the
+left of three labeled tools. The Evergreen theme uses mint highlights,
+ivory text and a dark pine background. An outline marks the selection.
+
+Tap the wolf or highlight Wolfy after Battery to open the companion.
+The input rules below also apply to this view.
 
 | Input | Launcher | Inside a tool |
 | --- | --- | --- |
 | Tap a labeled target | Open the tool | Activate that control |
 | Tap the back arrow | No action | Return to the launcher |
-| Press KEY1 | Highlight the next tool, wrapping at the end | Move to the next control, if any |
+| Press KEY1 | Cycle through Remote, Level, Battery and Wolfy | Move to the next control, if any |
 | Release KEY2 after a short press | Open the highlighted tool | Activate the highlighted control |
 | Hold KEY2 for 700 ms | Stay on the launcher | Return to the launcher and consume the release |
 
@@ -66,6 +69,24 @@ Use text or a shape alongside color to indicate status. Start with English
 interface labels for the prototype, subject to the language decision below.
 
 ## 4. Tool behavior
+
+### Companion
+
+The confirmed prototype behavior is as follows.
+
+- On the launcher and in the companion view, Wolfy blinks and dozes after
+  12 seconds without a reaction or screen change. Waking the display starts
+  a brief wake animation. A charging or pre-charge reading takes priority
+  over the tired pose at 15% or less. Unknown charge never means empty.
+- **Pet** makes Wolfy happy. **Howl** shows a howling pose. Only the companion
+  view reads the gyroscope. A twist from rest makes Wolfy run. The two
+  explicit actions remain available when “No gyro” indicates missing data.
+- A reaction requests a 180 ms LED flash and, if enabled, an 80 ms beep.
+  **Sound off** and **Sound on** show the current setting. Start muted when
+  no setting can be read. Save locally only on an explicit toggle. Indicate
+  a failed save with “Unsaved”.
+- Leaving the view or blanking stops feedback and motion sensing.
+  Animations and twists do not extend the backlight timeout.
 
 ### Remote
 
@@ -138,7 +159,9 @@ observed results when testing.
 | W06 | Zero Level, tilt each axis independently, then return to the reference | The correct axis responds and the bubble returns to the center target |
 | W07 | Disconnect and reconnect USB while Battery is open | Values refresh without freezing or inventing a charge state |
 | W08 | Simulate unavailable touch, IMU and gauge readings separately | Keys still work, missing data is explicit and other tools remain usable |
-| W09 | Run 50 open and close cycles across all three tools | No reset, stuck input or unintended IR transmission occurs |
+| W09 | Run 50 open and close cycles across all three tools and Wolfy | No reset, stuck input or unintended IR transmission occurs |
+| W10 | Open Wolfy with each input path, pet, howl, twist from rest, toggle sound and restart | Reactions animate and flash the LED. A fresh setup is silent. The beep follows the saved setting |
+| W11 | Observe idle, low charge, charging, blanking and wake. Wake by touching Sound | Wolfy dozes, appears tired at 15% or less and reacts to charging. The display blanks at 30 seconds. Wake leaves sound unchanged |
 
 Before any firmware replacement, confirm the connected board, obtain
 permission to flash, save a private backup of the current flash contents

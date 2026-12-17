@@ -2,6 +2,7 @@
 
 #include <cstring>
 #include "Battery.h"
+#include "Companion.h"
 #include "Level.h"
 #include "Navigation.h"
 #include "Remote.h"
@@ -16,26 +17,71 @@ public:
     Battery battery;
     Level level;
     Remote remote;
+    Companion companion;
+
+    bool gyroReady() const { return gyroReady_; }
 
     // Return true when the visible screen needs repainting.
     template<class Regs, class Motion, class Sender>
     bool update(uint32_t now, Input input, Regs& regs, Motion& motion, Sender& sender) {
         const auto previous = navigation.screen();
         const int focus = navigation.focus();
-        const bool waking = !navigation.awake();
+        const bool wasAwake = navigation.awake();
         const Action action = navigation.update(now, input);
         const auto screen = navigation.screen();
         const bool changed = previous != screen;
-        if (changed && previous == Screen::Level) {
-            motion.stop();
-            level.exit();
-        }
+        const bool waking = navigation.woke();
+        const bool exiting = changed || (wasAwake && !navigation.awake()) || waking;
+        const bool entering = first_ || changed || waking;
+        first_ = false;
+
+        if (changed && previous == Screen::Level) level.exit();
         if (changed && previous == Screen::Remote) remote.reset();
+        if (exiting) {
+            companion.leave();
+            gyroReady_ = false;
+            stopping_ = stopping_ || running_;
+            starting_ = running_ = false;
+        }
+        // A failed disable may have left either sensor active. Retry even
+        // while blank, and wait for confirmation before starting the other.
+        if (stopping_) stopping_ = !motion.stop();
         if (!navigation.awake()) return false;
+        const bool visiting = screen == Screen::Companion;
+        if (entering && (screen == Screen::Level || visiting)) starting_ = true;
+        if (starting_ && !stopping_) {
+            starting_ = false;
+            running_ = visiting ? motion.startGyro() : motion.start();
+            if (!running_) stopping_ = !motion.stop();
+        }
 
         bool redraw = battery.update(now, regs, waking || (changed && screen == Screen::Battery));
+        if (screen == Screen::Launcher || visiting) {
+            if (entering) companion.enter(now, waking);
+            const auto pose = companion.pose();
+            const auto frame = companion.frame();
+            companion.update(now, battery.percent(), battery.charging());
+            if (action == Action::Pet) companion.pet(now);
+            if (action == Action::Howl) companion.howl(now);
+            if (action == Action::Sound) companion.setSound(!companion.sound());
+            if (visiting && running_) {
+                float z;
+                const auto sample = motion.readGyro(z);
+                const bool ready = gyroReady_;
+                if (sample == Sample::Error || now - lastSample_ >= 60) {
+                    companion.gyroLost();
+                    gyroReady_ = false;
+                }
+                if (sample == Sample::Fresh) {
+                    gyroReady_ = true;
+                    if (action == Action::None) companion.twist(now, z);
+                    lastSample_ = now;
+                }
+                if (ready != gyroReady_) redraw = true;
+            }
+            if (pose != companion.pose() || frame != companion.frame()) redraw = true;
+        }
         if (screen == Screen::Level) {
-            if (changed) running_ = motion.start();
             if (running_) {
                 float x, y, z;
                 const auto sample = motion.read(x, y, z);
@@ -64,7 +110,11 @@ public:
 
 private:
     uint32_t lastSample_ = 0;
+    bool gyroReady_ = false;
+    bool first_ = true;
+    bool starting_ = false;
     bool running_ = false;
+    bool stopping_ = false;
 };
 
 } // namespace wolfy

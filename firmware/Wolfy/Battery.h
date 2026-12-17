@@ -14,6 +14,8 @@ struct BatteryDisplay {
 class Battery {
  public:
   const BatteryDisplay& display() const { return display_; }
+  int percent() const { return percent_; }
+  bool charging() const { return charging_; }
 
   // read(address, register, bytes, count) must return true only for a complete
   // transfer. Force a fresh sample when opening the tool.
@@ -25,12 +27,14 @@ class Battery {
     lastMs_ = nowMs;
     sampled_ = true;
     display_ = {};
+    percent_ = -1;
+    charging_ = false;
 
     uint16_t remaining, full;
     if (readGauge(regs, kRemaining, remaining) && readGauge(regs, kFull, full) &&
         full != 0 && remaining <= full) {
-      const uint8_t percent = (100UL * remaining + full / 2) / full;
-      snprintf(display_.percent, sizeof(display_.percent), "%u%%", unsigned(percent));
+      percent_ = (100UL * remaining + full / 2) / full;
+      snprintf(display_.percent, sizeof(display_.percent), "%u%%", unsigned(percent_));
     }
 
     uint16_t millivolts;
@@ -44,7 +48,9 @@ class Battery {
     if (regs.read(kCharger, kSystemStatus, &status, 1)) {
       static constexpr const char* states[] = {
           "Not charging", "Pre-charge", "Charging", "Full"};
-      display_.status = states[(status >> 3) & 3];
+      const int state = (status >> 3) & 3;
+      display_.status = states[state];
+      charging_ = state == 1 || state == 2;
     }
     return true;
   }
@@ -69,6 +75,8 @@ class Battery {
   }
 
   BatteryDisplay display_;
+  int percent_ = -1;
+  bool charging_ = false;
   uint32_t lastMs_ = 0;
   bool sampled_ = false;
 };

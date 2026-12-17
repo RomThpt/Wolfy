@@ -1,15 +1,29 @@
 # Wolfy
 
 Wolfy is an English-language multitool prototype for the Arduino Nesso N1.
-It includes a launcher, a spirit level and battery readings. Remote shows
+It includes an animated wolf, a spirit level and battery readings. Remote shows
 “No remote configured” and cannot transmit. Wi-Fi, Bluetooth and LoRa are
 unused.
+
+## Meet Wolfy
+
+Tap the wolf or press KEY1 three times from the startup selection, then
+release KEY2 after a short press. Tap **Pet** or **Howl**, or use KEY1 to
+highlight a control and KEY2 to activate it. Hold still briefly and twist
+the board in the plane of the screen to make Wolfy run. Each reaction
+flashes the LED. **Sound off** means muted, the initial setting. Tap it to
+enable a short beep on each reaction. Sound is saved locally when toggled.
+“Unsaved” means the change applies now but may be lost after a restart.
+
+Tap **Back** or hold KEY2 for 700 ms to return. The display blanks after
+30 seconds without touch or key input, except in Level. The first gesture
+only wakes the display.
 
 ## Host checks
 
 From the repository root, run `make check` with GNU Make and a C++17 compiler.
 This checks warnings and types before running the standalone tests, including
-simulated input, I²C failures and sensor timeouts.
+simulated input, animation timing, I²C failures and sensor timeouts.
 
 ## Compile for the Nesso N1
 
@@ -33,7 +47,7 @@ The prototype has passed host checks and target compilation. Hardware behavior
 is unmeasured. Before flashing, confirm the board and revision, obtain explicit
 permission and verify a private backup against the original flash.
 
-Follow [W01–W09 in the specification](SPEC.md#6-acceptance-checks). In particular,
+Follow [W01–W11 in the specification](SPEC.md#6-acceptance-checks). In particular,
 check all four touch corners in landscape, key timing, wake gestures and the
 backlight current. Verify that face-up acceleration is positive on Z, raising
 the right edge moves the bubble right and raising the bottom edge moves it
