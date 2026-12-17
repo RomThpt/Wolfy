@@ -9,6 +9,18 @@
 namespace wolfy {
 
 class Toolbox {
+    // A held control can change meaning while waiting for release, e.g.
+    // Pair -> Stop, Enable -> Left or Start USB -> Cancel.
+    auto controlState() const {
+        const auto& mouse = native.get<AirMouseApp>();
+        const auto& media = native.get<MediaApp>();
+        const auto& library = native.get<LibraryApp>();
+        return std::make_tuple(mouse.active(), mouse.ready(), mouse.pointing(),
+                               media.active(), media.ready(), native.get<FocusApp>().active(),
+                               native.get<GamesApp>().active(), native.get<WalkieApp>().active(),
+                               library.active(), library.reviewing(), native.get<UpdateApp>().state());
+    }
+
 public:
     Ports ports;
     Nearby nearby;
@@ -16,16 +28,29 @@ public:
     ThemeInstall themes;
     NativeApps native;
 
+    bool dailyMotionActive() const {
+        return native.get<MotionApp>().active() || native.get<GamesApp>().active();
+    }
+
+    bool keepAwake() const {
+        return themes.active() || dailyMotionActive() || native.get<FocusApp>().active() ||
+               native.get<UpdateApp>().active();
+    }
+
     const char* radioStatus() const {
         if (stopping()) return "Stopping";
         if (nearby.mode() == NearbyMode::Wifi || themes.mode() == ThemeMode::Wifi) return "Wi-Fi";
-        if (nearby.mode() == NearbyMode::Ble) return "BLE";
+        if (nearby.mode() == NearbyMode::Ble || native.get<AirMouseApp>().active() ||
+            native.get<MediaApp>().active()) return "BLE";
         if (radios.mode() == RadioMode::LoRa) return "LoRa";
         if (radios.mode() == RadioMode::Ieee) return "802.15.4";
         return "Off";
     }
 
-    bool stopping() const { return nearby.stopping() || radios.stopping() || themes.stopping(); }
+    bool stopping() const {
+        return nearby.stopping() || radios.stopping() || themes.stopping() ||
+               native.get<AirMouseApp>().stopping() || native.get<MediaApp>().stopping();
+    }
 
     template<class Devices>
     bool update(uint32_t now, Navigation& nav, Action action,
@@ -41,6 +66,8 @@ public:
         // Always poll all shutdown paths, even while blank. Discard actions
         // during retries, including the poll that confirms the radio is free.
         const bool retry = stopping();
+        native.get<AirMouseApp>().retry(devices.hid);
+        native.get<MediaApp>().retry(devices.hid);
         const auto previousShare = nearby.mode();
         const auto previousRadio = radios.mode();
         const auto previousTheme = themes.mode();
@@ -56,9 +83,14 @@ public:
         const bool blocked = (sharing || listening || installing || nav.nativeIndex() >= 0) &&
                              (retry || stopping() || changedMode);
         if (!displayReady || blocked) nav.cancelActivation();
+        const auto before = controlState();
         if (nav.woke()) native.update(-1, now, -1, devices, radioStatus());
         const int index = displayReady && nav.awake() ? nav.nativeIndex() : -1;
         const bool appChange = native.update(index, now, blocked ? -1 : pressed, devices, radioStatus());
+        if (before != controlState()) {
+            nav.cancelActivation();
+            return true;
+        }
         return appChange || portChange || (retry ? !stopping() : shareChange || radioChange || themeChange);
     }
 

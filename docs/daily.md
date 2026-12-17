@@ -43,16 +43,13 @@ Each completed round emits one Win or Miss event.
 
 ## Integration and checks
 
-Register FocusApp, MotionApp and GamesApp in the launcher. Keep the screen
-awake while an app reports `active()`. Only supply the shared accelerometer
-while Motion or Games is active and visible. Assign `devices.dailyMotion`
-a fresh `DailyMotionSample{true, x, y, z}` in Level's axes and units, or
-`{}` each poll without a new sample. Readings expire after 100 ms. Stop
-the sensor on cancellation, completion or exit and retry failed shutdowns.
+The display stays awake during timing, tracking and play. The
+[application](../firmware/Wolfy/Application.h) shares the accelerometer
+with Level. Readings expire after 100 ms. Stopping a session releases
+the sensor and retries failed shutdowns. Completion discards held
+activation and sends each outcome to the companion once.
 
-After each update, consume `takeEvent()` on Focus and Games. Forward a
-value to the companion once and cancel any held activation across the
-change of controls. Run `make check` for model and view tests. The
+Run `make check` for model and view tests. The
 [board checks](../SPEC.md) include W02, W04, W08 and W09. Verify both
 input paths, motion direction and thresholds, sleep and wake, and
 repeated entry and exit on hardware.

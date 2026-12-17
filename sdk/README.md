@@ -49,9 +49,19 @@ struct Counter {
 
 Include the header in [NativeApps.h](../firmware/Wolfy/NativeApps.h) and
 append `Counter` to the type list in `NativeRegistry<...>`. Registration
-adds the launcher tile, touch targets, key sequence and title. Keep System
-first for its control center shortcut. V1 theme icons belong to the eight
-original tools. New tiles use the theme's text and palette.
+adds the launcher tile, touch targets, key sequence and title. V1 theme
+icons belong to the eight original tools. New tiles use the theme's text
+and palette.
+
+Keep registration order stable. The eight original tools occupy IDs 0–7.
+System has ID 8, followed by Focus, Motion, Games, Scope, Sensors, Air
+Mouse, Media, Walkie, Library and Update (ID 18). The 41-byte
+[settings record](../firmware/Wolfy/Settings.h) reserves space for 36 tools
+including the original eight. User order changes positions, never IDs.
+Appending preserves existing records and [USB backups](../docs/library.md).
+Removing or reordering registered types requires a migration. Mirror the
+default order and control rectangles in the
+[Studio preview](../tools/theme/preview.js) and its tests.
 
 ## Lifecycle
 
@@ -73,6 +83,32 @@ original tools. New tiles use the theme's text and palette.
 - Keep `render` const and side-effect free apart from drawing. It receives
   either the frame sprite or the display. The shell draws Back, title and
   battery status. Use theme colors and draw the selected control outline.
+
+## Shared resources and changing controls
+
+Registration alone never starts a driver. The following hooks are explicit
+in [Toolbox](../firmware/Wolfy/Toolbox.h) and
+[Application](../firmware/Wolfy/Application.h).
+
+- When a change can turn a held control into another action, include the
+  relevant state in `controlState()`. For example, entering Library review
+  must discard a held Confirm. Also reject an action that arrives on the
+  same poll as an asynchronous transition. Check deadlines before acting.
+- Most sessions end on the normal idle timeout. Add an exception to
+  `keepAwake()` only during an operation that needs it, such as a running
+  timer. Still handle Back and display loss.
+- Air Mouse and Media share one BLE adapter. Include ownership in
+  `radioStatus()`, unfinished shutdown in `stopping()` and poll retries
+  before dispatch every loop. This also blocks deep sleep during teardown.
+- Use the existing motion adapter for the shared IMU. Motion and Games
+  consume one fresh conversion per poll via `devices.dailyMotion` in g.
+  A pending sample carries no previous data. Reject invalid readings and
+  expire old data after 100 ms. Air Mouse gets fresh gyro data only after
+  Enable. Leave the shared I²C bus running when releasing the sensor.
+- Focus and Games return a [companion event](../docs/life.md) once per
+  completed outcome through `takeEvent()`. Keep rendering free of rewards.
+
+## Verification
 
 Add hardware adapters to `Devices` in the sketch and a corresponding fake
 to `Fixture` in [the application tests](../tests/app.cpp). Exercise entry,

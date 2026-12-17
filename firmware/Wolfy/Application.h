@@ -16,6 +16,7 @@ struct MotionReading {
     Sample gyro = Sample::Pending;
     Sample accel = Sample::Pending;
     float speed = 0, x = 0, y = 0, z = 0;
+    float horizontal = 0, vertical = 0;
 };
 
 class Application {
@@ -40,8 +41,7 @@ public:
         const bool wasAwake = navigation.awake();
         // Leave a full idle interval to read the result after a transfer.
         const bool busy = stopping_ || toolbox.stopping();
-        const Action action = navigation.update(now, input, toolbox.themes.active(), displayReady);
-        companion.setSound(navigation.settings().sound);
+        const Action action = navigation.update(now, input, toolbox.keepAwake(), displayReady);
         sleepRequested = false;
         if (displayReady && action == Action::ReadClock) {
             const int utc = devices.system.utcMinutes();
@@ -59,24 +59,35 @@ public:
         const bool exiting = changed || (wasAwake && !navigation.awake()) || waking;
         const bool entering = first_ || changed || waking;
         first_ = false;
+        const bool restored = !displayReady_ && displayReady;
+        displayReady_ = displayReady;
 
         if (changed && previous == Screen::Level) level.exit();
+        if (!displayReady && screen == Screen::Level) level.unavailable();
+        if (!displayReady && screen == Screen::Companion) {
+            companion.gyroLost();
+            companion.accelLost();
+        }
         if (changed && previous == Screen::Remote) remote.reset();
         if (exiting) {
             companion.leave();
             if (waking) companion.clearPending();
-            gyroReady_ = false;
-            stopping_ = stopping_ || running_;
-            starting_ = running_ = false;
         }
-        // A failed disable may have left either sensor active. Retry even
-        // while blank, and wait for confirmation before starting the other.
-        if (stopping_) stopping_ = !motion.stop();
+        devices.dailyMotion = {};
+        if (running_ && displayReady && navigation.awake() && !exiting && toolbox.dailyMotionActive())
+            devices.dailyMotion = dailySample(motion);
         bool redraw = navigation.awake() &&
                       battery.update(now, regs, waking || (changed && screen == Screen::Battery));
         if (toolbox.update(now, navigation, action, battery.display(), devices, displayReady))
             redraw = true;
+        companion.setSound(navigation.settings().sound);
         if (toolbox.themes.installed()) companion.event(now, LifeEvent::Theme);
+        auto& native = toolbox.native;
+        if (auto event = native.get<FocusApp>().takeEvent()) companion.event(now, *event);
+        if (auto event = native.get<GamesApp>().takeEvent()) companion.event(now, *event);
+
+        const bool visiting = screen == Screen::Companion;
+        if (updateMotion(now, motion, devices.hid, displayReady, exiting)) redraw = true;
         if (!navigation.awake()) return false;
         if (screen == Screen::Launcher && (entering || now - clockAt_ >= 1000)) {
             const int time = devices.system.utcMinutes();
@@ -84,14 +95,6 @@ public:
             navigation.launcherUtc = time;
             clockAt_ = now;
         }
-        const bool visiting = screen == Screen::Companion;
-        if (entering && (screen == Screen::Level || visiting)) starting_ = true;
-        if (starting_ && !stopping_) {
-            starting_ = false;
-            running_ = visiting ? motion.startGyro() : motion.start();
-            if (!running_) stopping_ = !motion.stop();
-        }
-
         if ((screen == Screen::Launcher && !navigation.more()) || visiting) {
             if (entering) companion.enter(now, waking);
             const auto pose = companion.pose();
@@ -143,15 +146,64 @@ public:
             remote.update(now, action, sender);
             if (std::strcmp(before, remote.status()) != 0) redraw = true;
         }
-        return redraw || changed || waking || action != Action::None || focus != navigation.focus();
+        return redraw || restored || changed || waking || action != Action::None ||
+               focus != navigation.focus();
     }
 
 private:
+    // A pending conversion ages out in the app. A failed conversion is
+    // invalid immediately, so no previously armed motion can carry over.
+    template<class Motion>
+    static DailyMotionSample dailySample(Motion& motion) {
+        DailyMotionSample sample;
+        const auto result = motion.read(sample.x, sample.y, sample.z);
+        if (result == Sample::Pending) return {};
+        if (result == Sample::Error) return {true, 0, 0, 0};
+        sample.fresh = true;
+        return sample;
+    }
+
+    template<class Motion, class Hid>
+    bool updateMotion(uint32_t now, Motion& motion, Hid& hid, bool displayReady, bool exiting) {
+        auto& mouse = toolbox.native.get<AirMouseApp>();
+        const auto screen = navigation.screen();
+        const bool wantsGyro = screen == Screen::Companion || mouse.pointing();
+        const bool wantsMotion = displayReady && navigation.awake() &&
+                                 (wantsGyro || screen == Screen::Level || toolbox.dailyMotionActive());
+        if (exiting || !wantsMotion) {
+            gyroReady_ = false;
+            if (running_) stopping_ = true;
+            running_ = attempted_ = false;
+        }
+        // Retry failed shutdowns even while blank. Never start the next
+        // sensor until the previous stop succeeds.
+        if (stopping_) stopping_ = !motion.stop();
+        if (wantsMotion && !attempted_ && !stopping_) {
+            attempted_ = true;
+            running_ = wantsGyro ? motion.startGyro() : motion.start();
+            if (!running_) stopping_ = !motion.stop();
+        }
+        if (!mouse.pointing()) return false;
+        const auto reading = running_ ? motion.readMotion() : MotionReading{};
+        if (!running_ || reading.gyro == Sample::Error)
+            mouse.unavailable(hid);
+        else if (reading.gyro != Sample::Fresh ||
+                 !mouse.point(now, reading.horizontal, reading.vertical, hid))
+            return false;
+
+        // A sensor or report failure can end the session after native.update.
+        if (running_) stopping_ = !motion.stop();
+        running_ = attempted_ = false;
+        navigation.cancelActivation();
+        return true;
+    }
+
     uint32_t lastSample_ = 0;
     uint32_t clockAt_ = 0;
     bool gyroReady_ = false;
     bool first_ = true;
-    bool starting_ = false;
+    bool displayReady_ = false;
+    bool attempted_ = false;
     bool running_ = false;
     bool stopping_ = false;
 };

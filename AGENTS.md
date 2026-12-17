@@ -10,7 +10,8 @@ The firmware prototype includes portable C++17 logic. Run `make check`
 with GNU Make and a C++17 compiler. This runs `make lint` and `make typecheck`
 as one warnings-as-errors syntax pass, then builds and runs each
 `tests/*.cpp` as a standalone host test in a temporary directory.
-Run `node --test tools/theme/theme.test.js` for the theme tools.
+Run `node --test tools/theme/*.test.js tools/update/*.test.js` for Studio
+and the signed updater.
 Cross-compile the sketch with
 `arduino-cli compile -b esp32:esp32:arduino_nesso_n1 firmware/Wolfy`.
 See [README.md](README.md) for the tested versions. Keep board validation
@@ -18,6 +19,10 @@ separate from host results. The shared Wire bus must stay active when leaving
 Level. Avoid the battery initialization helper when reading charge status
 because it changes charger settings. Poll radio shutdown retries even while
 the display is blank. Keep wireless modes mutually exclusive through teardown.
+
+Append new apps to the [registry](firmware/Wolfy/NativeApps.h). Their order
+defines persistent IDs for settings, favorites and backups. Follow the
+[SDK guide](sdk/README.md) for shutdown, input and motion handling.
 
 Load themes once at startup and keep the mapped flash valid while rendering.
 Reserve the two slots at `0xfd0000` and plan FFat migration before changing

@@ -1,8 +1,7 @@
 # Device library and settings
 
-[Issue #43](https://github.com/RomThpt/Wolfy/issues/43) adds a native
-Library app. [Integration](https://github.com/RomThpt/Wolfy/issues/44)
-registers it and connects the navigation settings to the USB adapter.
+[Library](../firmware/Wolfy/LibraryApp.h) manages stored themes and
+launcher settings offline.
 
 ## Choose a theme
 

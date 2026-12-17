@@ -12,7 +12,11 @@ Themes and System. Opening a shortcut starts no radio or transfer.
 
 Tap **Back** to go up one screen or hold KEY2 for 700 ms to return to the launcher.
 By default the display blanks after 30 seconds without touch or key input, except
-in Level or during a theme transfer. The first gesture only wakes the display.
+in Level or while Focus, Motion, Games, Themes or Update has an active session.
+The first gesture only wakes the display. The table follows the default order
+across five pages. Try all 19 tools in the offline
+[Wolfy Studio preview](tools/theme/index.html). Its controls simulate
+device actions locally.
 
 | Tool | Hardware | How to use it |
 | --- | --- | --- |
@@ -25,6 +29,16 @@ in Level or during a theme transfer. The first gesture only wakes the display.
 | Radios | SX1262 and ESP32-C6 | Read channel power in dBm. Attach the LoRa antenna before choosing LoRa. |
 | Themes | Flash, USB or Wi-Fi | Install a custom mascot, palette and tool icons or restore Evergreen. |
 | System | ESP32-C6 | Inspect free heap memory, flash capacity, chip temperature, uptime, UTC time and radio status. |
+| [Focus](docs/daily.md#focus) | Clock | Start a Pomodoro, countdown or stopwatch. Leaving clears the timer. |
+| [Motion](docs/daily.md#motion) | BMI270 | Start a step estimate, stop to hold it or clear the count. |
+| [Games](docs/daily.md#games) | BMI270 or buttons | Catch moons or repeat arrows with tilt or Left and Right. |
+| [Scope](docs/lab.md#scope) | HAT | Graph 64 pairs of raw D2 and D3 readings and switch channels. |
+| [Sensors](docs/lab.md#sensors) | Qwiic | Select the address of a TMP116 or TMP117 module and choose **Read**. |
+| [Air Mouse](docs/hid.md) | Bluetooth LE and BMI270 | Pair with your computer, check the peer, then choose **Enable** to point and click. |
+| [Media](docs/hid.md) | Bluetooth LE | Pair and enable playback and volume controls on your computer. |
+| [Walkie](docs/walkie.md) | Memory only | Send a message between simulated peers and swap sides. LoRa transmission is locked. |
+| [Library](docs/library.md) | Flash and USB | Switch between two stored themes or back up and restore settings. |
+| [Update](docs/update.md) | USB and flash | Verify a signed package, confirm installation on Wolfy and restart manually. |
 
 ## Customize Controls
 
@@ -36,8 +50,8 @@ favorites and order save locally. “Unsaved” or “!” indicates a storage e
   sound switch mutes or restores the selected level. There is no vibration.
 - Switch between **Full colors** and **Dim colors**. This adjusts the palette
   in software. The backlight only switches on or off.
-- Select **Saver 15s** to shorten the idle timeout. Level remains awake and
-  Themes keeps its transfer and 30-second result timers.
+- Select **Saver 15s** to shorten the idle timeout. The same tools stay
+  awake during use. Themes retains its 30-second result timer.
 - Select **Set UTC**, advance hours and minutes separately and choose **Set**
   or **Cancel**. The launcher shows the time beside the page number. A loss
   of power may clear the clock. There is no network time synchronization.
@@ -101,14 +115,14 @@ The 30-second idle timeout can end a session sooner.
 
 ### Themes
 
-Open the second page and choose **Themes** to see the active theme. Wolfy loads the
+Choose **Themes** (initially on the second page) to see the active theme. Wolfy loads the
 latest valid selection from local flash at startup, with Evergreen built in
 as a fallback. No network or computer is required to use an installed theme.
 
-1. Make a `.wfy` file with the [offline packer](tools/theme/index.html).
+1. Make a `.wfy` file with the [offline Wolfy Studio editor](tools/theme/index.html).
    See the [theme guide](themes/README.md) for the Evergreen template,
    file format and recovery instructions.
-2. Select **USB** on Wolfy and choose **Send via USB** in the packer,
+2. Select **USB** on Wolfy and choose **Send via USB** in Studio,
    or select **Wi-Fi**, join **Wolfy** using the temporary password and
    upload the file at `http://192.168.4.1`.
 3. Check for **Installed** and the new name. The display stays awake for
@@ -117,12 +131,25 @@ as a fallback. No network or computer is required to use an installed theme.
 
 ### System
 
-Open **System** on the third page or from **Controls**. Readings update
+Open **System** from the launcher or its default shortcut in **Controls**. Readings update
 once per second. Temperature is measured inside the chip. A dash means
 unavailable. The clock reads **Unset** until the system has a valid time.
 This view works offline and never connects to a time server.
 
-System is the first tool built with the [native app SDK](sdk/README.md).
+System and all later tools use the [native app SDK](sdk/README.md).
+
+### Library and Update
+
+Open [Wolfy Studio](tools/theme/index.html) locally. Its **Device settings**
+section works with **Library** → **USB**. A backup includes the launcher
+order and favorites. A restore needs **Confirm** on the device. See the
+[Library guide](docs/library.md) for what gets saved and how to switch themes.
+
+For firmware, follow the [signed update guide](docs/update.md). The **Verify
+a signed firmware update** link in Studio opens the [offline verifier](tools/update/index.html).
+On an authorized board with a verified backup, choose **Start USB** in
+**Update**. Check the staged version and choose **Install** on Wolfy.
+Power cycle manually only after “Restart to apply”.
 
 ## Host checks
 
@@ -130,8 +157,8 @@ From the repository root, run `make check` with GNU Make and a C++17 compiler.
 This checks warnings and types before running the standalone tests, including
 simulated input, animation timing, I²C failures, sensor timeouts, wireless
 shutdown retries, theme transfers and recovery from interrupted writes.
-Run `node --test tools/theme/theme.test.js` for the theme
-tools (tested with Node.js 26.14.0).
+Run `node --test tools/theme/*.test.js tools/update/*.test.js` for Studio
+and the firmware tools (tested with Node.js 26.14.0).
 
 ## Compile for the Nesso N1
 
@@ -160,7 +187,7 @@ to the smaller volume before changing the partition table. Never mount an
 old FFat filesystem with the shortened geometry. Wolfy does not migrate or
 format it.
 
-Follow [W01–W20 in the specification](SPEC.md#6-acceptance-checks). In particular,
+Follow [W01–W29 in the specification](SPEC.md#6-acceptance-checks). In particular,
 check all four touch corners in landscape, key timing, wake gestures and the
 backlight current. Verify that face-up acceleration is positive on Z, raising
 the right edge moves the bubble right and raising the bottom edge moves it

@@ -21,6 +21,29 @@ struct Port {
     }
 };
 
+static void populatedSettings() {
+    // Older backups still work after an append. A registry too small for
+    // an assigned favorite or moved tool must reject the new record.
+    Navigation nav;
+    Settings settings;
+    assert(settings.valid(9) && settings.valid(Navigation::toolCount));
+    const auto last = Navigation::toolCount - 1;
+    settings.favorites[0] = last;
+    std::swap(settings.order[0], settings.order[last - 4]);
+    settings.sound = settings.saver = 1;
+    assert(!settings.valid(last) && nav.applySettings(settings));
+    ConfigSerial usb;
+    Port port;
+    port.input = "GET1\n";
+    assert(usb.poll(port, nav) == ConfigState::Exported);
+    port.input = "PUT1\n" + port.output;
+    port.index = 0;
+    usb = {};
+    Navigation restored;
+    assert(usb.poll(port, restored) == ConfigState::Review && usb.apply(restored));
+    assert(!std::memcmp(&restored.settings(), &settings, sizeof settings));
+}
+
 static void protocol() {
     Navigation nav;
     ConfigSerial usb;
@@ -122,6 +145,7 @@ static void sessions() {
 }
 
 int main() {
+    populatedSettings();
     protocol();
     sessions();
 }
