@@ -5,20 +5,22 @@
 
 namespace wolfy {
 
-enum class NearbyMode { Off, Wifi, Ble };
+enum class NearbyMode { Off, Wifi, Ble, Beacon };
 
 class Nearby {
 public:
     static constexpr uint32_t limitMs = 120000;
     using Password = char[13];
+    using BeaconName = char[13];
 
     NearbyMode mode() const { return mode_; }
     const char* password() const { return password_; }
+    const char* beaconName() const { return name_; }
     const char* message() const { return message_; }
     bool stopping() const { return stopping_; }
 
-    // Poll even while hidden. Only completed actions (0 = Wi-Fi, 1 = BLE)
-    // can start sharing. A timeout or failed teardown consumes the action.
+    // Poll even while hidden. Only completed actions (0 = Wi-Fi, 1 = BLE,
+    // 2 = Beacon) can start sharing. A timeout or failed teardown consumes the action.
     template<class Radio>
     bool update(uint32_t now, bool visible, int pressed, const BatteryDisplay& battery,
                 Radio& radio) {
@@ -30,12 +32,15 @@ public:
         }
         const int percent = level(battery);
         const auto request = pressed == 0 ? NearbyMode::Wifi :
-                             pressed == 1 ? NearbyMode::Ble : NearbyMode::Off;
+                             pressed == 1 ? NearbyMode::Ble :
+                             pressed == 2 ? NearbyMode::Beacon : NearbyMode::Off;
         if (mode_ != NearbyMode::Off) {
             if (now - started_ >= limitMs) return stop(radio, "Timed out");
-            if (percent < 0) return stop(radio, "No reading");
+            if (mode_ != NearbyMode::Beacon && percent < 0) return stop(radio, "No reading");
             if (request == NearbyMode::Off) {
-                if (!radio.publish(percent)) return stop(radio, "Share ended");
+                if (mode_ == NearbyMode::Beacon) {
+                    if (!radio.advertising()) return stop(radio, "Beacon ended");
+                } else if (!radio.publish(percent)) return stop(radio, "Share ended");
                 return false;
             }
             const bool toggle = request == mode_;
@@ -43,14 +48,16 @@ public:
             if (toggle || stopping_) return true;
         }
         if (request == NearbyMode::Off) return false;
-        if (percent < 0) {
+        if (request != NearbyMode::Beacon && percent < 0) {
             message_ = "No reading";
             return true;
         }
         started_ = now;
         message_ = "";
         mode_ = request;
-        if (!radio.start(mode_, percent, password_)) return stop(radio, "Start failed");
+        if (mode_ == NearbyMode::Beacon) {
+            if (!radio.startBeacon(name_)) return stop(radio, "Start failed");
+        } else if (!radio.start(mode_, percent, password_)) return stop(radio, "Start failed");
         return true;
     }
 
@@ -71,6 +78,7 @@ private:
     template<class Radio>
     bool stop(Radio& radio, const char* reason) {
         std::memset(password_, 0, sizeof(password_));
+        std::memset(name_, 0, sizeof(name_));
         stopping_ = !radio.stop();
         if (!stopping_) mode_ = NearbyMode::Off;
         message_ = stopping_ ? "Stop failed" : reason;
@@ -80,6 +88,7 @@ private:
     uint32_t started_ = 0;
     NearbyMode mode_ = NearbyMode::Off;
     Password password_{};
+    BeaconName name_{};
     const char* message_ = "";
     bool stopping_ = false;
 };

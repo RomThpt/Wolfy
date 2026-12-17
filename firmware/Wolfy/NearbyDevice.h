@@ -11,6 +11,7 @@
 #include <services/gatt/ble_svc_gatt.h>
 #include "LocalAP.h"
 #include "Nearby.h"
+#include "NearbyBeacon.h"
 #include "Theme.h"
 
 namespace wolfy {
@@ -39,6 +40,16 @@ public:
         return httpd_register_uri_handler(server_, &root) == ESP_OK;
     }
 
+    bool startBeacon(Nearby::BeaconName& name) {
+        if (!startHost(false, 0)) return false;
+        beacon_ = advertiseBeacon(name, gap, this);
+        return beacon_;
+    }
+
+    bool advertising() const {
+        return beacon_ && !ended_ && ble_hs_synced() && ble_gap_adv_active();
+    }
+
     bool publish(uint8_t level) {
         if (level != level_) {
             if (ble_ && ble_svc_bas_battery_level_set(level) != 0) return false;
@@ -49,8 +60,11 @@ public:
 
     bool stop() {
         if (host_) {
+            // Try immediate cancellation, then shut down the host even if
+            // the controller has already ended the advertisement.
+            if (beacon_) ble_gap_adv_stop();
             if (nimble_port_stop() != 0) return false;
-            host_ = false;
+            host_ = beacon_ = false;
         }
         if (ble_ && nimble_port_deinit() != ESP_OK) return false;
         ble_ = false;
@@ -88,27 +102,33 @@ private:
         return 0;
     }
 
-    bool startBle(uint8_t level) {
+    bool startHost(bool battery, uint8_t level) {
         if (nimble_port_init() != ESP_OK) return false;
         ble_ = true;
         ended_ = false;
-        ble_svc_gap_init();
-        ble_svc_gatt_init();
-        ble_svc_bas_init();
-        if (ble_svc_gap_device_name_set("Wolfy") || ble_svc_bas_battery_level_set(level)) return false;
+        if (battery) {
+            ble_svc_gap_init();
+            ble_svc_gatt_init();
+            ble_svc_bas_init();
+            if (ble_svc_gap_device_name_set("Wolfy") || ble_svc_bas_battery_level_set(level)) return false;
+        }
 
         // Check task allocation and bound the wait for controller sync.
         auto run = [](void*) {
             nimble_port_run();
             vTaskDelete(nullptr);
         };
-        host_ = xTaskCreate(run, "battery", NIMBLE_HS_STACK_SIZE, nullptr,
+        host_ = xTaskCreate(run, "nearby", NIMBLE_HS_STACK_SIZE, nullptr,
                             configMAX_PRIORITIES - 4, nullptr) == pdPASS;
         if (!host_) return false;
         const uint32_t since = millis();
         while (!ble_hs_synced() && millis() - since < 2000) delay(5);
+        return ble_hs_synced();
+    }
+
+    bool startBle(uint8_t level) {
         uint8_t addressType;
-        if (!ble_hs_synced() || ble_hs_util_ensure_addr(0) ||
+        if (!startHost(true, level) || ble_hs_util_ensure_addr(0) ||
             ble_hs_id_infer_auto(0, &addressType)) return false;
 
         ble_uuid16_t uuid = BLE_UUID16_INIT(BLE_SVC_BAS_UUID16);
@@ -133,6 +153,7 @@ private:
     std::atomic<bool> ended_{false};
     bool ble_ = false;
     bool host_ = false;
+    bool beacon_ = false;
 };
 
 } // namespace wolfy

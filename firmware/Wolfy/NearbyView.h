@@ -9,11 +9,13 @@ template<class Canvas>
 void nearby(Canvas& c, int focus, const Nearby& app) {
     const bool wifi = app.mode() == NearbyMode::Wifi;
     const bool ble = app.mode() == NearbyMode::Ble;
-    for (int i = 0; i < 2; ++i) {
-        const auto button = layout::level[i];
+    const bool beacon = app.mode() == NearbyMode::Beacon;
+    const char* labels[]{"Wi-Fi", "BLE", "Beacon"};
+    const bool active[]{wifi, ble, beacon};
+    for (int i = 0; i < 3; ++i) {
+        const auto button = layout::nearby[i];
         tile(c, button, i == focus);
-        const bool active = i == 0 ? wifi : ble;
-        label(c, button, active ? "Stop" : i == 0 ? "Wi-Fi" : "BLE", 2);
+        label(c, button, active[i] ? "Stop" : labels[i], i == 2 && !beacon ? 1.5f : 2);
     }
     c.fillRoundRect(4, 35, 162, 96, 8, panel);
     if (app.stopping()) {
@@ -24,6 +26,11 @@ void nearby(Canvas& c, int focus, const Nearby& app) {
         label(c, {4, 65, 162, 10}, "Password", 1, muted);
         label(c, {4, 78, 162, 20}, app.password(), 2);
         label(c, {4, 104, 162, 20}, "http://192.168.4.1", 1.5f);
+    } else if (beacon) {
+        label(c, {4, 41, 162, 20}, "Beacon on", 2, mint);
+        label(c, {4, 66, 162, 20}, app.beaconName(), 2);
+        label(c, {4, 90, 162, 16}, "Look for this BLE name", 1);
+        label(c, {4, 108, 162, 16}, "Until blank or 2 min", 1, muted);
     } else if (ble) {
         label(c, {4, 48, 162, 24}, "BLE on", 2, mint);
         label(c, {4, 77, 162, 20}, "Wolfy", 2);

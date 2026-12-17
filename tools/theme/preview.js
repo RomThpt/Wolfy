@@ -19,7 +19,7 @@ const Preview = (() => {
     { name: "Battery", buttons: [], labels: [] },
     { name: "Wolfy", buttons: rows, labels: ["Pet", "Howl", "Sound"] },
     { name: "Ports", buttons: grid, labels: ["Qwiic", "Grove", "HAT D2/D3", "USB stream"] },
-    { name: "Nearby", buttons: pair, labels: ["Wi-Fi", "BLE"] },
+    { name: "Nearby", buttons: [three[0], three[2], three[1]], labels: ["Wi-Fi", "BLE", "Beacon"] },
     { name: "Radios", buttons: [three[0], three[2], three[1], [4, 35, 162, 96]],
       labels: ["LoRa", "802.15.4", "Limit", "LoRa history"] },
     { name: "Themes", buttons: three, labels: ["USB", "Wi-Fi", "Reset"] },
@@ -87,7 +87,10 @@ const Preview = (() => {
           labels[2] = s.energy ? "Channel " + s.energy.channel : "Limit " + this.threshold;
           if (s.pulse) labels[3] = s.showPeaks ? "Statistics" : "Peaks";
           break;
-        case "Nearby": case "Themes":
+        case "Nearby":
+          if (running) labels[this.active] = "Stop";
+          break;
+        case "Themes":
           if (running && this.active < 2) labels[this.active] = "Stop";
           break;
         case "Focus":
@@ -175,6 +178,7 @@ const Preview = (() => {
 
     get tickMs() {
       if (this.name === "Home" && (this.active >= 0 || this.state.lamp)) return 500;
+      if (this.state.beacon) return 1000;
       if (this.state.pulse || this.state.energy) return pulseMs;
       if (this.state.beat !== undefined) return 60000 / this.bpm;
       return 0;
@@ -188,6 +192,13 @@ const Preview = (() => {
             age: 0 };
           this.active = -1;
         } else if (this.state.lamp && ++this.state.age === 20) this.state = {};
+        return;
+      }
+      if (this.state.beacon) {
+        if (--this.state.beacon === 0) {
+          this.active = -1;
+          this.state = { timedOut: true };
+        }
         return;
       }
       if (this.state.beat !== undefined) {
@@ -267,6 +278,10 @@ const Preview = (() => {
             if (i === 9 && this.bpm > 60) this.bpm -= 10;
             if (i === 10 && this.bpm < 180) this.bpm += 10;
           }
+          break;
+        case "Nearby":
+          this.active = i === this.active ? -1 : i;
+          this.state = this.active === 2 ? { beacon: 120 } : {};
           break;
         case "Radios":
           if (i === 2) {
@@ -475,7 +490,7 @@ const Preview = (() => {
           (name === "Walkie" && i > 0 && !running) || (name === "Update" && i === 1 && !running) ||
           (name === "Library" && (i < 2 ? running : i === 3 && !running));
         const size = name === "Library" && i < 2 || name === "Walkie" && value.length > 5 ? 1 :
-          value === "802.15.4" ? 1.25 : tool >= 7 ? 1.5 : 2;
+          value === "802.15.4" ? 1.25 : value === "Beacon" || tool >= 7 ? 1.5 : 2;
         label(value, cx, cy, size, disabled ? muted : tool === 3 && chosen ? accent : text, w - 8);
       }
     });
@@ -557,9 +572,15 @@ const Preview = (() => {
         label(device.history.length ? "LoRa history >" : "No history", 85, 91, 1, muted);
       }
       label("LoRa needs antenna", 85, 113, 1.25, accent);
+    } else if (s.beacon) {
+      rect(4, 35, 162, 96, panel, 8);
+      label("Beacon on", 85, 51, 2, good);
+      label("Wolfy-DEB064", 85, 76, 2);
+      label("Simulation only", 85, 98);
+      label("Until blank or 2 min", 85, 116, 1, muted);
     } else if (tool === 5 || tool === 7) {
       rect(4, 35, 162, 96, panel, 8);
-      const lines = tool === 5 ? ["Sharing off", "Share battery", "Until blank or 2 min"] :
+      const lines = tool === 5 ? ["Sharing off", s.timedOut ? "Timed out" : "Share battery", "Until blank or 2 min"] :
         ["Active theme", theme.name, "Choose USB or Wi-Fi"];
       if (active >= 0) {
         lines[0] = tools[tool].labels[active];

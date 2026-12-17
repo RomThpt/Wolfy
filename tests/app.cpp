@@ -30,6 +30,12 @@ struct Fixture {
     };
     struct Share : Device {
         bool disconnected = false;
+        bool startBeacon(Nearby::BeaconName& name) {
+            ++starts;
+            std::strcpy(name, "Wolfy-BBF012");
+            return true;
+        }
+        bool advertising() const { return !disconnected; }
         bool start(NearbyMode, int value, Nearby::Password&) {
             assert(value == 83);
             ++starts;
@@ -395,6 +401,29 @@ void portLifecycle() {
     assert(f.app.navigation.more());
     for (int i = 1; i < Navigation::pageCount; ++i) f.tap(62610 + 10 * i, 125, 10);
     assert(f.poll(62610 + 10 * (Navigation::pageCount - 1) + 250) && f.app.companion.frame() == 1);
+}
+
+void beaconLifecycle() {
+    Fixture f;
+    auto& box = f.app.toolbox;
+    f.tap(10, 125, 10);
+    f.tap(20, 150, 50);
+    f.poll(30, {false, false, true, 190, 80});
+    f.poll(40, {false, false, true, 190, 110});
+    f.poll(50);
+    assert(!f.nearby.starts);
+    f.tap(60, 190, 80);
+    assert(box.nearby.mode() == NearbyMode::Beacon && !std::strcmp(box.radioStatus(), "BLE"));
+    f.poll(30060);
+    assert(!f.app.navigation.awake() && !*box.nearby.beaconName() && f.nearby.stops == 1);
+    f.poll(30070, {false, false, true, 190, 80});
+    f.poll(30080);
+    assert(f.nearby.starts == 1 && box.nearby.mode() == NearbyMode::Off);
+    f.poll(30090, {false, true});
+    f.poll(30100);
+    assert(f.nearby.starts == 2 && box.nearby.mode() == NearbyMode::Beacon);
+    f.tap(30110, 10, 10);
+    assert(f.nearby.stops == 2 && !*box.nearby.beaconName());
 }
 
 void radioLifecycle(bool lora) {
@@ -1109,6 +1138,7 @@ int main() {
     channelControls();
     staleActivation();
     portLifecycle();
+    beaconLifecycle();
     radioLifecycle(false);
     radioLifecycle(true);
     companion();
