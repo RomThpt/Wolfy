@@ -14,7 +14,7 @@ Tap **Back** to go up one screen or hold KEY2 for 700 ms to return to the launch
 By default the display blanks after 30 seconds without touch or key input, except
 in Level or while Focus, Motion, Games, Themes or Update has an active session.
 The first gesture only wakes the display. The table follows the default order
-across five pages. Try all 20 tools in the offline
+across six pages. Try all 21 tools in the offline
 [Wolfy Studio preview](tools/theme/index.html). Its controls simulate
 device actions locally.
 
@@ -40,6 +40,7 @@ device actions locally.
 | [Library](docs/library.md) | Flash and USB | Switch between two stored themes or back up and restore settings. |
 | [Update](docs/update.md) | USB and flash | Verify a signed package, confirm installation on Wolfy and restart manually. |
 | [Music](docs/music.md) | Buzzer | Set eight notes or rests, adjust the tempo and play once. Enable sound in Setup to hear the melody. |
+| [FSK](docs/fsk.md) | SX1262 | Attach the antenna, choose a pair and side, then listen for a byte. Transmission is locked by default. |
 
 ## Customize Controls
 
@@ -188,7 +189,7 @@ versions from the default package and library indexes.
 arduino-cli core update-index
 arduino-cli lib update-index
 arduino-cli core install esp32:esp32@3.3.12
-arduino-cli lib install --no-deps Arduino_Nesso_N1@1.0.0 M5GFX@0.3.1 Arduino_BMI270_BMM150@1.2.4
+arduino-cli lib install --no-deps Arduino_Nesso_N1@1.0.0 M5GFX@0.3.1 Arduino_BMI270_BMM150@1.2.4 RadioLib@7.8.1
 arduino-cli compile -b esp32:esp32:arduino_nesso_n1 firmware/Wolfy
 ```
 

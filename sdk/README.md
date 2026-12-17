@@ -55,7 +55,7 @@ and palette.
 
 Keep registration order stable. The eight original tools occupy IDs 0–7.
 System has ID 8, followed by Focus, Motion, Games, Scope, Sensors, Air
-Mouse, Media, Walkie, Library and Update (ID 18). The 41-byte
+Mouse, Media, Walkie, Library, Update, Music and FSK (ID 20). The 41-byte
 [settings record](../firmware/Wolfy/Settings.h) reserves space for 36 tools
 including the original eight. User order changes positions, never IDs.
 Appending preserves existing records and [USB backups](../docs/library.md).
@@ -74,7 +74,7 @@ default order and control rectangles in the
   poll. The first call and idle polls pass -1. A completed action supplies
   a zero-based control index once. Return true to redraw. Subtract unsigned
   millisecond timestamps for wrap-safe intervals. Keep constructors idle.
-- `radioStatus` is a static label (Off, Stopping, Wi-Fi, BLE, LoRa or
+- `radioStatus` is a static label (Off, Stopping, Wi-Fi, BLE, LoRa, FSK or
   802.15.4). The shell suppresses activation through shutdown retries.
   New radio users need arbitration and off-screen teardown in
   [Toolbox](../firmware/Wolfy/Toolbox.h) before enabling hardware.
