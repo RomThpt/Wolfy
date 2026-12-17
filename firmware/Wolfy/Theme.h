@@ -1,5 +1,6 @@
 #pragma once
 
+#include <initializer_list>
 #include <stddef.h>
 #include <stdint.h>
 #include "Companion.h"
@@ -204,6 +205,36 @@ void drawSprite(Canvas& c, int x, int y, Pose pose, uint8_t frame) {
     const int id = detail::header()[detail::animations + int(base) * 4 + frame];
     detail::drawTile(c, x, y, id * detail::spritePixels, 80);
     if (base != pose) detail::drawEffect(c, x, y, pose, frame);
+}
+
+// Half-size themed pose for the radio display. Add ears independently
+// of the animation table so even a single-pose theme reacts to peaks.
+template<typename Canvas>
+void drawListener(Canvas& c, int x, int y, bool alert) {
+    const auto pose = alert ? Pose::Wake : Pose::Idle;
+    const int id = detail::header()[detail::animations + int(pose) * 4];
+    // If a thin drawing disappears, try each other pixel in the 2×2 blocks.
+    for (int start : {81, 80, 1, 0}) {
+        bool visible = false;
+        for (int row = 0; row < 40; ++row) {
+            const int offset = id * detail::spritePixels + start + row * 160;
+            for (int col = 0; col < 40; ++col) {
+                const int ink = detail::pixel(offset + 2 * col);
+                if (!ink) continue;
+                c.fillRect(x + col, y + row, 1, 1, color(ink));
+                visible = true;
+            }
+        }
+        if (visible) break;
+    }
+    if (!alert) return;
+    for (int ear : {22, 29}) {
+        for (int row = 0; row <= 10; ++row) {
+            const int half = row / 4;
+            c.fillRect(x + ear - half, y + 8 + row, 1 + 2 * half, 1, color(4));
+            if (row >= 6 && row <= 9) c.fillRect(x + ear, y + 8 + row, 1, 1, color(5));
+        }
+    }
 }
 
 template<typename Canvas>

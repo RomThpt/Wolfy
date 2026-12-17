@@ -361,7 +361,7 @@ void portLifecycle() {
     assert(f.poll(62610 + 10 * (Navigation::pageCount - 1) + 250) && f.app.companion.frame() == 1);
 }
 
-void radioLifecycle() {
+void radioLifecycle(bool lora) {
     Fixture f;
     f.percent = 83;
     f.tap(10, 125, 10);
@@ -387,12 +387,13 @@ void radioLifecycle() {
     f.nearby.stopOk = true;
     f.poll(110);
     assert(!f.radios.starts && !f.app.toolbox.stopping());
-    f.tap(120, 190, 110);
-    assert(f.radios.starts == 1);
+    f.tap(120, 190, lora ? 50 : 110);
+    assert(f.radios.starts == 1 && bool(f.app.toolbox.radios.toneHz(120)) == lora);
     f.radios.stopOk = false;
     f.poll(30120);
     f.poll(30121);
     assert(f.radios.stops == 2 && !f.app.navigation.awake());
+    assert(!f.app.toolbox.radios.toneHz(30121) && !f.app.toolbox.radios.pulse().count());
     f.poll(30135, {false, false, true, 190, 110});
     f.poll(30140);
     f.tap(30150, 10, 10);
@@ -899,7 +900,8 @@ int main() {
     themeRadioExclusion();
     staleActivation();
     portLifecycle();
-    radioLifecycle();
+    radioLifecycle(false);
+    radioLifecycle(true);
     companion();
     motionLoss();
     companionDisplayLoss();

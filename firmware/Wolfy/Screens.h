@@ -255,7 +255,9 @@ void renderScreen(Canvas& canvas, const Navigation& nav, const BatteryDisplay& b
         ui::nearby(canvas, nav.focus(), toolbox.nearby);
         break;
     case Screen::Radios:
-        ui::label(canvas, layout::title, "Radios", 2);
+        if (toolbox.radios.pulse().count())
+            ui::label(canvas, layout::title, "LoRa 868 MHz", 1.5f);
+        else ui::label(canvas, layout::title, "Radios", 2);
         ui::radios(canvas, nav.focus(), toolbox.radios);
         break;
     case Screen::Themes:

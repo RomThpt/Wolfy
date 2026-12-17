@@ -1,4 +1,5 @@
 #include "Feedback.h"
+#include "Pulse.h"
 
 #include <cassert>
 #include <stddef.h>
@@ -120,56 +121,118 @@ struct Expander {
 };
 
 struct Buzzer {
-    bool on = false;
-    bool ok = true;
+    int duty = 0, hz = 0;
+    bool ok = true, tuneOk = true;
 
-    bool set(bool enabled) {
-        if (ok) on = enabled;
+    bool attach(uint16_t frequency) {
+        assert(!hz);
+        hz = frequency;
+        return true;
+    }
+
+    bool tune(uint16_t frequency) {
+        assert(hz);
+        if (tuneOk) hz = frequency;
+        return tuneOk;
+    }
+
+    bool write(uint8_t value) {
+        assert(hz);
+        if (ok) duty = value;
         return ok;
     }
 };
+
+static void pulseOutput() {
+    Expander regs;
+    Buzzer buzzer;
+    Companion wolf;
+    Feedback feedback;
+    Pulse pulse;
+    pulse.push(0, -88);
+    auto tick = [&](uint32_t t, int volume) {
+        feedback.update(regs, wolf, buzzer, volume, pulse.toneHz(t));
+    };
+    tick(0, 3);
+    assert(!buzzer.hz && feedback.quiet());
+    wolf.setSound(true);
+    tick(680, 1);
+    assert(buzzer.hz == 1600 && buzzer.duty == 12 && !feedback.quiet());
+    tick(681, 2);
+    assert(buzzer.duty == 40);
+    tick(714, 3);
+    assert(buzzer.duty == 128);
+    tick(715, 3);
+    assert(feedback.quiet() && !buzzer.duty);
+
+    pulse.push(750, -40);
+    tick(880, 2);
+    assert(buzzer.hz == 2800 && buzzer.duty == 40);
+    wolf.setSound(false);
+    tick(881, 2);
+    assert(feedback.quiet() && !buzzer.duty);
+    wolf.setSound(true);
+    tick(1080, 2);
+    assert(buzzer.duty == 40);
+    pulse = {};
+    buzzer.ok = false;
+    tick(1081, 2);
+    assert(!feedback.quiet());
+    buzzer.ok = true;
+    tick(1082, 2);
+    assert(feedback.quiet() && !buzzer.duty);
+
+    wolf.enter(1100);
+    assert(wolf.pet(1100));
+    buzzer.tuneOk = false;
+    tick(1100, 1);
+    assert(!buzzer.duty);
+    buzzer.tuneOk = true;
+    tick(1101, 1);
+    assert(buzzer.hz == 1800 && buzzer.duty == 12);
+}
 
 static void outputs() {
     Expander regs;
     Buzzer buzzer;
     Companion wolf;
     Feedback feedback;
-    auto tick = [&] { feedback.update(regs, wolf, buzzer); };
+    auto tick = [&] { feedback.update(regs, wolf, buzzer, 3, 0); };
     tick();
     tick();
-    assert(regs.port == 0xd5 && regs.writes == 1 && !buzzer.on);
+    assert(regs.port == 0xd5 && regs.writes == 1 && !buzzer.duty);
 
     wolf.enter(0);
     wolf.setSound(true);
     assert(wolf.pet(0));
     regs.readable = false;
     tick();
-    assert(regs.writes == 1 && buzzer.on);
+    assert(regs.writes == 1 && buzzer.duty);
     regs.readable = true;
     regs.acknowledged = false;
     tick();
-    assert(regs.port == 0x55 && buzzer.on);
+    assert(regs.port == 0x55 && buzzer.duty);
 
     regs.port &= ~0x40; // Backlight went off between calls.
     wolf.leave();
     regs.acknowledged = true;
     buzzer.ok = false;
     tick();
-    assert(regs.port == 0x95 && buzzer.on);
+    assert(regs.port == 0x95 && buzzer.duty);
     buzzer.ok = true;
     tick();
-    assert(!buzzer.on);
+    assert(!buzzer.duty);
 
     wolf.enter(500);
     assert(wolf.howl(500));
     tick();
-    assert(regs.port == 0x15 && buzzer.on);
+    assert(regs.port == 0x15 && buzzer.duty);
     wolf.setSound(false);
     tick();
-    assert(regs.port == 0x15 && !buzzer.on);
+    assert(regs.port == 0x15 && !buzzer.duty);
     wolf.update(680, -1, false);
     tick();
-    assert(regs.port == 0x95 && !buzzer.on);
+    assert(regs.port == 0x95 && !buzzer.duty);
 }
 
 int main() {
@@ -177,4 +240,5 @@ int main() {
     gestures();
     timing();
     outputs();
+    pulseOutput();
 }

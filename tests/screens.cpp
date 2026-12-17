@@ -210,10 +210,54 @@ static void batteryStates() {
     assert(c.has("0%", layout::battery) && !c.has("?"));
 }
 
+static void radioPulse() {
+    struct {
+        int dbm = -128;
+        bool start(RadioMode) { return true; }
+        bool read(int& value) { value = dbm; return true; }
+        bool stop() { return true; }
+        const char* loraError() { return ""; }
+    } receiver;
+    struct PulseCanvas : Canvas {
+        int bars = 0, ears = 0, ink = 0;
+        void fillRect(int x, int y, int w, int h, uint16_t color) {
+            Canvas::fillRect(x, y, w, h, color);
+            if (w == 2 && y + h == 111 && x >= 10 && x < 160) {
+                assert(y >= 80 && (x - 10) % 3 == 0);
+                assert(color == (h == 31 ? ui::amber : ui::mint));
+                ++bars;
+            }
+            if (!fits({x, y, w, h}, {119, 38, 40, 40})) return;
+            if ((x == 139 || x == 146) && y == 56 && w == 5 && color == ui::amber) ++ears;
+            ink += w * h;
+        }
+    };
+    Toolbox box;
+    Navigation nav;
+    tap(nav, layout::page);
+    tap(nav, layout::remote[2]);
+    for (int i = 0; i <= 50; ++i) {
+        PulseCanvas c;
+        receiver.dbm = i == 50 ? 0 : -128;
+        assert(box.radios.update(i * 250, true, i ? -1 : 0, receiver));
+        renderScreen(c, nav, {}, {}, "", false, "", {}, true, true, box);
+        c.checkFocus(layout::level[0]);
+        assert(c.has("LoRa 868 MHz", layout::title) && c.has("Stop", layout::level[0]));
+        assert(c.has("802.15.4", layout::level[1]) && c.has("Listening"));
+        assert(c.has(i == 50 ? "0 dBm" : "-128 dBm", {10, 54, 105, 23}));
+        assert(c.bars == (i == 50 ? 50 : i + 1));
+        assert(c.ink && c.ears == (i == 50 ? 2 : 0));
+        assert(c.has("Peaks") && c.has(i == 50 ? "0" : "--", {52, 112, 36, 16}));
+    }
+}
+
 static void customTheme() {
     uint8_t bytes[theme::size];
     std::memcpy(bytes, theme::detail::evergreenHeader, 96);
     std::memset(bytes + 96, 0x44, sizeof bytes - 96);
+    // A valid idle sprite with ink only on even rows and columns.
+    std::memset(bytes + 96, 0, 3200);
+    bytes[96] = 0x40;
     std::memset(bytes + 4, 'W', 23);
     std::memset(bytes + 28, 0, 2); // Black background.
     std::memset(bytes + 34, 0xff, 2); // White accent.
@@ -222,6 +266,7 @@ static void customTheme() {
     for (int i = 0; i < 4; ++i) bytes[52320 + i] = crc >> (8 * i);
     assert(theme::valid(bytes, sizeof bytes));
     theme::apply(bytes);
+    radioPulse();
 
     Navigation nav;
     Canvas c;
@@ -333,6 +378,7 @@ int main() {
     arrange();
     systemView();
     customTheme();
+    radioPulse();
     launcherAndRemote();
     secondPage();
     companionStates();
