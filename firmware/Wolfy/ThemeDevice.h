@@ -47,6 +47,8 @@ public:
     }
 
     bool reset() { return store_.reset(); }
+    const char* slotName(int i) const { return server_ ? nullptr : store_.slotName(i); }
+    bool selectSlot(int i) { return !server_ && store_.selectSlot(i); }
 
     bool start(ThemeMode mode, ThemeInstall::Password& password) {
         if (!store_.writable()) return false;
@@ -113,6 +115,7 @@ public:
         state_ = State::Closed;
         serial_ = ThemeSerial{};
         if (server_ && httpd_stop(server_) == ESP_OK) server_ = nullptr;
+        if (!server_) store_.cancel();
         return ap_.stop() && !server_;
     }
 

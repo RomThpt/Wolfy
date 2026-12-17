@@ -15,6 +15,8 @@ class ThemeStore {
     static constexpr char owner[] = "Wolfy Theme Slot v1";
     static constexpr size_t sector = 4096;
     static constexpr size_t payload = sector + sizeof(Record);
+    static constexpr size_t journal = payload + theme::size;
+    static constexpr size_t entry = sizeof(Record) + sizeof(uint32_t);
 
 public:
     static constexpr size_t slot = 65536;
@@ -31,13 +33,19 @@ public:
         if (!flash_.data()) return;
         for (int i = 0; i < 2; ++i) {
             if (!owned(i)) continue;
-            Record r;
-            std::memcpy(&r, at(i) + sector, sizeof r);
-            if (r.inverse != ~r.sequence) continue;
-            if (!resetMarked(i) && !theme::valid(at(i) + payload, theme::size)) continue;
-            if (current_ < 0 || r.sequence - sequence_ < 0x80000000u) {
-                select(i, r);
+            Record latest;
+            if (!readRecord(i, sector, latest)) continue;
+            size_t marker = resetOffset;
+            for (size_t offset = journal; offset + entry <= resetOffset; offset += entry) {
+                Record r;
+                if (readRecord(i, offset, r) && r.sequence - latest.sequence < 0x80000000u) {
+                    latest = r;
+                    marker = offset + sizeof r;
+                }
             }
+            if (!resetMarked(i, marker) && !theme::valid(at(i) + payload, theme::size)) continue;
+            if (current_ < 0 || latest.sequence - sequence_ < 0x80000000u)
+                select(i, latest, marker);
         }
     }
 
@@ -86,14 +94,39 @@ public:
         return true;
     }
 
+    const char* slotName(int i) const {
+        Record r;
+        if (i < 0 || i > 1 || !flash_.data() || !owned(i) || !readRecord(i, sector, r) ||
+            !theme::valid(at(i) + payload, theme::size)) return nullptr;
+        return reinterpret_cast<const char*>(at(i) + payload + 4);
+    }
+
+    // Append only in the selected slot. Each selection has its own reset
+    // word, so an earlier reset survives even a torn attempt to undo it.
+    bool selectSlot(int i) {
+        if (staged_ || !slotName(i)) return false;
+        if (i == current_ && !resetMarked(i, marker_)) return true;
+        for (size_t offset = journal; offset + entry <= resetOffset; offset += entry) {
+            if (!erased(i, offset, offset + entry)) continue;
+            const Record record{sequence_ + 1, ~(sequence_ + 1)};
+            if (!flash_.write(i * slot + offset, &record, sizeof record) ||
+                std::memcmp(at(i) + offset, &record, sizeof record)) return false;
+            select(i, record, offset + sizeof record);
+            return true;
+        }
+        return false;
+    }
+
+    void cancel() { staged_ = false; }
+
     bool reset() {
-        // The last word is reserved for reset, separate from the artwork.
+        // Each reset word is separate from the artwork.
         // Clearing every bit commits the reset even if the other slot is
         // unusable. A torn write leaves the current theme valid and retryable.
-        if (current_ < 0 || resetMarked(current_)) return true;
+        if (current_ < 0 || resetMarked(current_, marker_)) return true;
         constexpr uint32_t marker = 0;
-        if (!flash_.write(current_ * slot + resetOffset, &marker, sizeof marker) ||
-            !resetMarked(current_)) return false;
+        if (!flash_.write(current_ * slot + marker_, &marker, sizeof marker) ||
+            !resetMarked(current_, marker_)) return false;
         theme::apply(nullptr);
         return true;
     }
@@ -103,30 +136,36 @@ private:
     int next() const { return current_ == 0 ? 1 : 0; }
     bool owned(int i) const { return std::memcmp(at(i), owner, sizeof owner) == 0; }
 
-    bool erased(int i, size_t offset) const {
+    bool readRecord(int i, size_t offset, Record& r) const {
+        std::memcpy(&r, at(i) + offset, sizeof r);
+        return r.inverse == ~r.sequence;
+    }
+
+    bool erased(int i, size_t offset, size_t end = slot) const {
         const auto* bytes = at(i);
-        for (; offset < slot; ++offset) {
+        for (; offset < end; ++offset) {
             if (bytes[offset] != 0xff) return false;
         }
         return true;
     }
 
-    bool resetMarked(int i) const {
+    bool resetMarked(int i, size_t offset) const {
         uint32_t marker;
-        std::memcpy(&marker, at(i) + resetOffset, sizeof marker);
+        std::memcpy(&marker, at(i) + offset, sizeof marker);
         return marker == 0;
     }
 
-    void select(int i, Record r) {
+    void select(int i, Record r, size_t marker = resetOffset) {
+        marker_ = marker;
         current_ = i;
         sequence_ = r.sequence;
-        theme::apply(resetMarked(i) ? nullptr : at(i) + payload);
+        theme::apply(resetMarked(i, marker) ? nullptr : at(i) + payload);
     }
 
     Flash& flash_;
     int current_ = -1;
     uint32_t sequence_ = 0;
-    size_t received_ = 0;
+    size_t received_ = 0, marker_ = resetOffset;
     bool staged_ = false;
 };
 
