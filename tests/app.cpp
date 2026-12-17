@@ -734,6 +734,58 @@ void offlineEntry() {
     assert(!f.app.companion.life().xp() && !f.motionOn && !f.app.toolbox.keepAwake());
 }
 
+void musicSession() {
+    Fixture f;
+    Settings settings;
+    settings.sound = settings.saver = 1;
+    assert(f.app.navigation.applySettings(settings));
+    auto& box = f.app.toolbox;
+    auto& music = f.open<MusicApp>();
+    assert(f.app.navigation.nativeIndex() + Navigation::firstNative == 19);
+    const Input key{false, true};
+    const Input touch{false, false, true, 20, 115};
+    f.poll(70, key);
+    f.poll(80); // Set C5 with KEY2.
+    assert(!music.active() && !box.toneHz(80));
+    f.poll(85, touch);
+    f.poll(90, {false, false, true, 130, 115});
+    f.poll(95);
+    assert(!music.active());
+    f.tap(100, 20, 115);
+    assert(music.active() && box.toneHz(100) == 523);
+    f.poll(4090, touch);
+    f.poll(4100, touch);
+    f.poll(4110);
+    assert(!music.active() && !box.toneHz(4110));
+    f.poll(4120, key);
+    f.poll(4130);
+    assert(music.active());
+    f.poll(8120, key);
+    f.poll(8130);
+    assert(!music.active()); // Stop released on completion.
+    f.tap(8140, 20, 115);
+    f.displayReady = false;
+    f.poll(8150);
+    assert(!music.active() && !box.toneHz(8150));
+    f.displayReady = true;
+    f.poll(8160);
+    assert(!music.active());
+    f.tap(8170, 20, 115);
+    assert(box.toneHz(8170) == 523);
+    f.poll(23170);
+    assert(!f.app.navigation.awake() && !music.active());
+    f.poll(23180, touch);
+    f.poll(23190);
+    assert(f.app.navigation.awake() && !music.active());
+    f.tap(23200, 20, 115);
+    f.tap(23210, 10, 10);
+    assert(!music.active() && !box.toneHz(23210));
+    f.open<MusicApp>(23220);
+    f.tap(23230, 20, 115);
+    assert(box.toneHz(23230) == 523); // Draft survives Back.
+    assert(!f.radios.starts && !f.nearby.starts && !f.hid.starts);
+}
+
 void dailySessions() {
     Fixture f;
     auto& focus = f.open<FocusApp>();
@@ -931,6 +983,7 @@ void librarySession() {
 
 int main() {
     offlineEntry();
+    musicSession();
     librarySession();
     dailySessions();
     hidLifecycle();

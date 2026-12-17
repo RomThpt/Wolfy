@@ -1,4 +1,5 @@
 #include "Feedback.h"
+#include "MusicApp.h"
 #include "Pulse.h"
 
 #include <cassert>
@@ -126,6 +127,7 @@ struct Buzzer {
 
     bool attach(uint16_t frequency) {
         assert(!hz);
+        if (!ok) return false;
         hz = frequency;
         return true;
     }
@@ -142,6 +144,46 @@ struct Buzzer {
         return ok;
     }
 };
+
+static void musicOutput() {
+    MusicApp music;
+    Feedback feedback;
+    Companion wolf;
+    Expander regs;
+    Buzzer buzzer;
+    auto tick = [&](uint32_t t, int volume) {
+        music.setVolume(volume);
+        feedback.update(regs, wolf, buzzer, volume, music.toneHz(t));
+    };
+    music.update(0, 0, regs, "Off");
+    music.update(0, 1, regs, "Off");
+    music.update(0, 1, regs, "Off");
+    music.update(0, 8, regs, "Off");
+    tick(0, 3);
+    assert(!buzzer.hz && feedback.soundOk() && feedback.quiet());
+    wolf.setSound(true);
+    buzzer.ok = false;
+    tick(1, 1);
+    assert(!feedback.soundOk() && feedback.quiet());
+    music.audioFailed();
+    buzzer.ok = true;
+    music.update(10, 8, regs, "Off");
+    tick(10, 1);
+    assert(buzzer.hz == 523 && buzzer.duty == 12 && feedback.soundOk());
+    tick(20, 2);
+    assert(buzzer.duty == 40);
+    tick(410, 2);
+    assert(feedback.quiet());
+    tick(510, 3);
+    assert(buzzer.hz == 587 && buzzer.duty == 128);
+    music.leave(regs);
+    buzzer.ok = false;
+    tick(520, 3);
+    assert(!feedback.quiet() && !feedback.soundOk());
+    buzzer.ok = true;
+    tick(530, 3);
+    assert(feedback.quiet() && feedback.soundOk());
+}
 
 static void pulseOutput() {
     Expander regs;
@@ -236,6 +278,7 @@ static void outputs() {
 }
 
 int main() {
+    musicOutput();
     animation();
     gestures();
     timing();

@@ -14,7 +14,7 @@ Tap **Back** to go up one screen or hold KEY2 for 700 ms to return to the launch
 By default the display blanks after 30 seconds without touch or key input, except
 in Level or while Focus, Motion, Games, Themes or Update has an active session.
 The first gesture only wakes the display. The table follows the default order
-across five pages. Try all 19 tools in the offline
+across five pages. Try all 20 tools in the offline
 [Wolfy Studio preview](tools/theme/index.html). Its controls simulate
 device actions locally.
 
@@ -39,6 +39,7 @@ device actions locally.
 | [Walkie](docs/walkie.md) | Memory only | Send a message between simulated peers and swap sides. LoRa transmission is locked. |
 | [Library](docs/library.md) | Flash and USB | Switch between two stored themes or back up and restore settings. |
 | [Update](docs/update.md) | USB and flash | Verify a signed package, confirm installation on Wolfy and restart manually. |
+| [Music](docs/music.md) | Buzzer | Set eight notes or rests, adjust the tempo and play once. Enable sound in Setup to hear the melody. |
 
 ## Customize Controls
 

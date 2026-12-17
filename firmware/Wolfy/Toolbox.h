@@ -18,7 +18,8 @@ class Toolbox {
         return std::make_tuple(mouse.active(), mouse.ready(), mouse.pointing(),
                                media.active(), media.ready(), native.get<FocusApp>().active(),
                                native.get<GamesApp>().active(), native.get<WalkieApp>().active(),
-                               library.active(), library.reviewing(), native.get<UpdateApp>().state());
+                               library.active(), library.reviewing(), native.get<UpdateApp>().state(),
+                               native.get<MusicApp>().active());
     }
 
 public:
@@ -27,6 +28,11 @@ public:
     Radios radios;
     ThemeInstall themes;
     NativeApps native;
+
+    uint16_t toneHz(uint32_t now) {
+        const auto& music = native.get<MusicApp>();
+        return music.active() ? music.toneHz(now) : radios.toneHz(now);
+    }
 
     bool dailyMotionActive() const {
         return native.get<MotionApp>().active() || native.get<GamesApp>().active();
@@ -84,6 +90,7 @@ public:
                              (retry || stopping() || changedMode);
         if (!displayReady || blocked) nav.cancelActivation();
         const auto before = controlState();
+        native.get<MusicApp>().setVolume(nav.settings().sound ? nav.settings().volume : 0);
         if (nav.woke()) native.update(-1, now, -1, devices, radioStatus());
         const int index = displayReady && nav.awake() ? nav.nativeIndex() : -1;
         const bool appChange = native.update(index, now, blocked ? -1 : pressed, devices, radioStatus());
