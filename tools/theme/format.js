@@ -70,8 +70,11 @@ const Theme = (() => {
     return [r, g, b];
   }
 
-  function recolor(theme, hexColors) {
+  function recolor(theme, hexColors, name = theme.name) {
+    checkName(name);
     const bytes = new Uint8Array(theme.bytes);
+    bytes.fill(0, 4, 28);
+    bytes.set(new TextEncoder().encode(name), 4);
     const view = new DataView(bytes.buffer);
     colors.forEach((key, i) => setColor(view, i, hexColors[i]));
     view.setUint32(checksumOffset, crc32(bytes.subarray(0, checksumOffset)), true);
@@ -145,7 +148,7 @@ const Theme = (() => {
     return { bytes, name, palette, sequences, frames, glyphs };
   }
 
-  return { colors, animations, icons, sheets, length, crc32, encode, decode, recolor };
+  return { colors, animations, icons, sheets, length, crc32, closest, encode, decode, recolor };
 })();
 
 if (typeof module !== "undefined") module.exports = Theme;
