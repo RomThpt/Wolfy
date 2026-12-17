@@ -109,17 +109,22 @@ battery percentage and stop on a missing reading, **Stop** or after two minutes.
 ### Radios
 
 With the LoRa antenna attached, choose **LoRa** for instantaneous received
-signal strength at 868 MHz. Choose **802.15.4** for energy detection on
-channel 15. Both measurements are receive-only. They neither decode packets
+signal strength at 868 MHz. Choose **802.15.4** for [2.4 GHz energy](docs/energy.md).
+Start on channel 15 and use **Channel** to cycle through channels 11–26.
+The graph compares the mean power of channels measured in this session.
+Both measurements are receive-only. They neither decode packets
 nor run a Thread or Zigbee stack. Tap **Stop** or wait up to one minute.
 The 30-second idle timeout can end a session sooner.
 
-During LoRa **Listening**, Radio Pulse plots the last 50 readings at four
-samples per second. New readings appear on the right. Wolfy perks up when
-power rises by at least 10 dB above the previous second’s average. **Peaks**
-shows the last three peaks in dBm, newest first. With sound enabled in
+During LoRa **Listening**, [Radio Pulse Pro](docs/pulse-pro.md) plots the
+last 50 readings at four samples per second. New readings appear on the
+right. Wolfy perks up when
+power rises by at least 10 dB above the previous second’s average. **Limit**
+sets the threshold for **HIGH**. Tap the graph to switch between session
+statistics and the last three peaks in dBm, newest first. With sound enabled in
 Setup, stronger readings produce higher, faster beeps at the selected volume.
 Stopping or leaving clears the graph and peaks and silences the buzzer.
+Tap **LoRa history** to review up to five session summaries held in memory.
 
 If LoRa cannot start, note the message before tapping **LoRa** to retry.
 **I2C** identifies a reset or power control problem. **SPI** indicates

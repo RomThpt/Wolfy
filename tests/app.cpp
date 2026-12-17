@@ -39,6 +39,8 @@ struct Fixture {
     } nearby;
     struct Receiver : Device {
         const char* loraError() const { return ""; }
+        int channel = 0;
+        bool setChannel(int next) { channel = next; return true; }
         bool start(RadioMode) { ++starts; return true; }
         bool read(int& value) { value = -83; return true; }
     } radios;
@@ -451,6 +453,26 @@ void radioPulseControls() {
     assert(!radio.showPeaks() && !radio.summary() && radio.historyCount() == 1);
     f.tap(60070, 50, 80);
     assert(radio.summary() && radio.summary()->mean() == -83 && f.radios.starts == 1);
+}
+
+void channelControls() {
+    Fixture f;
+    auto& radio = f.app.toolbox.radios;
+    f.tap(10, 125, 10);
+    f.tap(20, 50, 110);
+    f.tap(30, 190, 110);
+    assert(f.radios.channel == 15 && radio.channelStats(15).count == 1);
+    f.poll(40, {true});
+    f.poll(50);
+    f.poll(60, {false, true});
+    f.poll(70);
+    assert(f.radios.channel == 16 && !radio.fresh());
+    f.poll(280);
+    assert(radio.channelStats(16).count == 1 && f.radios.starts == 1);
+    f.poll(30280, {false, false, true, 190, 80});
+    f.poll(30290);
+    assert(radio.mode() == RadioMode::Off && radio.threshold() == -80);
+    assert(!radio.channelStats(16).count && f.radios.starts == 1);
 }
 
 void staleActivation() {
@@ -996,6 +1018,7 @@ int main() {
     themeLifecycle();
     themeRadioExclusion();
     radioPulseControls();
+    channelControls();
     staleActivation();
     portLifecycle();
     radioLifecycle(false);

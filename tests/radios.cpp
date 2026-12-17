@@ -11,7 +11,14 @@ struct Device {
     RadioMode mode = RadioMode::Off;
     bool failStart = false, failRead = false, failStop = false;
     int starts = 0, reads = 0, stops = 0;
-    int dbm = -128;
+    int dbm = -128, channel = -1;
+    bool failChannel = false;
+
+    bool setChannel(int next) {
+        assert(mode == RadioMode::Ieee && next >= 11 && next <= 26);
+        channel = next;
+        return !failChannel;
+    }
 
     const char* loraError() const { return failStart ? "TCXO failed" : failRead ? "RSSI failed" : ""; }
 
@@ -112,6 +119,7 @@ struct Bus {
 };
 
 struct Receiver : LoRaReceiver<Bus> {
+    bool setChannel(int) { assert(false); return false; }
     bool start(RadioMode mode) {
         assert(mode == RadioMode::LoRa && !active());
         return LoRaReceiver::start();
@@ -288,7 +296,53 @@ static void history() {
     assert(app.update(9016, true, 3, device) && app.summary()->mean() == -91);
 }
 
+static void energy() {
+    Radios app;
+    Device device;
+    const uint32_t first = UINT32_MAX - 1100;
+    device.dbm = -80;
+    assert(app.update(first, true, 1, device));
+    assert(app.fresh() && device.channel == 15 && app.channel() == 15);
+    assert(app.channelStats(15).count == 1 && shows(app, "Channel >"));
+    for (int step = 1; step <= 16; ++step) {
+        const int ch = 11 + (4 + step) % 16;
+        const uint32_t now = first + step * Radios::sampleMs;
+        assert(app.update(now - 1, true, 2, device));
+        assert(app.channel() == ch && device.channel == ch && !app.fresh());
+        assert(shows(app, "-- dBm") && !app.toneHz(now - 1));
+        device.dbm = -100 + step;
+        assert(app.update(now, true, -1, device));
+        assert(app.fresh() && app.dbm() == device.dbm && !app.high());
+        assert(app.channelStats(ch).minimum == device.dbm);
+        assert(app.channelStats(ch).count == (step == 16 ? 2 : 1));
+    }
+    assert(device.reads == 17 && app.channelStats(15).mean() == -82);
+    assert(app.channelStats(16).mean() == -99 && app.channelStats(14).maximum == -85);
+    assert(app.threshold() == -80 && device.starts == 1);
+    assert(app.update(first + Radios::limitMs, true, 2, device));
+    assert(shows(app, "Timed out") && !app.fresh() && !app.historyCount());
+    for (int ch = 11; ch <= 26; ++ch) assert(!app.channelStats(ch).count);
+
+    device.failChannel = true;
+    assert(app.update(60001, true, 1, device));
+    assert(shows(app, "Channel error") && !shows(app, "dBm") && device.reads == 17);
+    device.failChannel = false;
+    assert(app.update(60002, true, 1, device));
+    device.failChannel = device.failStop = true;
+    assert(app.update(60252, true, 2, device));
+    assert(app.stopping() && !app.fresh() && !app.channelStats(15).count);
+    assert(app.update(60253, true, 0, device));
+    assert(device.starts == 3 && device.reads == 18);
+    device.failStop = device.failChannel = false;
+    assert(app.update(60254, false, 0, device) && app.mode() == RadioMode::Off);
+    assert(app.update(60255, true, 1, device) && device.channel == 15);
+    assert(app.update(60505, true, 2, device) && device.channel == 16 && app.fresh());
+    assert(app.update(60506, true, 0, device));
+    assert(app.mode() == RadioMode::LoRa && !app.channelStats(16).count && !app.fresh());
+}
+
 int main() {
+    energy();
     threshold();
     history();
     pulseCleanup();
@@ -298,11 +352,11 @@ int main() {
     assert(!app.update(0, true, -1, device));
     assert(!app.update(1, false, 0, device));
     assert(!device.starts && !device.reads && !device.stops);
-    assert(shows(app, "Attach LoRa antenna") && shows(app, "Radios off"));
+    assert(shows(app, "LoRa needs antenna") && shows(app, "Radios off"));
 
     const uint32_t first = UINT32_MAX - 100;
     assert(app.update(first, true, 0, device));
-    assert(device.mode == RadioMode::LoRa && shows(app, "Listening") && !shows(app, "Attach"));
+    assert(device.mode == RadioMode::LoRa && shows(app, "Listening") && !shows(app, "LoRa needs antenna"));
     assert(shows(app, "-128 dBm") && shows(app, "Stop"));
     device.dbm = -52;
     assert(!app.update(first + Radios::sampleMs - 1, true, -1, device));
@@ -314,7 +368,7 @@ int main() {
 
     assert(app.update(60000, true, 1, device));
     assert(device.mode == RadioMode::Ieee && shows(app, "Ch 15"));
-    assert(shows(app, "Attach LoRa antenna"));
+    assert(shows(app, "LoRa needs antenna"));
     assert(app.update(60001, true, 0, device));
     assert(device.mode == RadioMode::LoRa);
     device.failStop = true;

@@ -13,7 +13,7 @@ const art = Array.from({ length: 24 }, (_, i) => i);
 const names = ["Remote", "Level", "Battery", "Wolfy", "Ports", "Nearby", "Radios", "Themes",
   "System", "Focus", "Motion", "Games", "Scope", "Sensors", "Air Mouse", "Media", "Walkie",
   "Library", "Update", "Music"];
-const counts = [4, 2, 0, 3, 4, 2, 2, 3, 0, 5, 2, 3, 3, 3, 3, 4, 8, 4, 2, 11];
+const counts = [4, 2, 0, 3, 4, 2, 4, 3, 0, 5, 2, 3, 3, 3, 3, 4, 8, 4, 2, 11];
 const pages = Math.ceil(names.length / 4);
 
 function render(device, selected = theme) {
@@ -24,7 +24,7 @@ function render(device, selected = theme) {
       assert.ok(x >= 0 && y >= 0 && x + w <= 240 && y + h <= 135);
       if (radius === 8 && this.fillStyle === Studio.hex(selected.palette[3]))
         outlines.push([x, y, w, h]);
-      if (x >= 10 && x < 160 && w === 2 && y + h === 111)
+      if (x >= 10 && x < 160 && w === 2 && y + h === 104)
         bars.push([x, h, this.fillStyle]);
       if (y === 46 && w === 1 && h === 1) ears.push([x, this.fillStyle]);
     },
@@ -158,19 +158,21 @@ test("Radio Pulse scrolls 50 samples and reacts to distinct peaks using the sele
     sequences: theme.sequences.with(0, [6]).with(7, [11])
   };
   d.press(names.indexOf("Radios"));
-  assert.ok(render(d).labels.includes("Attach LoRa antenna"));
+  assert.ok(render(d).labels.includes("LoRa needs antenna"));
   d.press(d.hit(170, 35));
+  assert.ok(render(d).labels.includes("Mean"));
+  d.press(d.hit(60, 110));
   const first = render(d, selected);
-  for (const label of ["LoRa 868 MHz", "Stop", "802.15.4", "Listening", "-109 dBm", "Peaks"])
+  for (const label of ["LoRa 868 MHz", "Stop", "802.15.4", "Listening", "-109 dBm", "Peaks >"])
     assert.ok(first.labels.includes(label));
   assert.deepEqual(first.labels.slice(-3), ["--", "--", "--"]);
   assert.deepEqual(first.icons, [6]);
-  assert.deepEqual(first.bars, [[157, 5, "#88e8e0"]]);
+  assert.deepEqual(first.bars, [[157, 4, "#88e8e0"]]);
   assert.deepEqual(render(d, selected), first);
   for (let i = 0; i < 4; i++) d.tick();
   const peak = render(d, selected);
   assert.deepEqual(peak.labels.slice(-3), ["-79", "--", "--"]);
-  assert.deepEqual(peak.bars.at(-1), [157, 16, "#f9a070"]);
+  assert.deepEqual(peak.bars.at(-1), [157, 12, "#f9a070"]);
   assert.deepEqual(peak.ears, [[141, "#f9a070"], [148, "#f9a070"]]);
   assert.deepEqual(peak.icons, [11]);
   d.tick();
@@ -206,7 +208,8 @@ test("Stop, mode switches, Back and the one-minute limit clear Radio Pulse", () 
   d.press(names.indexOf("Radios"));
   for (const action of ["select", 1, "back", "timeout"]) {
     d.press(0);
-    assert.deepEqual(render(d).labels.slice(-3), ["--", "--", "--"]);
+    assert.deepEqual(d.state.pulse.peaks, []);
+    assert.ok(render(d).labels.includes("Mean"));
     for (let i = 1; i < 60000 / Preview.pulseMs; i++) d.tick();
     assert.equal(render(d).bars.length, 50);
     if (action === "timeout") {
@@ -224,14 +227,78 @@ test("Stop, mode switches, Back and the one-minute limit clear Radio Pulse", () 
       d.press("select");
     }
     const { labels, icons, bars } = render(d);
-    assert.ok(labels.includes("Attach LoRa antenna"));
-    assert.ok(labels.includes(action === 1 ? "Simulation only" : action === "timeout" ? "Timed out" : "Radios off"));
-    assert.deepEqual(d.labels, ["LoRa", action === 1 ? "Stop" : "802.15.4"]);
+    assert.ok(labels.includes("LoRa needs antenna"));
+    assert.ok(labels.includes(action === 1 ? "Ch 15" : action === "timeout" ? "Timed out" : "Radios off"));
+    assert.deepEqual(d.labels.slice(0, 2), ["LoRa", action === 1 ? "Stop" : "802.15.4"]);
     assert.deepEqual(icons, []);
     assert.deepEqual(bars, []);
   }
   d.press("select");
   assert.ok(render(d).labels.includes("Listening"));
+});
+
+test("LoRa threshold and five summaries survive Back with no radio restart", () => {
+  const d = new Preview.Device();
+  d.press(names.indexOf("Radios"));
+  d.press(0);
+  for (let i = 1; i < 5; i++) d.tick();
+  assert.ok(render(d).labels.includes("HIGH"));
+  d.press(2);
+  assert.equal(d.threshold, -75);
+  assert.ok(!render(d).labels.includes("HIGH"));
+  d.press("back");
+  assert.deepEqual(d.history[0], { count: 5, min: -111, mean: -103, max: -79 });
+  d.press("select");
+  assert.equal(d.tickMs, 0);
+  d.press(3);
+  assert.ok(render(d).labels.includes("LoRa 1/1  5 samples >"));
+  for (let n = 1; n <= 6; n++) {
+    d.press(0);
+    for (let i = 1; i < n; i++) d.tick();
+    d.press(0);
+  }
+  assert.equal(d.history.length, 5);
+  for (let i = 0; i < 5; i++) {
+    d.press(3);
+    assert.ok(render(d).labels.includes("LoRa " + (i + 1) + "/5  " + (6 - i) + " samples >"));
+    assert.equal(d.active, -1);
+  }
+  d.press(3);
+  assert.ok(render(d).labels.includes("Radios off"));
+});
+
+test("energy cycles 16 independent channels, waits for samples and stops on time", () => {
+  const d = new Preview.Device();
+  d.press(names.indexOf("Radios"));
+  d.press(1);
+  assert.equal(d.tickMs, 250);
+  const energy = d.state.energy;
+  const initial = energy.dbm;
+  for (let i = 1; i <= 16; ++i) {
+    d.press(d.hit(180, 80));
+    assert.equal(energy.channel, 11 + (4 + i) % 16);
+    assert.ok(render(d).labels.includes("-- dBm"));
+    d.tick();
+    assert.ok(render(d).labels.includes(energy.dbm + " dBm"));
+  }
+  assert.equal(Object.keys(energy.channels).length, 16);
+  assert.equal(energy.channels[15].count, 2);
+  assert.equal(energy.channels[15].mean, -Math.round(-(initial + energy.dbm) / 2));
+  const held = d.state;
+  for (let i = 17; i <= 240; i++) d.tick();
+  d.press(2, held);
+  assert.equal(d.threshold, -80);
+  assert.equal(d.tickMs, 0);
+  assert.equal(d.state.energy, undefined);
+  assert.ok(render(d).labels.includes("Timed out"));
+  d.press(1);
+  d.press(2);
+  d.press(0);
+  assert.equal(d.state.energy, undefined);
+  d.press(1);
+  assert.equal(d.state.energy.channel, 15);
+  d.press(3);
+  assert.ok(render(d).labels.includes("802.15.4 Ch 15  " + initial + " dBm"));
 });
 
 test("representative examples use the firmware control positions and local state", () => {
