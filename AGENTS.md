@@ -19,6 +19,11 @@ Level. Avoid the battery initialization helper when reading charge status
 because it changes charger settings. Poll radio shutdown retries even while
 the display is blank. Keep wireless modes mutually exclusive through teardown.
 
+Load themes once at startup and keep the mapped flash valid while rendering.
+Reserve the two slots at `0xfd0000` and plan FFat migration before changing
+layouts. Never erase unrecognized slots. A committed Wi-Fi transfer remains
+successful if the final browser response is lost. See the [theme guide](themes/README.md).
+
 ## Agile development
 
 Use GitHub Issues as the backlog and GitHub pull requests for review.

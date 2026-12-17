@@ -21,6 +21,12 @@ a fixed-size data file with no code, fonts, URLs or scripts.
 
 ### Install
 
+Open **More >** and **Themes**. Tap a control or cycle with KEY1 and
+short-press KEY2 to select USB, Wi-Fi or Reset. Wait for any previous
+wireless session to finish stopping. Each installer stays awake for up to
+two minutes. Tap **Stop** to cancel. Tap **Back** or hold KEY2 for 700 ms
+to leave.
+
 - **Wi-Fi** — Open the Wi-Fi installer in Themes on Wolfy. Join the temporary
   network using the details shown on the device. Open the displayed address
   in your browser and choose the downloaded `.wfy` there. The device page
@@ -30,6 +36,32 @@ a fixed-size data file with no code, fonts, URLs or scripts.
   the port for the Nesso N1 you identified. If Web Serial is unavailable,
   try desktop Chrome or Edge, or use Wi-Fi. On a timeout or interrupted
   transfer, reopen the installer and send the whole file again.
+
+**Installed** confirms that Wolfy validated and saved the file. Check the
+active name on the device if the computer loses the connection before
+confirmation. All on-device screens change immediately. The Nearby battery
+page uses the active colors. The browser installer keeps its own fixed
+colors so it remains readable during recovery.
+
+### Recovery
+
+- **Timed out** or **Upload failed** leaves the previous selection in use.
+  Reopen a transfer and resend the complete file. **Stop failed** means
+  shutdown is being retried. Wait for **Stopping** to clear.
+- **Reset** selects the built-in Evergreen theme across restarts. It does
+  not erase the theme slots or reset other settings. If **Reset failed**
+  appears, check the active name and retry.
+- At startup Wolfy loads the newest valid selection from two 64 KiB slots,
+  falling back to the older valid selection or Evergreen. Missing storage
+  leaves Evergreen available. **Unavailable** can indicate a missing or
+  unwritable partition, disabled USB CDC or a Wi-Fi startup failure.
+- The [partition table](../firmware/Wolfy/partitions.csv) shortens FFat by
+  128 KiB to reserve `0xfd0000` through `0xfeffff`. Before changing layouts,
+  verify a private flash backup and plan migration of existing FFat files.
+  Never reuse the old volume with the smaller size. Unknown data or an
+  incomplete ownership stamp leaves that slot read-only and blocks both
+  installers. Reset still works on a valid owned slot. Preserve the data
+  and recover the partition separately after verifying its contents.
 
 ## Source folder
 
@@ -69,7 +101,8 @@ Keep the three files together at the top level, using the exact names below.
   contrast check, restore the discarded bits as zeros. Compute brightness
   as `floor((299R + 587G + 114B) / 1000)` on those channels. Each of text,
   accent and muted must differ in brightness by at least 55 from each of
-  background, panel and selected.
+  background, panel and selected. On the device, success indicators use
+  accent when success differs by less than 55 from background or panel.
 
 ### sprites.png and icons.png
 

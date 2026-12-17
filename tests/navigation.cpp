@@ -7,7 +7,7 @@ constexpr Input key1{true};
 constexpr Input key2{false, true};
 constexpr Screen screens[]{
     Screen::Remote, Screen::Level, Screen::Battery, Screen::Companion,
-    Screen::Ports, Screen::Nearby, Screen::Radios
+    Screen::Ports, Screen::Nearby, Screen::Radios, Screen::Themes
 };
 constexpr Action reactions[]{Action::Pet, Action::Howl, Action::Sound};
 constexpr Action commands[]{
@@ -71,7 +71,7 @@ static void keyNavigation() {
             }
             assert(rig.nav.focus() == 0);
         } else {
-            const int count = i == 4 ? 4 : 2;
+            const int count = i == 4 ? 4 : i == 7 ? 3 : 2;
             for (int j = 0; j < count; ++j) {
                 assert(rig.nav.focus() == j);
                 rig.press(key2, Action::Activate);
@@ -109,8 +109,6 @@ static void touchNavigation() {
         if (i == 4) {
             rig.press(contact(layout::page));
             assert(rig.nav.more() && rig.nav.focus() == 4);
-            rig.press(contact(layout::remote[3]));
-            assert(rig.nav.more() && rig.nav.focus() == 4);
         }
         rig.press(contact(i < 4 ? layout::tools[i] : layout::remote[i - 4]));
         assert(rig.nav.screen() == screens[i]);
@@ -134,9 +132,10 @@ static void touchNavigation() {
             rig.sample(contact(layout::companion[0]));
             rig.sample({});
         } else if (i >= 4) {
-            const int count = i == 4 ? 4 : 2;
+            const int count = i == 4 ? 4 : i == 7 ? 3 : 2;
+            const Rect* controls = i == 4 ? layout::remote : i == 7 ? layout::themes : layout::level;
             for (int j = 0; j < count; ++j) {
-                rig.press(contact(i == 4 ? layout::remote[j] : layout::level[j]), Action::Activate);
+                rig.press(contact(controls[j]), Action::Activate);
                 assert(rig.nav.focus() == j);
             }
         }

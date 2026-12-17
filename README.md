@@ -4,12 +4,12 @@ Wolfy is an English-language multitool prototype for the Arduino Nesso N1.
 The launcher starts on Remote. Tap a tool to open it, or press KEY1 to
 move the highlight and release KEY2 after a short press to select it.
 Tap **More >** to open the second page and **< Home** to return. KEY1
-cycles through both pages, moving from Wolfy to Ports and from Radios
+cycles through both pages, moving from Wolfy to Ports and from Themes
 back to Remote.
 
 Tap **Back** or hold KEY2 for 700 ms to return to the same selection.
 The display blanks after 30 seconds without touch or key input, except
-in Level. The first gesture only wakes the display.
+in Level or during a theme transfer. The first gesture only wakes the display.
 
 | Tool | Hardware | How to use it |
 | --- | --- | --- |
@@ -20,6 +20,7 @@ in Level. The first gesture only wakes the display.
 | Ports | Qwiic, Grove, HAT, fuel gauge and USB | Check connected accessories and export readings. |
 | Nearby | Wi-Fi or Bluetooth LE | Share battery percentage with a nearby device. |
 | Radios | SX1262 and ESP32-C6 | Read channel power in dBm. Attach the LoRa antenna before choosing LoRa. |
+| Themes | Flash, USB or Wi-Fi | Install a custom mascot, palette and tool icons or restore Evergreen. |
 
 ## Meet Wolfy
 
@@ -67,12 +68,29 @@ channel 15. Both measurements are receive-only. They neither decode packets
 nor run a Thread or Zigbee stack. Tap **Stop** or wait up to one minute.
 The 30-second idle timeout can end a session sooner.
 
+### Themes
+
+Open **More >** then **Themes** to see the active theme. Wolfy loads the
+latest valid selection from local flash at startup, with Evergreen built in
+as a fallback. No network or computer is required to use an installed theme.
+
+1. Make a `.wfy` file with the [offline packer](tools/theme/index.html).
+   See the [theme guide](themes/README.md) for the Evergreen template,
+   file format and recovery instructions.
+2. Select **USB** on Wolfy and choose **Send via USB** in the packer,
+   or select **Wi-Fi**, join **Wolfy** using the temporary password and
+   upload the file at `http://192.168.4.1`.
+3. Check for **Installed** and the new name. The display stays awake for
+   the session (up to two minutes). **Stop** or **Back** ends it early.
+   **Reset** restores Evergreen without changing sound or other settings.
+
 ## Host checks
 
 From the repository root, run `make check` with GNU Make and a C++17 compiler.
 This checks warnings and types before running the standalone tests, including
-simulated input, animation timing, I²C failures, sensor timeouts and wireless
-shutdown retries. Run `node --test tools/theme/theme.test.js` for the theme
+simulated input, animation timing, I²C failures, sensor timeouts, wireless
+shutdown retries, theme transfers and recovery from interrupted writes.
+Run `node --test tools/theme/theme.test.js` for the theme
 tools (tested with Node.js 26.14.0).
 
 ## Compile for the Nesso N1
@@ -97,9 +115,12 @@ The prototype has passed host checks and target compilation. Hardware behavior
 is unmeasured. Before flashing, confirm the board and revision, obtain explicit
 permission and verify a private backup against the original flash. The
 included partition table reserves 128 KiB from the end of FFat for theme
-storage. Back up any existing volume before changing the layout.
+storage at `0xfd0000`. Back up existing files separately and plan migration
+to the smaller volume before changing the partition table. Never mount an
+old FFat filesystem with the shortened geometry. Wolfy does not migrate or
+format it.
 
-Follow [W01–W16 in the specification](SPEC.md#6-acceptance-checks). In particular,
+Follow [W01–W19 in the specification](SPEC.md#6-acceptance-checks). In particular,
 check all four touch corners in landscape, key timing, wake gestures and the
 backlight current. Verify that face-up acceleration is positive on Z, raising
 the right edge moves the bubble right and raising the bottom edge moves it

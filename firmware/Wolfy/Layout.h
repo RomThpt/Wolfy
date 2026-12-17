@@ -31,5 +31,8 @@ inline constexpr Rect remote[]{
 inline constexpr Rect level[]{
     {170, 35, 66, 46}, {170, 85, 66, 46}
 };
+inline constexpr Rect themes[]{
+    {170, 35, 66, 30}, {170, 68, 66, 30}, {170, 101, 66, 30}
+};
 } // namespace layout
 } // namespace wolfy

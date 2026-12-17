@@ -199,6 +199,23 @@ static bool shows(const ThemeInstall& app, const char* text) {
     return c.labels.find(text) != std::string::npos;
 }
 
+static void publishedBeforeDisconnect() {
+    // The browser may still be receiving its confirmation. Neither a tap,
+    // a timeout nor loss of the AP can revoke an already committed upload.
+    for (int i = 0; i < 3; ++i) {
+        ThemeInstall app;
+        Device device;
+        assert(app.update(0, true, 1, device));
+        device.outcome = Transfer::Committed;
+        assert(!app.update(1, true, -1, device));
+        device.outcome = Transfer::Waiting;
+        assert(!app.update(2, true, -1, device));
+        if (i == 0) device.outcome = Transfer::Failed;
+        assert(app.update(i == 1 ? ThemeInstall::limitMs : 3, true, i == 2 ? 1 : -1, device));
+        assert(!device.running && shows(app, "Installed"));
+    }
+}
+
 static void sessions() {
     ThemeInstall app;
     Device device;
@@ -240,4 +257,5 @@ int main() {
     storage();
     serial();
     sessions();
+    publishedBeforeDisconnect();
 }

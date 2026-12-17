@@ -1,19 +1,13 @@
 #pragma once
 
 #include <cstring>
-#include "Layout.h"
 #include "Theme.h"
 
 namespace wolfy {
 
-namespace layout {
-inline constexpr Rect themes[]{
-    {170, 35, 66, 30}, {170, 68, 66, 30}, {170, 101, 66, 30}
-};
-}
-
 enum class ThemeMode { Off, Usb, Wifi };
-enum class Transfer { Waiting, Failed, Installed };
+// Wi-Fi can commit before the browser has received its response.
+enum class Transfer { Waiting, Failed, Committed, Installed };
 
 class ThemeSerial {
 public:
@@ -72,14 +66,14 @@ public:
     ThemeMode mode() const { return mode_; }
     bool active() const { return mode_ != ThemeMode::Off && !stopping_; }
     bool stopping() const { return stopping_; }
-    const char* message() const { return message_; }
+    const char* message() const { return stopping_ ? "Stop failed" : message_; }
     const char* password() const { return password_; }
 
     // Poll on every loop, including while hidden. Only completed actions
     // (0 USB, 1 Wi-Fi, 2 reset) can start a session or change the theme.
     template<class Device>
     bool update(uint32_t now, bool visible, int pressed, Device& device) {
-        if (stopping_) return stop(device, "Stopped");
+        if (stopping_) return stop(device, message_);
         if (!visible) {
             if (active()) return stop(device, "");
             message_ = "";
@@ -88,10 +82,18 @@ public:
         const ThemeMode request = pressed == 0 ? ThemeMode::Usb :
                                   pressed == 1 ? ThemeMode::Wifi : ThemeMode::Off;
         if (active()) {
+            // Preserve a published result even if the AP drops, the user
+            // taps Stop or the deadline passes during the response window.
+            if (committed_) {
+                if (pressed < 0 && now - started_ < limitMs &&
+                    device.poll(now) == Transfer::Waiting) return false;
+                return stop(device, "Installed");
+            }
             if (now - started_ >= limitMs) return stop(device, "Timed out");
             if (pressed < 0) {
                 const auto status = device.poll(now);
-                if (status == Transfer::Waiting) return false;
+                if (status == Transfer::Committed) committed_ = true;
+                if (committed_ || status == Transfer::Waiting) return false;
                 return stop(device, status == Transfer::Installed ? "Installed" : "Upload failed");
             }
             const bool toggle = mode_ == request;
@@ -103,6 +105,7 @@ public:
             return true;
         }
         if (request == ThemeMode::Off) return false;
+        committed_ = false;
         mode_ = request;
         started_ = now;
         message_ = "";
@@ -116,7 +119,7 @@ private:
         std::memset(password_, 0, sizeof password_);
         stopping_ = !device.stop();
         if (!stopping_) mode_ = ThemeMode::Off;
-        message_ = stopping_ ? "Stop failed" : reason;
+        message_ = reason;
         return true;
     }
 
@@ -124,6 +127,7 @@ private:
     ThemeMode mode_ = ThemeMode::Off;
     Password password_{};
     const char* message_ = "";
+    bool committed_ = false;
     bool stopping_ = false;
 };
 

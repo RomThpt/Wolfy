@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstdlib>
 #include <cstring>
 #include "Layout.h"
 #include "Theme.h"
@@ -17,6 +18,13 @@ struct Palette {
     uint16_t muted = theme::color(6);
     uint16_t line = theme::color(7);
     uint16_t success = theme::color(8);
+
+    Palette() {
+        // V1 only guarantees contrast for accent, text and muted.
+        const int brightness = theme::detail::luma(success);
+        if (std::abs(brightness - theme::detail::luma(background)) < 55 ||
+            std::abs(brightness - theme::detail::luma(panel)) < 55) success = accent;
+    }
 };
 
 inline Palette palette;

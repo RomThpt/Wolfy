@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Screens.h"
+#include "ToolboxView.h"
 #include "ThemeInstall.h"
 
 namespace wolfy::ui {

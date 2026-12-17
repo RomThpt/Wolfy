@@ -31,7 +31,8 @@ public:
         const int focus = navigation.focus();
         const bool wasMore = navigation.more();
         const bool wasAwake = navigation.awake();
-        const Action action = navigation.update(now, input);
+        // Leave a full idle interval to read the result after a transfer.
+        const Action action = navigation.update(now, input, toolbox.themes.active());
         const auto screen = navigation.screen();
         const bool changed = previous != screen || wasMore != navigation.more();
         const bool waking = navigation.woke();

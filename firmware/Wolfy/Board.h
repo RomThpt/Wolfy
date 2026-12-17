@@ -71,6 +71,7 @@ public:
             }
             input.key1 = held_ & 1;
             input.key2 = held_ & 2;
+            input.key2Pending = !waitForRelease_ && !input.key2 && (down & 2);
         } else {
             // Navigation cancels a chord. Never synthesize a KEY2 release
             // on a failed transfer. Keep touch usable during a key outage.
