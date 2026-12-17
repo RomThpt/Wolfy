@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "name": "Evergreen",
+  "colors": {
+    "background": "#061711",
+    "panel": "#0D271F",
+    "selected": "#143A2D",
+    "accent": "#69F5A9",
+    "text": "#EDFFF2",
+    "muted": "#9BBEAC",
+    "line": "#36765B",
+    "success": "#A8EA72",
+    "ink1": "#07100E",
+    "ink2": "#20533F",
+    "ink3": "#468E73",
+    "ink4": "#51C887",
+    "ink5": "#BEF8DC",
+    "ink6": "#FFD278",
+    "ink7": "#FF957E"
+  },
+  "animations": {
+    "Idle": [0, 0, 1, 0],
+    "Blink": [0, 3, 3, 0],
+    "Happy": [5, 5, 0, 1],
+    "Howl": [6, 7, 7, 6],
+    "Doze": [10, 11, 11, 10],
+    "Charging": [4, 4, 6, 4],
+    "Tired": [3, 8, 9, 8],
+    "Wake": [9, 4, 2, 0],
+    "Run": [12, 13, 14, 15]
+  }
+}
