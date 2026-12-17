@@ -78,6 +78,16 @@ struct Fixture {
         }
         bool media(uint8_t) { ++reports; return true; }
     } hid;
+    struct Home {
+        int starts = 0, cancels = 0;
+        HomeResult result = HomeResult::Waiting;
+        bool start(int, const HomeReading&) { ++starts; return true; }
+        HomeResult poll(HomeReading& reading) {
+            if (result == HomeResult::Received) reading = {'H', '0', "21 C", "345678ab"};
+            return result;
+        }
+        void cancel() { ++cancels; }
+    } home;
     struct Updates {
         int starts = 0, cancels = 0, installs = 0;
         firmware::State result = firmware::State::Receiving;
@@ -761,6 +771,42 @@ void offlineEntry() {
     assert(!f.app.companion.life().xp() && !f.motionOn && !f.app.toolbox.keepAwake());
 }
 
+void homeSession() {
+    Fixture f;
+    auto& home = f.open<HomeApp>(100);
+    auto& usb = f.home;
+    assert(!usb.starts && !home.ready() && !home.active());
+    f.tap(110, 110, 110);
+    assert(!usb.starts); // No writes before a reading.
+    f.tap(120, 25, 110);
+    assert(usb.starts == 1 && home.active());
+    const Input on{false, false, true, 110, 110};
+    f.poll(130, on);
+    usb.result = HomeResult::Received;
+    f.poll(140, on);
+    f.poll(150);
+    assert(usb.starts == 1 && home.ready()); // A held On cannot cross a reply.
+    usb.result = HomeResult::Waiting;
+    f.tap(160, 110, 110);
+    assert(usb.starts == 2 && !home.ready());
+    f.tap(170, 10, 10);
+    assert(!home.active() && usb.cancels == 2);
+    f.open<HomeApp>(180);
+    f.tap(190, 25, 110);
+    f.poll(30190);
+    assert(!home.active() && !f.app.navigation.awake() && usb.cancels == 3);
+    f.poll(30200, {false, true});
+    f.poll(30210);
+    assert(usb.starts == 3 && !home.ready());
+    f.poll(30220, {false, true});
+    f.poll(30230);
+    assert(usb.starts == 4 && home.active());
+    f.displayReady = false;
+    f.poll(30240);
+    assert(!home.active() && usb.cancels == 4);
+    assert(!f.hid.starts && !f.nearby.starts && !f.radios.starts);
+}
+
 void musicSession() {
     Fixture f;
     Settings settings;
@@ -1047,6 +1093,7 @@ int main() {
     fskLifecycle();
     offlineEntry();
     musicSession();
+    homeSession();
     librarySession();
     dailySessions();
     hidLifecycle();

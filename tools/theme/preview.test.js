@@ -12,8 +12,8 @@ const art = Array.from({ length: 24 }, (_, i) => i);
 
 const names = ["Remote", "Level", "Battery", "Wolfy", "Ports", "Nearby", "Radios", "Themes",
   "System", "Focus", "Motion", "Games", "Scope", "Sensors", "Air Mouse", "Media", "Walkie",
-  "Library", "Update", "Music", "FSK"];
-const counts = [4, 2, 0, 3, 4, 2, 4, 3, 0, 5, 2, 3, 3, 3, 3, 4, 8, 4, 2, 11, 6];
+  "Library", "Update", "Music", "FSK", "Home"];
+const counts = [4, 2, 0, 3, 4, 2, 4, 3, 0, 5, 2, 3, 3, 3, 3, 4, 8, 4, 2, 11, 6, 3];
 const pages = Math.ceil(names.length / 4);
 
 function render(device, selected = theme) {
@@ -107,6 +107,32 @@ test("keys and touch reach every control, preserve focus and clear examples on e
     d.press("next");
   }
   assert.equal(d.tool, 0);
+});
+
+test("Home requires a fresh simulated reading, supports Cancel and clears on Back", () => {
+  const d = new Preview.Device();
+  d.press(21);
+  assert.equal(d.name, "Home");
+  d.press(1);
+  assert.equal(d.active, -1);
+  d.press(0);
+  assert.ok(render(d).labels.includes("Cancel"));
+  d.press(0);
+  d.tick();
+  assert.equal(d.tickMs, 0);
+  d.press(0);
+  const held = d.state;
+  d.tick();
+  d.press(1, held);
+  assert.ok(render(d).labels.includes("Home   Light OFF"));
+  d.press(1);
+  d.tick();
+  assert.ok(render(d).labels.includes("Home   Light ON"));
+  for (let i = 0; i < 20; i++) d.tick();
+  assert.ok(render(d).labels.includes("Select Read"));
+  d.press(0);
+  d.press("back");
+  assert.equal(d.tickMs, 0);
 });
 
 test("Music edits eight beats, keeps the draft on Back and stops after one pass", () => {

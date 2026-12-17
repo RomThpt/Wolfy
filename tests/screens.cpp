@@ -355,6 +355,38 @@ static void systemView() {
     c.checkFocus(layout::remote[0]);
 }
 
+static void homeView() {
+    struct {
+        struct {
+            bool start(int, const HomeReading&) { return true; }
+            HomeResult poll(HomeReading& reading) {
+                reading = {'T', '0', "0123456789abcdef", "12345678"};
+                return HomeResult::Received;
+            }
+            void cancel() {}
+        } home;
+    } devices;
+    Canvas c;
+    HomeApp app;
+    auto draw = [&](int focus) {
+        c.fillScreen(0);
+        app.render(c, focus);
+        c.checkFocus(HomeApp::descriptor.controls[focus]);
+    };
+    draw(0);
+    assert(c.has("Select Read") && c.has("USB bridge on Mac"));
+    app.update(0, 0, devices, "Off");
+    draw(1);
+    assert(c.has("Cancel"));
+    app.update(1, -1, devices, "Off");
+    draw(2);
+    assert(c.has("Thread   Light OFF") && c.has("Sensor  0123456789abcdef"));
+    app.update(2, 1, devices, "Off");
+    app.update(3, -1, devices, "Off");
+    draw(1);
+    assert(c.has("Not confirmed") && c.has("Thread   Light OFF"));
+}
+
 static void musicView() {
     Canvas c;
     MusicApp app;
@@ -432,6 +464,7 @@ static void arrange() {
 
 int main() {
     musicView();
+    homeView();
     arrange();
     systemView();
     customTheme();
