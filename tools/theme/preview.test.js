@@ -5,7 +5,9 @@ const { test } = require("node:test");
 const Preview = require("./preview");
 const Studio = require("./studio");
 const metadata = require("../../themes/Evergreen/theme.json");
-const theme = { name: metadata.name, palette: Studio.palette({ colors: Object.values(metadata.colors) }) };
+const theme = { name: metadata.name, palette: Studio.palette({ colors: Object.values(metadata.colors) }),
+  frames: Array.from({ length: 16 }, () => new Uint8ClampedArray(80 * 80 * 4).with(-1, 255)),
+  sequences: Object.values(metadata.animations) };
 const art = Array.from({ length: 24 }, (_, i) => i);
 
 const names = ["Remote", "Level", "Battery", "Wolfy", "Ports", "Nearby", "Radios", "Themes",
@@ -13,30 +15,38 @@ const names = ["Remote", "Level", "Battery", "Wolfy", "Ports", "Nearby", "Radios
   "Library", "Update"];
 const counts = [4, 2, 0, 3, 4, 2, 2, 3, 0, 5, 2, 3, 3, 3, 3, 4, 8, 4, 2];
 
-function render(device) {
-  const labels = [], icons = [], outlines = [];
+function render(device, selected = theme) {
+  const labels = [], icons = [], outlines = [], bars = [], ears = [];
   const ctx = {
     beginPath() {}, fill() {},
     roundRect(x, y, w, h, radius) {
       assert.ok(x >= 0 && y >= 0 && x + w <= 240 && y + h <= 135);
-      if (radius === 8 && this.fillStyle === metadata.colors.accent.toLowerCase())
+      if (radius === 8 && this.fillStyle === Studio.hex(selected.palette[3]))
         outlines.push([x, y, w, h]);
+      if (x >= 10 && x < 160 && w === 2 && y + h === 111)
+        bars.push([x, h, this.fillStyle]);
+      if (y === 46 && w === 1 && h === 1) ears.push([x, this.fillStyle]);
     },
     fillText(value, x, y, max) {
       assert.ok(typeof value === "string" && value.length && max > 0);
       assert.ok(x >= 0 && x < 240 && y >= 0 && y < 135);
       labels.push(value);
     },
-    drawImage(tile) {
+    drawImage(tile, ...rect) {
       assert.ok(Number.isInteger(tile) && tile >= 0 && tile < 24);
+      if (device.state.pulse) {
+        const [x, y] = rect;
+        assert.deepEqual(rect, [x, y, 1, 1, 119 + Math.floor(x / 2), 38 + Math.floor(y / 2), 1, 1]);
+        assert.equal(selected.frames[tile][(y * 80 + x) * 4 + 3], 255);
+      }
       icons.push(tile);
     }
   };
-  Preview.render(ctx, device, theme, 15, art);
+  Preview.render(ctx, device, selected, 15, art);
   const target = device.rects[device.open ? device.focus : device.tool % 4];
   assert.deepEqual(outlines, target ? [target] : []);
   assert.ok(device.open || labels.includes((device.page + 1) + "/5 >"));
-  return { labels, icons };
+  return { labels, icons, bars, ears };
 }
 
 test("all five pages use default order, preserve WFY1 art and ignore the empty cell", () => {
@@ -94,6 +104,90 @@ test("keys and touch reach every control, preserve focus and clear examples on e
     d.press("next");
   }
   assert.equal(d.tool, 0);
+});
+
+test("Radio Pulse scrolls 50 samples and reacts to distinct peaks using the selected theme", () => {
+  const d = new Preview.Device();
+  const selected = {
+    frames: theme.frames,
+    palette: theme.palette.with(3, [249, 160, 112]).with(7, [136, 232, 224]),
+    sequences: theme.sequences.with(0, [6]).with(7, [11])
+  };
+  d.press(names.indexOf("Radios"));
+  assert.ok(render(d).labels.includes("Attach LoRa antenna"));
+  d.press(d.hit(170, 35));
+  const first = render(d, selected);
+  for (const label of ["LoRa 868 MHz", "Stop", "802.15.4", "Listening", "-109 dBm", "Peaks"])
+    assert.ok(first.labels.includes(label));
+  assert.deepEqual(first.labels.slice(-3), ["--", "--", "--"]);
+  assert.deepEqual(first.icons, [6]);
+  assert.deepEqual(first.bars, [[157, 5, "#88e8e0"]]);
+  assert.deepEqual(render(d, selected), first);
+  for (let i = 0; i < 4; i++) d.tick();
+  const peak = render(d, selected);
+  assert.deepEqual(peak.labels.slice(-3), ["-79", "--", "--"]);
+  assert.deepEqual(peak.bars.at(-1), [157, 16, "#f9a070"]);
+  assert.deepEqual(peak.ears, [[141, "#f9a070"], [148, "#f9a070"]]);
+  assert.deepEqual(peak.icons, [11]);
+  d.tick();
+  assert.deepEqual(render(d).labels.slice(-3), ["-68", "--", "--"]);
+  d.tick();
+  assert.deepEqual(render(d, selected).icons, [11]);
+  d.tick();
+  assert.deepEqual(render(d, selected).icons, [6]);
+  assert.deepEqual(render(d, selected).ears, []);
+  for (let i = 8; i < 50; i++) d.tick();
+  const full = render(d);
+  assert.deepEqual(full.labels.slice(-3), ["-55", "-68", "-43"]);
+  assert.equal(full.bars.length, 50);
+  assert.equal(full.bars[0][0], 10);
+  d.tick();
+  const rolled = render(d);
+  assert.deepEqual(rolled.bars.slice(0, -1), full.bars.slice(1).map(([x, h, color]) => [x - 3, h, color]));
+});
+
+test("Radio Pulse keeps thin custom sprites visible on every pixel alignment", () => {
+  const d = new Preview.Device();
+  d.press(names.indexOf("Radios"));
+  d.press(0);
+  for (const [x, y] of [[1, 1], [0, 1], [1, 0], [0, 0]]) {
+    const frame = new Uint8ClampedArray(80 * 80 * 4);
+    frame[(y * 80 + x) * 4 + 3] = 255;
+    assert.deepEqual(render(d, { ...theme, frames: [frame] }).icons, [0]);
+  }
+});
+
+test("Stop, mode switches, Back and the one-minute limit clear Radio Pulse", () => {
+  const d = new Preview.Device();
+  d.press(names.indexOf("Radios"));
+  for (const action of ["select", 1, "back", "timeout"]) {
+    d.press(0);
+    assert.deepEqual(render(d).labels.slice(-3), ["--", "--", "--"]);
+    for (let i = 1; i < 60000 / Preview.pulseMs; i++) d.tick();
+    assert.equal(render(d).bars.length, 50);
+    if (action === "timeout") {
+      const held = d.state;
+      d.tick();
+      d.press(d.hit(180, 40), held);
+      assert.equal(d.active, -1);
+      d.press("select", held);
+      assert.equal(d.active, -1);
+    } else d.press(action);
+    d.tick();
+    assert.equal(d.state.pulse, undefined);
+    if (action === "back") {
+      assert.equal(d.open, false);
+      d.press("select");
+    }
+    const { labels, icons, bars } = render(d);
+    assert.ok(labels.includes("Attach LoRa antenna"));
+    assert.ok(labels.includes(action === 1 ? "Simulation only" : action === "timeout" ? "Timed out" : "Radios off"));
+    assert.deepEqual(d.labels, ["LoRa", action === 1 ? "Stop" : "802.15.4"]);
+    assert.deepEqual(icons, []);
+    assert.deepEqual(bars, []);
+  }
+  d.press("select");
+  assert.ok(render(d).labels.includes("Listening"));
 });
 
 test("representative examples use the firmware control positions and local state", () => {
