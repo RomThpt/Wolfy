@@ -212,7 +212,7 @@ test("library restores exact bytes and rejects partial, damaged or duplicate arc
 test("preview preserves launcher focus, ignores empty cells and clears simulated activity", () => {
   const device = new Preview.Device();
   for (let i = 0; i < 50; i++) {
-    const tool = i % 9;
+    const tool = i % 19;
     assert.equal(device.tool, tool);
     const [x, y] = device.rects[tool % 4];
     assert.equal(device.hit(x, y), tool);
@@ -226,8 +226,8 @@ test("preview preserves launcher focus, ignores empty cells and clears simulated
     device.press("next");
   }
   device.press(device.hit(101, 2));
-  assert.equal(device.page, 2);
-  assert.equal(device.hit(130, 50), undefined);
+  assert.equal(device.page, 4);
+  assert.equal(device.hit(130, 100), undefined);
   device.press("page");
   device.press(3);
   assert.equal(device.press("select"), "Happy");
