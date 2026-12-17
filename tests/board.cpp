@@ -182,7 +182,50 @@ void overlap(bool asleep, bool simultaneousRelease) {
     assert(nav.awake() && nav.screen() == Screen::Launcher);
 }
 
+void stopWhileDebouncing() {
+    Panel panel;
+    Controls controls;
+    Navigation nav;
+    auto tick = [&](uint32_t t, Action action = Action::None) {
+        assert(nav.update(t, controls.poll(t, panel)) == action);
+    };
+    panel.contact[0] = 1;
+    panel.contact[2] = 124; // More
+    tick(0);
+    panel.contact[0] = 0;
+    tick(5);
+    panel.contact[0] = 1;
+    panel.contact[2] = 24; // Themes
+    tick(10);
+    panel.contact[0] = 0;
+    tick(15);
+    assert(nav.screen() == Screen::Themes);
+    panel.port = 1;
+    tick(20);
+    tick(40);
+    panel.port = 3;
+    tick(45);
+    tick(65, Action::Activate);
+    nav.cancelActivation(); // Mode changed on USB start.
+
+    panel.port = 1;
+    tick(70);
+    nav.cancelActivation(); // Session ends before Stop finishes debouncing.
+    tick(80);
+    tick(90);
+    panel.port = 3;
+    tick(95);
+    tick(115);
+    panel.port = 1;
+    tick(120);
+    tick(140);
+    panel.port = 3;
+    tick(145);
+    tick(165, Action::Activate);
+}
+
 int main() {
+    stopWhileDebouncing();
     checkedTransfers();
     landscape();
     faults();

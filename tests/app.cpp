@@ -34,6 +34,13 @@ struct Fixture {
         bool start(RadioMode) { ++starts; return true; }
         bool read(int& value) { value = -83; return true; }
     } radios;
+    struct Installer : Device {
+        Transfer result = Transfer::Waiting;
+        int resets = 0;
+        bool start(ThemeMode, ThemeInstall::Password&) { ++starts; return true; }
+        Transfer poll(uint32_t) { return result; }
+        bool reset() { ++resets; return true; }
+    } themes;
     int reads = 0;
     int starts = 0;
     int stops = 0;
@@ -347,7 +354,93 @@ void staleActivation() {
     assert(f.app.navigation.more() && f.app.toolbox.stopping());
 }
 
+void themeLifecycle() {
+    Fixture f;
+    auto& install = f.app.toolbox.themes;
+    f.tap(10, 125, 10);
+    f.tap(20, 150, 110);
+    assert(f.app.navigation.screen() == Screen::Themes && !f.themes.starts);
+    f.displayReady = false;
+    f.tap(30, 190, 110, false);
+    f.displayReady = true;
+    f.poll(40, {false, false, true, 190, 50});
+    f.poll(45, {false, false, true, 190, 80});
+    f.poll(50);
+    assert(!f.themes.starts && !f.themes.resets);
+
+    f.tap(60, 190, 80);
+    f.poll(30060);
+    assert(f.app.navigation.awake() && install.mode() == ThemeMode::Wifi);
+    assert(f.poll(120060) && !install.active());
+    assert(!std::strcmp(install.message(), "Timed out"));
+    f.poll(150059);
+    assert(f.app.navigation.awake());
+    f.poll(150060);
+    assert(!f.app.navigation.awake());
+    f.tap(150070, 190, 110, false); // Wake consumes Reset.
+    assert(!f.themes.resets);
+
+    f.tap(150080, 190, 50);
+    assert(install.mode() == ThemeMode::Usb);
+    const Input key2{false, true};
+    f.poll(150090, key2);
+    f.themes.result = Transfer::Installed;
+    f.themes.stopOk = false;
+    assert(f.poll(150100, key2) && install.stopping());
+    f.themes.stopOk = true;
+    assert(f.poll(150110, key2) && !install.stopping());
+    f.poll(150120); // Releasing Stop must not restart USB.
+    assert(!std::strcmp(install.message(), "Installed") && f.themes.starts == 2);
+    f.tap(150130, 190, 110);
+    assert(f.themes.resets == 1);
+
+    f.themes.result = Transfer::Waiting;
+    f.tap(150140, 190, 80);
+    f.displayReady = false;
+    f.poll(150150);
+    assert(!install.active() && f.themes.stops == 4);
+}
+
+void themeRadioExclusion() {
+    Fixture f;
+    f.percent = 83;
+    f.tap(10, 125, 10);
+    f.tap(20, 150, 110);
+    f.tap(30, 190, 80);
+    f.themes.stopOk = false;
+    f.tap(40, 10, 10);
+    assert(f.app.navigation.more() && f.app.toolbox.stopping());
+    f.tap(50, 150, 50);
+    f.tap(60, 190, 50, false);
+    f.tap(70, 10, 10);
+    f.tap(80, 50, 110);
+    f.tap(90, 190, 110, false);
+    assert(!f.nearby.starts && !f.radios.starts);
+    f.poll(30090);
+    const int retries = f.themes.stops;
+    f.themes.stopOk = true;
+    f.poll(30100);
+    assert(!f.app.navigation.awake() && f.themes.stops == retries + 1);
+    f.tap(30110, 190, 110, false);
+    f.tap(30120, 190, 110);
+    assert(f.radios.starts == 1);
+    f.radios.stopOk = false;
+    f.tap(30130, 10, 10);
+    f.tap(30140, 150, 110);
+    f.tap(30150, 190, 80, false);
+    const Input usb{false, false, true, 190, 50};
+    f.poll(30160, usb);
+    f.radios.stopOk = true;
+    f.poll(30170, usb);
+    f.poll(30180);
+    assert(f.themes.starts == 1 && !f.app.toolbox.stopping());
+    f.tap(30190, 190, 80);
+    assert(f.themes.starts == 2);
+}
+
 int main() {
+    themeLifecycle();
+    themeRadioExclusion();
     staleActivation();
     portLifecycle();
     radioLifecycle();

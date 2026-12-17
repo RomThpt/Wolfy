@@ -98,7 +98,11 @@ public:
         // Leave the AP up briefly so the browser receives its response.
         const auto state = state_.load();
         if (state == State::Pending) {
-            state_ = store_.commit() ? State::Accepted : State::Rejected;
+            if (store_.commit()) {
+                state_ = State::Accepted;
+                return Transfer::Committed;
+            }
+            state_ = State::Rejected;
         } else if (state == State::Sent && millis() - sent_ >= 750) {
             return result_;
         }

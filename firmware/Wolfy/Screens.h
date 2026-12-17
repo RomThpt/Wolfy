@@ -11,6 +11,7 @@
 #include "NearbyView.h"
 #include "PortsView.h"
 #include "RadioView.h"
+#include "ThemeView.h"
 #include "Toolbox.h"
 
 namespace wolfy {
@@ -86,7 +87,7 @@ void wolf(Canvas& c, const Companion& companion, bool focused, const char* capti
 template<typename Canvas>
 void launcher(Canvas& c, int focus, const Companion& companion) {
     if (focus >= Navigation::firstExtra) {
-        constexpr const char* names[] = {"Ports", "Nearby", "Radios"};
+        constexpr const char* names[] = {"Ports", "Nearby", "Radios", "Themes"};
         static_assert(std::size(names) == Navigation::toolCount - Navigation::firstExtra);
         for (int i = 0; i < Navigation::toolCount - Navigation::firstExtra; ++i) {
             const auto r = layout::remote[i];
@@ -229,6 +230,10 @@ void renderScreen(Canvas& canvas, const Navigation& nav, const BatteryDisplay& b
     case Screen::Radios:
         ui::label(canvas, layout::title, "Radios", 2);
         ui::radios(canvas, nav.focus(), toolbox.radios);
+        break;
+    case Screen::Themes:
+        ui::label(canvas, layout::title, "Themes", 2);
+        ui::themes(canvas, nav.focus(), toolbox.themes);
         break;
     }
 }

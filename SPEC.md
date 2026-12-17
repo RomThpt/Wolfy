@@ -1,13 +1,13 @@
 # Wolfy
 
-**Product specification · Draft 0.3 · 17 December 2026**
+**Product specification · Draft 0.4 · 17 December 2026**
 
 Wolfy is a pocket multitool for the Arduino Nesso N1. The design takes
 inspiration from the Flipper Zero's small, self-contained tools. The goal is
 to take Wolfy out of a pocket, choose a tool and use it with one hand.
 
-The name, target board, multitool concept, interactive wolf and two-page
-launcher are confirmed.
+The name, target board, multitool concept, interactive wolf, two-page
+launcher and custom themes are confirmed.
 The first release described below is a proposal for discussion. An English prototype has
 passed host tests and compiled for the Nesso N1. See the [build instructions](README.md).
 Remote has no appliance profile and cannot transmit. Physical validation
@@ -28,6 +28,7 @@ optional diagnostics are listed below.
 | Ports | Check an accessory | Read digital levels, ADC counts or I²C responses and export readings locally |
 | Nearby | Check battery level on a phone | See the current percentage over a temporary local connection |
 | Radios | Measure channel energy | Read dBm on a fixed channel with the selected receiver |
+| Themes | Personalize Wolfy | Install a mascot, tool icons and palette locally and restore Evergreen on request |
 
 Remote is the proposed headline tool. It needs one known appliance and a
 verified set of infrared commands. If no appliance is available, the first
@@ -52,7 +53,7 @@ and [board datasheet](https://docs.arduino.cc/resources/datasheets/TPX00227-data
 The confirmed launcher starts with Remote highlighted. The WOLFY wordmark
 and battery status sit above a divider. An animated wolf appears to the
 left of Remote, Level and Battery on the first page. Tap **More >** for
-Ports, Nearby and Radios. Tap **< Home** to return to the first page.
+Ports, Nearby, Radios and Themes. Tap **< Home** to return to the first page.
 The Evergreen theme uses mint highlights, ivory text and a dark pine background.
 An outline marks the selection.
 
@@ -63,7 +64,7 @@ The input rules below also apply to this view.
 | --- | --- | --- |
 | Tap a labeled target | Open the tool | Activate that control |
 | Tap the back arrow | No action | Return to the launcher |
-| Press KEY1 | Cycle through Remote, Level, Battery, Wolfy, Ports, Nearby and Radios | Move to the next control, if any |
+| Press KEY1 | Cycle through Remote, Level, Battery, Wolfy, Ports, Nearby, Radios and Themes | Move to the next control, if any |
 | Release KEY2 after a short press | Open the highlighted tool | Activate the highlighted control |
 | Hold KEY2 for 700 ms | Stay on the launcher | Return to the launcher and consume the release |
 
@@ -154,10 +155,25 @@ before activation. Sample at 250 ms intervals for up to one minute.
 Both modes are receive-only. Neither records packets or identifiers.
 Thread and Zigbee stacks are outside the prototype scope.
 
+### Themes
+
+The confirmed prototype uses [Wolfy Theme v1](themes/README.md). Show the
+active name on entry. Only an explicit USB or Wi-Fi action starts a transfer.
+Show the selected mode and connection instructions. Stop on exit, display
+loss, user cancellation or a two-minute deadline. Report the result and
+discard incomplete or invalid uploads. Once saved, a theme survives a lost
+confirmation. **Reset** restores Evergreen across restarts.
+
+Apply the palette to every on-device screen and use the selected animation
+frames and icons on the launcher and companion. Load the newest valid
+selection offline. If no selection can be read, use Evergreen. Keep the
+two 64 KiB theme slots outside FFat and block uploads on unknown data.
+
 ## 5. Power and firmware design
 
 After 30 seconds without input, switch off the backlight. Keep it on while
-Level is active so the reading stays visible during measurement. The first
+Level is active or a theme transfer is open. Start a fresh 30-second
+interval when the installer finishes so the result stays visible. The first
 touch or key press after blanking wakes the screen and consumes the entire
 gesture. Measure current draw with the display on and off before setting a
 runtime target or choosing a deeper sleep mode.
@@ -202,6 +218,9 @@ observed results when testing.
 | W14 | Share once over Wi-Fi and once over BLE with a phone. Keep the display awake | Only battery percentage is shared. Switching ends the previous mode. BLE disconnect and the two-minute limit end sharing |
 | W15 | Attach the LoRa antenna, select LoRa, then select 802.15.4 and keep the display awake | The receiver shows dBm at 868 MHz or on channel 15, with no transmission. Listening stops within one minute |
 | W16 | Open each second-page tool, cancel input, start activity, blank and wake. Simulate a failed radio stop | Entry, cancellation and wake start nothing. Blanking stops activity. Shutdown retries block new wireless sessions |
+| W17 | Install distinct themes over USB and temporary Wi-Fi, then reboot offline | Both modes show instructions and report success. The chosen icons, mascot and palette persist across both pages and all tools |
+| W18 | Interrupt an upload, reject a damaged file, simulate unavailable storage and reset a valid installation | Keep the previous valid selection on failed transfer. Fall back to Evergreen if nothing loads. Reset survives reboot |
+| W19 | Leave Themes idle during transfer, hold Stop through completion and switch to Nearby or Radios after exit | Stay awake for up to two minutes, then show the result for 30 seconds. No restart on release. No overlapping radio activity |
 
 Before any firmware replacement, confirm the connected board, obtain
 permission to flash, save a private backup of the current flash contents

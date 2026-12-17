@@ -21,11 +21,12 @@ struct Canvas {
     };
     std::vector<Text> labels;
     Rect outline{};
+    uint16_t background = 0;
     int bubbles = 0;
     int bubbleX = 0, bubbleY = 0;
     float size = 1;
 
-    void fillScreen(uint16_t) { *this = {}; }
+    void fillScreen(uint16_t color) { *this = {}; background = color; }
     void setTextSize(float scale) { size = scale; }
     void setTextColor(uint16_t) {}
 
@@ -117,17 +118,17 @@ static void launcherAndRemote() {
 static void secondPage() {
     Canvas c;
     Navigation nav;
-    const char* names[] = {"Ports", "Nearby", "Radios"};
-    const char* states[] = {"Qwiic", "Sharing off", "Radios off"};
+    const char* names[] = {"Ports", "Nearby", "Radios", "Themes"};
+    const char* states[] = {"Qwiic", "Sharing off", "Radios off", "Evergreen"};
     tap(nav, layout::page);
-    for (int i = 0; i < 3; ++i) {
+    for (int i = 0; i < int(std::size(names)); ++i) {
         renderScreen(c, nav, {}, {}, "", false, "");
         assert(c.has("< Home", layout::page) && c.has(names[i], layout::remote[i]));
         c.checkFocus(layout::remote[i]);
         tap(nav, layout::remote[i]);
         renderScreen(c, nav, {}, {}, "", false, "");
         assert(c.has(names[i], layout::title) && c.has(states[i]));
-        c.checkFocus(i == 0 ? layout::remote[0] : layout::level[0]);
+        c.checkFocus(i == 0 ? layout::remote[0] : i == 3 ? layout::themes[0] : layout::level[0]);
         tap(nav, layout::back);
         next(nav);
     }
@@ -208,7 +209,40 @@ static void batteryStates() {
     assert(c.has("0%", layout::battery) && !c.has("?"));
 }
 
+static void customTheme() {
+    uint8_t bytes[theme::size];
+    std::memcpy(bytes, theme::detail::evergreenHeader, 96);
+    std::memset(bytes + 96, 0x44, sizeof bytes - 96);
+    std::memset(bytes + 4, 'W', 23);
+    std::memset(bytes + 28, 0, 2); // Black background.
+    std::memset(bytes + 34, 0xff, 2); // White accent.
+    std::memcpy(bytes + 42, bytes + 30, 2); // Success matches panel.
+    const auto crc = theme::detail::crc32(bytes, sizeof bytes - 4);
+    for (int i = 0; i < 4; ++i) bytes[52320 + i] = crc >> (8 * i);
+    assert(theme::valid(bytes, sizeof bytes));
+    theme::apply(bytes);
+
+    Navigation nav;
+    Canvas c;
+    for (int i = 0; i < Navigation::toolCount; ++i) {
+        const auto button = nav.more() ? layout::remote[i - Navigation::firstExtra] : layout::tools[i];
+        renderScreen(c, nav, {}, {}, "", false, "");
+        c.checkFocus(button);
+        assert(c.background == 0 && ui::amber == 0xffff && ui::mint == ui::amber);
+        tap(nav, button);
+        renderScreen(c, nav, {}, {}, "", false, "");
+        assert(c.background == 0 && c.has("Back"));
+        if (nav.screen() == Screen::Themes) assert(c.has(theme::name()));
+        tap(nav, layout::back);
+        next(nav);
+    }
+    theme::apply(nullptr);
+    renderScreen(c, nav, {}, {}, "", false, "");
+    assert(c.background == theme::color(1) && ui::mint == theme::color(8));
+}
+
 int main() {
+    customTheme();
     launcherAndRemote();
     secondPage();
     companionStates();

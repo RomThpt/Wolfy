@@ -7,6 +7,7 @@
 #include "NearbyDevice.h"
 #include "PortDevice.h"
 #include "RadioDevice.h"
+#include "ThemeDevice.h"
 #include <Preferences.h>
 
 namespace {
@@ -17,6 +18,7 @@ struct Devices {
     wolfy::PortDevice ports;
     wolfy::NearbyDevice nearby;
     wolfy::RadioDevice radios;
+    wolfy::ThemeDevice themes;
 } devices;
 NessoDisplay display;
 LGFX_Sprite frame(&display);
@@ -43,6 +45,7 @@ struct DisabledSender {
 } // namespace
 
 void setup() {
+    devices.themes.begin();
     Preferences prefs;
     if (prefs.begin("wolfy", true)) {
         app.companion.setSound(prefs.getBool("sound", false));

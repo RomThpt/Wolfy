@@ -6,7 +6,7 @@
 
 namespace wolfy {
 
-enum class Screen { Launcher, Remote, Level, Battery, Companion, Ports, Nearby, Radios };
+enum class Screen { Launcher, Remote, Level, Battery, Companion, Ports, Nearby, Radios, Themes };
 enum class Action { None, Power, Mute, VolumeDown, VolumeUp, Zero, Reset, Pet, Howl, Sound, Activate };
 
 // Debounced levels. Coordinates describe a live contact, never a release.
@@ -17,12 +17,13 @@ struct Input {
     int x = 0;
     int y = 0;
     bool touchAvailable = true;
+    bool key2Pending = false; // Raw press still debouncing, never an action.
 };
 
 class Navigation {
     static constexpr Screen tools[]{
         Screen::Remote, Screen::Level, Screen::Battery, Screen::Companion,
-        Screen::Ports, Screen::Nearby, Screen::Radios
+        Screen::Ports, Screen::Nearby, Screen::Radios, Screen::Themes
     };
 
 public:
@@ -43,7 +44,8 @@ public:
     void cancelActivation() { cancelled_ = true; }
 
     // Poll even during idle periods. Screen changes never emit tool actions.
-    Action update(uint32_t now, Input input) {
+    Action update(uint32_t now, Input input, bool keepAwake = false) {
+        if (keepAwake) lastInput_ = now;
         if (!input.touchAvailable) {
             ignoreTouch_ = true;
         } else if (!input.touch) {
@@ -73,13 +75,17 @@ public:
             gesture_ = Gesture::Consumed;
         }
 
+        // Stop may have been pressed just before the session ended, with
+        // KEY2 still debouncing. Keep cancellation until that press matures.
+        const bool continuingPress = pending_ && (input.key2Pending || input.key2);
+        pending_ = input.key2Pending;
         switch (gesture_) {
         case Gesture::Idle:
-            cancelled_ = false;
+            if (!continuingPress) cancelled_ = false;
             if (input.key1) {
                 if (screen_ == Screen::Launcher) {
                     tool_ = (tool_ + 1) % toolCount;
-                } else if (screen_ == Screen::Companion) {
+                } else if (screen_ == Screen::Companion || screen_ == Screen::Themes) {
                     control_ = (control_ + 1) % 3;
                 } else if (screen_ == Screen::Remote || screen_ == Screen::Ports) {
                     control_ = (control_ + 1) % 4;
@@ -145,6 +151,7 @@ private:
             return index != miss && index + firstExtra < toolCount ? index + firstExtra : miss;
         }
         if (layout::back.contains(x, y)) return back;
+        if (screen_ == Screen::Themes) return find(layout::themes, x, y);
         if (screen_ == Screen::Companion) return find(layout::companion, x, y);
         if (screen_ == Screen::Remote || screen_ == Screen::Ports) return find(layout::remote, x, y);
         if (screen_ == Screen::Level || screen_ == Screen::Nearby || screen_ == Screen::Radios)
@@ -175,7 +182,7 @@ private:
             control_ = index;
             return index == 0 ? Action::Zero : Action::Reset;
         } else if (screen_ == Screen::Ports || screen_ == Screen::Nearby ||
-                   screen_ == Screen::Radios) {
+                   screen_ == Screen::Radios || screen_ == Screen::Themes) {
             if (cancelled_) return Action::None;
             control_ = index;
             return Action::Activate;
@@ -194,6 +201,7 @@ private:
     bool woke_ = false;
     bool ignoreTouch_ = false;
     bool cancelled_ = false;
+    bool pending_ = false;
 };
 
 } // namespace wolfy
