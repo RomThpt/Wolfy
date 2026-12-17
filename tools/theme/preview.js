@@ -2,17 +2,42 @@
 
 // Match Layout.h and Screens.h in landscape pixels. This is a local simulation.
 const Preview = (() => {
-  const names = ["Remote", "Level", "Battery", "Wolfy", "Ports", "Nearby", "Radios", "Themes", "System"];
+  const hex = (typeof module === "undefined" ? Studio : require("./studio")).hex;
   const rows = [[101, 33, 135, 30], [101, 67, 135, 30], [101, 101, 135, 30]];
   const grid = [[4, 35, 113, 46], [123, 35, 113, 46], [4, 85, 113, 46], [123, 85, 113, 46]];
   const pair = [[170, 35, 66, 46], [170, 85, 66, 46]];
-  const buttons = [grid, pair, [], rows, grid, pair, pair,
-    [[170, 35, 66, 30], [170, 68, 66, 30], [170, 101, 66, 30]], []];
-  const labels = [
-    ["Power", "Mute", "Vol -", "Vol +"], ["Zero", "Reset"], [], ["Pet", "Howl", "Sound"],
-    ["Qwiic", "Grove", "HAT D2/D3", "USB stream"], ["Wi-Fi", "BLE"], ["LoRa", "802.15.4"],
-    ["USB", "Wi-Fi", "Reset"], []
+  const three = [[170, 35, 66, 30], [170, 68, 66, 30], [170, 101, 66, 30]];
+  const hid = [[4, 65, 113, 31], [123, 65, 113, 31]];
+  const walkie = Array.from({ length: 8 }, (_, i) => [4 + 59 * (i % 4), i < 4 ? 75 : 105, 55, 27]);
+
+  // Default registration order. Only the original eight tools have WFY1 icons.
+  const tools = [
+    { name: "Remote", buttons: grid, labels: ["Power", "Mute", "Vol -", "Vol +"] },
+    { name: "Level", buttons: pair, labels: ["Zero", "Reset"] },
+    { name: "Battery", buttons: [], labels: [] },
+    { name: "Wolfy", buttons: rows, labels: ["Pet", "Howl", "Sound"] },
+    { name: "Ports", buttons: grid, labels: ["Qwiic", "Grove", "HAT D2/D3", "USB stream"] },
+    { name: "Nearby", buttons: pair, labels: ["Wi-Fi", "BLE"] },
+    { name: "Radios", buttons: pair, labels: ["LoRa", "802.15.4"] },
+    { name: "Themes", buttons: three, labels: ["USB", "Wi-Fi", "Reset"] },
+    { name: "System", buttons: [], labels: [] },
+    { name: "Focus", buttons: [...three, [4, 101, 79, 30], [87, 101, 79, 30]],
+      labels: ["Start", "Reset", "Mode", "-1 min", "+1 min"] },
+    { name: "Motion", buttons: pair, labels: ["Start", "Clear"] },
+    { name: "Games", buttons: three, labels: ["Start", "Net", "Echo"] },
+    { name: "Scope", buttons: three, labels: ["Start", "D2", "Full"] },
+    { name: "Sensors", buttons: three, labels: ["Read", "Stop", "Addr"] },
+    { name: "Air Mouse", buttons: [...hid, [4, 100, 232, 31]], labels: ["Pair", "Enable", "Right"] },
+    { name: "Media", buttons: [...hid, [4, 100, 113, 31], [123, 100, 113, 31]],
+      labels: ["Pair", "Enable", "Vol -", "Vol +"] },
+    { name: "Walkie", buttons: walkie, labels: ["Demo", "Swap", "Phrase", "Send", "Prev", "Next", "Add A", "Del"] },
+    { name: "Library", buttons: [[4, 56, 232, 23], [4, 81, 232, 23], [4, 106, 113, 26], [123, 106, 113, 26]],
+      labels: ["A", "B", "USB", "Confirm"] },
+    { name: "Update", buttons: [[4, 91, 112, 40], [124, 91, 112, 40]], labels: ["Start USB", "Install"] }
   ];
+  const pages = Math.ceil(tools.length / 4);
+  const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ 0123456789.?!";
+  const phrases = ["Ready", "On my way", "Wait here", "Meet at base", "OK"];
 
   class Device {
     tool = 0;
@@ -20,16 +45,52 @@ const Preview = (() => {
     focus = 0;
     active = -1;
     sound = false;
+    state = {};
+
+    get name() { return tools[this.tool].name; }
+    get labels() {
+      const labels = tools[this.tool].labels.slice();
+      const s = this.state, running = this.active >= 0;
+      switch (this.name) {
+        case "Wolfy": labels[2] += this.sound ? " on" : " off"; break;
+        case "Nearby": case "Radios": case "Themes":
+          if (running && this.active < 2) labels[this.active] = "Stop";
+          break;
+        case "Focus":
+          labels[0] = running ? "Pause" : s.paused ? "Resume" : "Start";
+          if (running) labels[2] = "-";
+          if (s.mode !== 1 || running || s.paused || s.minutes === 1) labels[3] = "-";
+          if (s.mode !== 1 || running || s.paused || s.minutes === 99) labels[4] = "-";
+          break;
+        case "Motion": case "Scope":
+          if (running) labels[0] = "Stop";
+          if (s.d3) labels[1] = "D3";
+          if (s.auto) labels[2] = "Auto";
+          break;
+        case "Games": if (running) return ["Stop", "Left", "Right"]; break;
+        case "Air Mouse": case "Media":
+          if (running) labels[0] = "Stop";
+          if (s.enabled) labels[1] = this.name === "Media" ? "Play/Pause" : "Left";
+          break;
+        case "Walkie":
+          if (running) labels[0] = "Stop";
+          labels[6] = alphabet[s.letter] === " " ? "Space" : "Add " + alphabet[s.letter || 0];
+          break;
+        case "Library": if (running) labels[2] = "Cancel"; break;
+        case "Update": if (running) labels[0] = "Cancel"; break;
+      }
+      return labels;
+    }
 
     get page() { return Math.floor(this.tool / 4); }
     get rects() {
-      if (this.open) return buttons[this.tool];
+      if (this.open) return tools[this.tool].buttons;
       if (!this.page) return [...rows, [4, 33, 92, 98]];
-      return grid.slice(0, names.length - this.page * 4);
+      return grid.slice(0, tools.length - this.page * 4);
     }
     get description() {
-      if (!this.open) return "Launcher " + (this.page + 1) + " · " + names[this.tool];
-      return [names[this.tool], labels[this.tool][this.focus]].filter(Boolean).join(" · ");
+      if (!this.open) return "Launcher " + (this.page + 1) + " · " + this.name;
+      return [this.name, this.labels[this.focus]].filter(Boolean).join(" · ");
     }
     hit(x, y) {
       function inside([a, b, w, h]) { return x >= a && x < a + w && y >= b && y < b + h; }
@@ -39,32 +100,120 @@ const Preview = (() => {
     }
     press(key) {
       if (key === "next") {
-        if (!this.open) this.tool = (this.tool + 1) % names.length;
+        if (!this.open) this.tool = (this.tool + 1) % tools.length;
         else if (this.rects.length) this.focus = (this.focus + 1) % this.rects.length;
       } else if (key === "back") {
         this.open = false;
         this.active = -1;
-      } else if (key === "page") {
+        this.state = {};
+      } else if (key === "page" && !this.open) {
         this.tool = (this.page + 1) * 4;
-        if (this.tool >= names.length) this.tool = 0;
+        if (this.tool >= tools.length) this.tool = 0;
       } else if (!this.open) {
+        if (key !== "select" && (!Number.isInteger(key) || key < 0 || key >= tools.length)) return;
         this.tool = key === "select" ? this.tool : key;
         this.open = true;
         this.focus = this.tool === 0 ? 3 : 0;
       } else if (this.rects.length) {
+        if (key !== "select" && (!Number.isInteger(key) || key < 0 || key >= this.rects.length)) return;
         if (key !== "select") this.focus = key;
-        if (this.tool === 3) {
-          if (this.focus === 2) this.sound = !this.sound;
-          else return this.focus === 0 ? "Happy" : "Howl";
-        }
-        this.active = this.focus === this.active ? -1 : this.focus;
+        return this.activate(this.focus);
+      }
+    }
+
+    // Show deterministic example states. No clocks, sensors, storage or transport.
+    activate(i) {
+      const s = this.state, running = this.active >= 0;
+      switch (this.name) {
+        case "Wolfy":
+          if (i === 2) this.sound = !this.sound;
+          else return i === 0 ? "Happy" : "Howl";
+          break;
+        case "Focus":
+          if (this.labels[i] === "-") break;
+          if (i === 0) {
+            s.paused = running;
+            this.active = running ? -1 : 0;
+          } else if (i <= 2) {
+            this.active = -1;
+            s.paused = false;
+            if (i === 2) s.mode = ((s.mode || 0) + 1) % 3;
+          } else s.minutes = (s.minutes || 5) + (i === 3 ? -1 : 1);
+          break;
+        case "Motion":
+          this.active = i === 0 && !running ? 0 : -1;
+          s.steps = i === 0 ? 42 : 0;
+          break;
+        case "Games":
+          if (i === 0) {
+            this.active = running ? -1 : 0;
+            s.lane = 1;
+          } else if (running) s.lane = i === 1 ? 0 : 2;
+          else s.echo = i === 2;
+          break;
+        case "Scope":
+          if (i === 0) {
+            this.active = running ? -1 : 0;
+            s.trace = true;
+          } else if (i === 1) s.d3 = !s.d3;
+          else s.auto = !s.auto;
+          break;
+        case "Sensors":
+          this.active = i === 0 ? 0 : -1;
+          if (i === 2) s.address = ((s.address || 0) + 1) % 3;
+          break;
+        case "Air Mouse": case "Media":
+          if (i === 0) {
+            this.active = running ? -1 : 0;
+            this.state = {};
+          } else if (s.enabled) s.action = this.labels[i];
+          else if (i === 1 && running) s.enabled = true;
+          break;
+        case "Walkie":
+          if (i === 0) {
+            this.active = running ? -1 : 0;
+            this.state = running ? {} : { side: 0, inbox: [], draft: phrases[0], letter: 0, phrase: 0 };
+          } else if (running) {
+            s.sent = false;
+            if (i === 1) {
+              s.side = 1 - s.side;
+              s.letter = s.phrase = 0;
+              s.draft = phrases[0];
+            } else if (i === 2) {
+              s.phrase = (s.phrase + 1) % phrases.length;
+              s.draft = phrases[s.phrase];
+            } else if (i === 3 && s.draft.trim()) {
+              s.inbox[1 - s.side] = s.draft;
+              s.sent = true;
+            } else if (i === 4 || i === 5) {
+              s.letter = (s.letter + (i === 4 ? -1 : 1) + alphabet.length) % alphabet.length;
+            } else if (i === 6 && s.draft.length < 20) s.draft += alphabet[s.letter];
+            else if (i === 7) s.draft = s.draft.slice(0, -1);
+          }
+          break;
+        case "Library":
+          if (i < 2 && !running) s.slot = i;
+          if (i === 2) this.active = running ? -1 : 2;
+          if (i === 3 && running) this.active = -1;
+          break;
+        case "Update":
+          if (i === 0) {
+            this.active = running ? -1 : 0;
+            s.done = false;
+          } else if (running) {
+            this.active = -1;
+            s.done = true;
+          }
+          break;
+        default: this.active = i === this.active ? -1 : i;
       }
     }
   }
 
   function render(ctx, device, theme, frame, art) {
-    const { tool, page, open, focus, active, sound } = device;
-    const [bg, panel, selected, accent, text, muted, line, success] = theme.palette.map(Studio.hex);
+    const { tool, page, open, focus, active, name, labels, state: s } = device;
+    const running = active >= 0;
+    const [bg, panel, selected, accent, text, muted, line, success] = theme.palette.map(hex);
     const luma = theme.palette.map(([r, g, b]) => Math.floor((299 * r + 587 * g + 114 * b) / 1000));
     const good = luma.slice(0, 2).some(v => Math.abs(v - luma[7]) < 55) ? accent : success;
     function rect(x, y, w, h, color, radius = 0) {
@@ -95,11 +244,14 @@ const Preview = (() => {
     if (!open) {
       label("WOLFY", 44, 14, 2.5, accent);
       rect(101, 2, 76, 23, selected, 6);
-      label((page + 1) + "/3 >", 139, 14, 1.5, accent);
+      label((page + 1) + "/" + pages + " >", 139, 14, 1.5, accent);
       rect(4, 27, 232, 1, accent);
     } else {
       label("< Back", 24, 16);
-      label(tool === 0 ? "No remote configured" : names[tool], 116, 16, tool === 0 ? 1 : 2);
+      if (name === "Wolfy") {
+        label("Wolfy   Lv 2  35 XP", 116, 8, 1, accent);
+        label("Happy  3/9 badges", 116, 24, 1, muted);
+      } else label(tool === 0 ? "No remote configured" : name, 116, 16, tool === 0 ? 1 : 2);
     }
     device.rects.forEach(([x, y, w, h], i) => {
       const index = page * 4 + i;
@@ -112,18 +264,22 @@ const Preview = (() => {
       if (!open) {
         if (index === 3) return wolf();
         if (index < 8) ctx.drawImage(art[16 + index], x + 10, cy - 8);
-        const offset = index === 8 ? 0 : page ? 32 : 36;
-        const width = page ? (index === 8 ? w : 72) : names[index].length * 12;
-        label(names[index], x + offset + width / 2, cy, 2, chosen ? accent : text, width);
+        const offset = index >= 8 ? 0 : page ? 32 : 36;
+        const width = page ? (index >= 8 ? w : 72) : tools[index].name.length * 12;
+        label(tools[index].name, x + offset + width / 2, cy, tools[index].name.length > 8 ? 1.5 : 2, chosen ? accent : text, width);
       } else if (tool === 4) {
-        label(labels[tool][i], cx, y + 14, 1.5);
+        label(labels[i], cx, y + 14, 1.5);
         label(active === i ? "Checking..." : "Idle", cx, y + 32, 1, chosen ? accent : text);
       } else {
-        let value = labels[tool][i];
-        if (tool === 3 && i === 2) value += sound ? " on" : " off";
-        if (tool >= 5 && i === active && i !== 2) value = "Stop";
-        label(value, cx, cy, tool === 7 ? 1.5 : 2,
-          tool === 0 ? muted : tool === 3 && chosen ? accent : text, w - 8);
+        let value = labels[i];
+        if (name === "Library" && i < 2) value += "  " + (i ? "Night" : theme.name);
+        const disabled = tool === 0 || value === "-" ||
+          ((name === "Media" || name === "Air Mouse") && i > 0 && !(s.enabled || (running && i === 1))) ||
+          (name === "Walkie" && i > 0 && !running) || (name === "Update" && i === 1 && !running) ||
+          (name === "Library" && (i < 2 ? running : i === 3 && !running));
+        const size = name === "Library" && i < 2 || name === "Walkie" && value.length > 5 ? 1 :
+          tool >= 7 ? 1.5 : 2;
+        label(value, cx, cy, size, disabled ? muted : tool === 3 && chosen ? accent : text, w - 8);
       }
     });
     if (!open) return;
@@ -144,7 +300,7 @@ const Preview = (() => {
         tool === 6 ? ["Radios off", "Listen up to 1 min", "Attach LoRa antenna"] :
         ["Active theme", theme.name, "Choose USB or Wi-Fi"];
       if (active >= 0) {
-        lines[0] = labels[tool][active];
+        lines[0] = tools[tool].labels[active];
         lines[1] = "Simulation only";
       }
       label(lines[0], 85, 53, 2, active >= 0 ? good : text);
@@ -159,6 +315,94 @@ const Preview = (() => {
         label(name, x + 56, y + 6, 1, muted);
         label(values[i], x + 56, y + 21, 1.5);
       });
+    }
+    if (name === "Focus") {
+      const elapsed = running || s.paused;
+      const minutes = s.mode === 1 ? s.minutes || 5 : 25;
+      const time = String(minutes - (elapsed ? 1 : 0)).padStart(2, "0") + (elapsed ? ":52" : ":00");
+      label(["Pomodoro", "Timer", "Stopwatch"][s.mode || 0], 85, 43, 1.5);
+      label(s.mode === 2 ? (elapsed ? "00:00:08" : "00:00:00") : time, 85, 66, 3);
+      label(running ? "Running" : s.paused ? "Paused" : "Ready", 85, 89, 1.5, muted);
+    }
+    if (name === "Motion") {
+      label("Est. steps", 85, 45, 1.5, muted);
+      label(String(s.steps || 0), 85, 71, 3);
+      label(running ? "Moving" : "Stopped", 85, 98, 2, accent);
+      label(running ? "1.21 g" : "-", 85, 120, 1.5);
+    }
+    if (name === "Games") {
+      if (!running) {
+        label(s.echo ? "Echo Pass" : "Moon Net", 85, 49, 2);
+        label(s.echo ? "Repeat 4 arrows" : "Catch 4 moons", 85, 76, 1.5, accent);
+        label("Tilt or use Left / Right", 85, 100);
+        label("Level between tilts", 85, 118, 1, muted);
+      } else {
+        label("1/4", 29, 42, 1.5);
+        label("Tilt or buttons", 110, 42, 1, muted);
+        if (s.echo) {
+          label("Remember", 85, 64, 1.5);
+          [">", "<", "<", ">"].forEach((arrow, i) => {
+            rect(8 + 40 * i, 78, 34, 34, panel, 6);
+            label(arrow, 25 + 40 * i, 95, 3);
+          });
+          rect(8, 120, 112, 6, accent);
+        } else {
+          for (let i = 0; i < 3; i++) rect(6 + 54 * i, 53, 50, 76, panel, 5);
+          rect(132, 76, 14, 14, accent, 7);
+          const x = 14 + 54 * s.lane;
+          rect(x, 120, 34, 5, text);
+          rect(x, 114, 4, 6, text);
+          rect(x + 30, 114, 4, 6, text);
+        }
+      }
+    }
+    if (name === "Scope") {
+      label(running ? "Live" : s.trace ? "Held" : "HAT ADC", 51, 44, 1.5, muted);
+      const low = s.auto && s.trace ? 1280 : 0;
+      const high = low ? 2815 : 4095;
+      label(String(high), 18, 61);
+      label(String(low), 18, 110);
+      rect(35, 55, 130, 61, panel);
+      rect(35, 85, 130, 1, line);
+      let value = "-", previous;
+      for (let i = 0; s.trace && i < 64; ++i) {
+        value = Math.round(2048 + 720 * Math.sin(i * (s.d3 ? 0.4 : 0.2)));
+        const y = 114 - Math.round((value - low) * 58 / (high - low));
+        previous ??= y;
+        rect(36 + 2 * i, Math.min(previous, y), 2, Math.abs(previous - y) + 1, good);
+        previous = y;
+      }
+      label(String(value), 132, 44, 2);
+      label("Raw counts / ~50 ms each", 85, 125, 1, muted);
+    }
+    if (name === "Sensors") {
+      label("Qwiic 0x" + ["48", "4A", "4B"][s.address || 0], 85, 45, 1.5, muted);
+      label(running ? "TMP117" : "TMP116 / TMP117", 85, 67, 1.5);
+      label(running ? "23.50 C" : "Ready", 85, 93, 2, accent);
+      label(running ? "Polling" : "Off", 85, 119, 1.5, muted);
+    }
+    if (name === "Air Mouse" || name === "Media") {
+      const enabled = s.action || (name === "Media" ? "Media active" : "Pointing");
+      label(!running ? "Pair your computer" : "Demo: " + (s.enabled ? enabled : "Paired"), 120, 48, 1.5, accent);
+    }
+    if (name === "Walkie") {
+      if (running) {
+        label((s.side ? "B > A" : "A > B") + (s.sent ? "  Sent locally" : "  Demo") + "  RF locked", 120, 39, 1, accent);
+        label("In", 17, 52, 1, muted);
+        label(s.inbox[s.side] || "-", 133, 52, 1.5);
+        label("Out", 17, 66, 1, muted);
+        label(s.draft || "-", 133, 66, 1.5);
+      } else {
+        label("LoRa TX locked", 120, 43, 1.5, accent);
+        label("Local demo only", 120, 63, 1.5);
+      }
+    }
+    if (name === "Library") {
+      label(running ? "Demo: restore settings?" : s.slot ? "Night" : theme.name, 120, 44, 1.5, accent);
+    }
+    if (name === "Update") {
+      label("Wolfy:Nesso-N1:build=1", 120, 44, 1, muted);
+      label(running ? "Demo: verified v2" : s.done ? "Simulation complete" : "Signed firmware only", 120, 70, 1.5, accent);
     }
   }
   return { Device, render };
