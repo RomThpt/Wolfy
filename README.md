@@ -14,7 +14,7 @@ Tap **Back** to go up one screen or hold KEY2 for 700 ms to return to the launch
 By default the display blanks after 30 seconds without touch or key input, except
 in Level or while Focus, Motion, Games, Themes or Update has an active session.
 The first gesture only wakes the display. The table follows the default order
-across six pages. Try all 22 tools in the offline
+across six pages. Try all 23 tools in the offline
 [Wolfy Studio preview](tools/theme/index.html). Its controls simulate
 device actions locally.
 
@@ -42,6 +42,7 @@ device actions locally.
 | [Music](docs/music.md) | Buzzer | Set eight notes or rests, adjust the tempo and play once. Enable sound in Setup to hear the melody. |
 | [FSK](docs/fsk.md) | SX1262 | Attach the antenna, choose a pair and side, then listen for a byte. Transmission is locked by default. |
 | [Home](docs/home.md) | USB and Mac | Read a configured light and sensor through a private bridge. Switch the light and check the hub's reported state. |
+| [LoRaWAN](docs/lorawan.md) | SX1262 and battery | Join an owner-provisioned EU868 network, then send one battery reading. Transmission is locked by default. |
 
 ## Customize Controls
 

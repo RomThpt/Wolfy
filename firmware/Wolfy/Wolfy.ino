@@ -9,6 +9,7 @@
 #include "HomeDevice.h"
 #include "IrDevice.h"
 #include "FskDevice.h"
+#include "LoRaWanDevice.h"
 #include "UpdateDevice.h"
 #include "NearbyDevice.h"
 #include "PortDevice.h"
@@ -33,6 +34,7 @@ struct Devices {
     wolfy::HomeDevice home;
     wolfy::WalkieDevice walkie;
     wolfy::FskDevice fsk;
+    wolfy::LoRaWanDevice wan;
     wolfy::ConfigDevice<wolfy::Navigation> config{app.navigation};
     wolfy::UpdateDevice updates;
 } devices;

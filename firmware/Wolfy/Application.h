@@ -78,6 +78,7 @@ public:
             devices.dailyMotion = dailySample(motion);
         bool redraw = navigation.awake() &&
                       battery.update(now, regs, waking || (changed && screen == Screen::Battery));
+        toolbox.native.get<LoRaWanApp>().setBattery(battery.percent());
         if (toolbox.update(now, navigation, action, battery.display(), devices, displayReady))
             redraw = true;
         companion.setSound(navigation.settings().sound);

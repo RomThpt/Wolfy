@@ -104,6 +104,14 @@ struct Fixture {
         int percent() const { return 0; }
         uint32_t release() const { return 2; }
     } updates;
+    struct Wan : Device {
+        WanResult result = WanResult::Pending;
+        bool enabled() const { return true; }
+        bool join() { ++starts; return true; }
+        bool ready() const { return true; }
+        WanResult poll() const { return result; }
+        bool send(WanPayload) { assert(false); return false; }
+    } wan;
     struct Fsk : Device {
         bool start() { ++starts; return true; }
         FskRead read(FskPacket&) { return FskRead::Idle; }
@@ -1083,6 +1091,32 @@ void librarySession() {
     assert(!library.active() && f.config.cancels == 2);
 }
 
+void wanLifecycle() {
+    Fixture f;
+    f.percent = 75;
+    auto& app = f.open<LoRaWanApp>(100);
+    assert(f.app.navigation.nativeIndex() + Navigation::firstNative == 22);
+    assert(!app.active() && !f.wan.starts);
+    f.tap(110, 190, 50);
+    f.tap(120, 190, 80);
+    assert(app.active() && !std::strcmp(f.app.toolbox.radioStatus(), "LoRaWAN"));
+    const Input send{false, false, true, 190, 110};
+    f.poll(130, send);
+    f.wan.result = WanResult::Joined;
+    f.poll(140, send);
+    f.poll(150); // A held Send cannot activate on JoinAccept.
+    assert(app.state() == LoRaWanApp::State::Joined);
+    f.wan.stopOk = false;
+    f.poll(30150);
+    assert(!app.active() && f.wan.stops == 1 && f.app.toolbox.stopping());
+    f.poll(30160);
+    assert(f.wan.stops == 2);
+    f.wan.stopOk = true;
+    f.poll(30170, send);
+    f.poll(30180);
+    assert(!f.app.toolbox.stopping() && f.wan.starts == 1);
+}
+
 void fskLifecycle() {
     Fixture f;
     auto& app = f.open<FskApp>();
@@ -1119,6 +1153,7 @@ void fskLifecycle() {
 }
 
 int main() {
+    wanLifecycle();
     fskLifecycle();
     offlineEntry();
     musicSession();
