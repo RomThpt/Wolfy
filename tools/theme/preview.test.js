@@ -13,7 +13,7 @@ const art = Array.from({ length: 24 }, (_, i) => i);
 const names = ["Remote", "Level", "Battery", "Wolfy", "Ports", "Nearby", "Radios", "Themes",
   "System", "Focus", "Motion", "Games", "Scope", "Sensors", "Air Mouse", "Media", "Walkie",
   "Library", "Update", "Music", "FSK", "Home"];
-const counts = [4, 2, 0, 3, 4, 2, 4, 3, 0, 5, 2, 3, 3, 3, 3, 4, 8, 4, 2, 11, 6, 3];
+const counts = [4, 2, 0, 3, 4, 3, 4, 3, 0, 5, 2, 3, 3, 3, 3, 4, 8, 4, 2, 11, 6, 3];
 const pages = Math.ceil(names.length / 4);
 
 function render(device, selected = theme) {
@@ -174,6 +174,31 @@ test("Music edits eight beats, keeps the draft on Back and stops after one pass"
   d.press("select");
   assert.equal(d.labels[0], "C5");
   assert.ok(render(d).labels.includes("60 BPM"));
+});
+
+test("Nearby simulates a temporary nonconnecting beacon and consumes a held Stop", () => {
+  const d = new Preview.Device();
+  d.press(names.indexOf("Nearby"));
+  assert.equal(d.tickMs, 0);
+  assert.ok(render(d).labels.includes("Beacon"));
+  d.press(d.hit(180, 80));
+  assert.equal(d.tickMs, 1000);
+  assert.equal(d.labels[2], "Stop");
+  const held = d.state;
+  for (let i = 0; i < 119; i++) d.tick();
+  assert.ok(render(d).labels.includes("Wolfy-DEB064"));
+  assert.ok(render(d).labels.includes("Simulation only"));
+  d.tick();
+  d.press(2, held);
+  assert.equal(d.tickMs, 0);
+  assert.ok(render(d).labels.includes("Timed out"));
+  d.press(2);
+  d.press(1);
+  assert.equal(d.tickMs, 0);
+  assert.ok(!render(d).labels.includes("Wolfy-DEB064"));
+  d.press(2);
+  d.press("back");
+  assert.equal(d.tickMs, 0);
 });
 
 test("Radio Pulse scrolls 50 samples and reacts to distinct peaks using the selected theme", () => {

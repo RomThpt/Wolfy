@@ -18,6 +18,16 @@ struct Radio {
         return !failStart;
     }
 
+    bool startBeacon(Nearby::BeaconName& name) {
+        assert(!running && !*name);
+        ++starts;
+        running = true;
+        std::strcpy(name, "Wolfy-AD52F1");
+        return !failStart;
+    }
+
+    bool advertising() const { return running && !disconnected; }
+
     bool publish(uint8_t level) {
         assert(running);
         value = level;
@@ -53,7 +63,42 @@ static Canvas draw(const Nearby& app) {
     return c;
 }
 
+static void beacon() {
+    Radio radio;
+    Nearby app;
+    const uint32_t first = UINT32_MAX - 100;
+    assert(!app.update(first - 1, false, 2, {}, radio) && !radio.starts);
+    assert(app.update(first, true, 2, {}, radio));
+    assert(app.mode() == NearbyMode::Beacon && draw(app).has("Beacon on"));
+    assert(draw(app).has("Wolfy-AD52F1") && !*app.password() && radio.value == -1);
+    assert(!app.update(first + 1, true, -1, {"79%"}, radio) && radio.value == -1);
+    assert(app.update(first + Nearby::limitMs, true, 2, {}, radio));
+    assert(!*app.beaconName() && !radio.running && draw(app).has("Timed out"));
+    radio.failStart = true;
+    assert(app.update(120001, true, 2, {}, radio));
+    assert(!*app.beaconName() && !radio.running && draw(app).has("Start failed"));
+    radio.failStart = false;
+    assert(app.update(120002, true, 2, {}, radio));
+    radio.disconnected = true;
+    assert(app.update(120003, true, -1, {}, radio));
+    assert(!*app.beaconName() && !radio.running && draw(app).has("Beacon ended"));
+    radio.disconnected = false;
+    assert(app.update(120004, true, 2, {}, radio));
+    assert(app.update(120005, true, 1, {"84%"}, radio));
+    assert(!*app.beaconName() && radio.value == 84 && app.mode() == NearbyMode::Ble);
+    assert(app.update(120006, true, 2, {"84%"}, radio));
+    radio.failStop = true;
+    const int starts = radio.starts;
+    assert(app.update(120007, true, 0, {"84%"}, radio));
+    assert(app.stopping() && !*app.beaconName() && radio.starts == starts);
+    assert(app.update(120008, false, -1, {}, radio));
+    radio.failStop = false;
+    assert(app.update(120009, true, 2, {}, radio));
+    assert(!radio.running && !app.stopping() && radio.starts == starts);
+}
+
 int main() {
+    beacon();
     Nearby app;
     Radio radio;
     BatteryDisplay full{"100%"}, empty{"0%"}, half{"50%"};

@@ -48,8 +48,8 @@ public:
     const char* radioStatus() const {
         if (stopping()) return "Stopping";
         if (nearby.mode() == NearbyMode::Wifi || themes.mode() == ThemeMode::Wifi) return "Wi-Fi";
-        if (nearby.mode() == NearbyMode::Ble || native.get<AirMouseApp>().active() ||
-            native.get<MediaApp>().active()) return "BLE";
+        if (nearby.mode() == NearbyMode::Ble || nearby.mode() == NearbyMode::Beacon ||
+            native.get<AirMouseApp>().active() || native.get<MediaApp>().active()) return "BLE";
         if (radios.mode() == RadioMode::LoRa) return "LoRa";
         if (radios.mode() == RadioMode::Ieee) return "802.15.4";
         if (native.get<FskApp>().active()) return "FSK";

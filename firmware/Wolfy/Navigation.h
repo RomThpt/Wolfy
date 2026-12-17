@@ -29,7 +29,7 @@ class Navigation {
     };
     static constexpr AppDescriptor builtins[]{
         {"Remote", layout::remote}, {"Level", layout::level}, {"Battery"},
-        {"Wolfy", layout::companion}, {"Ports", layout::remote}, {"Nearby", layout::level},
+        {"Wolfy", layout::companion}, {"Ports", layout::remote}, {"Nearby", layout::nearby},
         {"Radios", layout::radios}, {"Themes", layout::themes}
     };
     static_assert(std::size(screens) == std::size(builtins));
