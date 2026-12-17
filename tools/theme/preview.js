@@ -14,7 +14,7 @@ const Preview = (() => {
 
   // Default registration order. Only the original eight tools have WFY1 icons.
   const tools = [
-    { name: "Remote", buttons: grid, labels: ["Power", "Mute", "Vol -", "Vol +"] },
+    { name: "Remote", buttons: [...grid, [52, 0, 128, 32]], labels: ["Power", "Mute", "Vol -", "Vol +", "TV > AC"] },
     { name: "Level", buttons: pair, labels: ["Zero", "Reset"] },
     { name: "Battery", buttons: [], labels: [] },
     { name: "Wolfy", buttons: rows, labels: ["Pet", "Howl", "Sound"] },
@@ -81,6 +81,7 @@ const Preview = (() => {
       const labels = tools[this.tool].labels.slice();
       const s = this.state, running = this.active >= 0;
       switch (this.name) {
+        case "Remote": if (s.climate) return ["Off", "Fan only", "Cool 22 C", "Cool 24 C", "AC > TV"]; break;
         case "Wolfy": labels[2] += this.sound ? " on" : " off"; break;
         case "LoRaWAN": if (running) labels[0] = "Cancel"; break;
         case "Home": if (running) labels[0] = "Cancel"; break;
@@ -180,7 +181,7 @@ const Preview = (() => {
 
     get tickMs() {
       if (this.name === "Home" && (this.active >= 0 || this.state.lamp)) return 500;
-      if (this.state.beacon) return 1000;
+      if (this.state.share) return 1000;
       if (this.state.pulse || this.state.energy) return pulseMs;
       if (this.state.beat !== undefined) return 60000 / this.bpm;
       return 0;
@@ -196,8 +197,8 @@ const Preview = (() => {
         } else if (this.state.lamp && ++this.state.age === 20) this.state = {};
         return;
       }
-      if (this.state.beacon) {
-        if (--this.state.beacon === 0) {
+      if (this.state.share) {
+        if (--this.state.share === 0) {
           this.active = -1;
           this.state = { timedOut: true };
         }
@@ -250,6 +251,7 @@ const Preview = (() => {
     activate(i) {
       const s = this.state, running = this.active >= 0;
       switch (this.name) {
+        case "Remote": if (i === 4) s.climate = !s.climate; break;
         case "Home":
           if (running && i === 0) {
             this.active = -1;
@@ -293,7 +295,7 @@ const Preview = (() => {
           break;
         case "Nearby":
           this.active = i === this.active ? -1 : i;
-          this.state = this.active === 2 ? { beacon: 120 } : {};
+          this.state = this.active >= 0 ? { share: 120 } : {};
           break;
         case "Radios":
           if (i === 2) {
@@ -463,7 +465,7 @@ const Preview = (() => {
         label("Happy  3/9 badges", 116, 24, 1, muted);
       } else if (s.pulse) label("LoRa 868 MHz", 116, 16, 1.5);
       else if (s.energy) label("2.4 GHz", 116, 16, 2);
-      else label(tool === 0 ? "No remote configured" : name, 116, 16, tool === 0 ? 1 : 2);
+      else if (tool !== 0) label(name, 116, 16, 2);
     }
     device.rects.forEach(([x, y, w, h], i) => {
       const index = page * 4 + i;
@@ -479,6 +481,9 @@ const Preview = (() => {
         const offset = index >= 8 ? 0 : page ? 32 : 36;
         const width = page ? (index >= 8 ? w : 72) : tools[index].name.length * 12;
         label(tools[index].name, x + offset + width / 2, cy, tools[index].name.length > 8 ? 1.5 : 2, chosen ? accent : text, width);
+      } else if (name === "Remote" && i === 4) {
+        label(labels[i], cx, 8, 1, accent);
+        label("No remote configured", cx, 24);
       } else if (name === "Radios" && i >= 2) {
         if (i === 2) {
           label(s.energy ? "Channel >" : "Limit >", cx, 76, 1, muted);
@@ -585,7 +590,14 @@ const Preview = (() => {
         label(device.history.length ? "LoRa history >" : "No history", 85, 91, 1, muted);
       }
       label("LoRa needs antenna", 85, 113, 1.25, accent);
-    } else if (s.beacon) {
+    } else if (s.share && active === 0) {
+      rect(4, 35, 162, 96, panel, 8);
+      const finding = s.share === 117;
+      label(finding ? "Here I am!" : "Wi-Fi: Wolfy", 85, 50, 2, finding ? accent : good);
+      label("Password", 85, 70, 1, muted);
+      label("EXAMPLE ONLY", 85, 88, 2);
+      label("Simulation only", 85, 114, 1.5);
+    } else if (s.share && active === 2) {
       rect(4, 35, 162, 96, panel, 8);
       label("Beacon on", 85, 51, 2, good);
       label("Wolfy-DEB064", 85, 76, 2);

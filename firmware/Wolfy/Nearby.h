@@ -18,6 +18,8 @@ public:
     const char* beaconName() const { return name_; }
     const char* message() const { return message_; }
     bool stopping() const { return stopping_; }
+    bool finding() const { return finding_; }
+    uint16_t toneHz(uint32_t now) const { return finding_ && now - foundAt_ < 100 ? 1800 : 0; }
 
     // Poll even while hidden. Only completed actions (0 = Wi-Fi, 1 = BLE,
     // 2 = Beacon) can start sharing. A timeout or failed teardown consumes the action.
@@ -41,6 +43,15 @@ public:
                 if (mode_ == NearbyMode::Beacon) {
                     if (!radio.advertising()) return stop(radio, "Beacon ended");
                 } else if (!radio.publish(percent)) return stop(radio, "Share ended");
+                if (mode_ == NearbyMode::Wifi && radio.takeFind()) {
+                    finding_ = true;
+                    foundAt_ = now;
+                    return true;
+                }
+                if (finding_ && now - foundAt_ >= 1200) {
+                    finding_ = false;
+                    return true;
+                }
                 return false;
             }
             const bool toggle = request == mode_;
@@ -77,6 +88,7 @@ private:
 
     template<class Radio>
     bool stop(Radio& radio, const char* reason) {
+        finding_ = false;
         std::memset(password_, 0, sizeof(password_));
         std::memset(name_, 0, sizeof(name_));
         stopping_ = !radio.stop();
@@ -86,6 +98,8 @@ private:
     }
 
     uint32_t started_ = 0;
+    uint32_t foundAt_ = 0;
+    bool finding_ = false;
     NearbyMode mode_ = NearbyMode::Off;
     Password password_{};
     BeaconName name_{};

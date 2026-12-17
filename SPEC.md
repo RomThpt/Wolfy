@@ -26,7 +26,7 @@ or computer. The proposed release outcomes are listed below.
 | Battery | Decide whether to plug Wolfy in | The screen shows charge, voltage and charging state |
 | Wolfy | Play with the companion | Tap or twist to trigger animation and feedback |
 | Ports | Check an accessory | Read digital levels, ADC counts or I²C responses and export readings locally |
-| Nearby | Check battery level on a phone | See the current percentage over a temporary local connection |
+| Nearby | Check battery level or locate Wolfy | Read charge, trigger a local alert or observe a temporary BLE name |
 | Radios | Measure channel energy | Compare received power by channel and review LoRa session summaries |
 | Themes | Personalize Wolfy | Install a mascot, tool icons and palette locally and restore Evergreen on request |
 | System | Check device status offline | Read memory, flash capacity, chip temperature, uptime, UTC time and radio status |
@@ -189,10 +189,14 @@ missing data and stalled output. Never use UART as a fallback.
 
 ### Nearby
 
-Share battery percentage only. Offer a single-client local Wi-Fi access
-point with a fresh password and a status page, or a BLE Battery Service.
-Keep network credentials in RAM. Stop on invalid charge, disconnection
-of the BLE client or a two-minute limit.
+Share only battery percentage through the BLE Battery Service or the
+[Wolfy Link](docs/link.md) page on a single-client local Wi-Fi access point.
+Keep a fresh password and session token in RAM. Poll every two seconds.
+Accept only Find from the page, at most once per two seconds. Show a short
+alert and respect sound and volume settings. Stop sharing on invalid charge
+or BLE client disconnection. [Beacon](docs/beacon.md) separately advertises
+a temporary BLE name without connections or charge data. End each mode on
+Stop, exit, blanking, mode change or after two minutes.
 
 ### Radios
 
@@ -338,7 +342,7 @@ observed results when testing.
 | W11 | Observe idle, low charge, charging, blanking and wake. Wake by touching Sound | Wolfy dozes, appears tired at 15% or less and reacts to charging. The display blanks at 30 seconds. Wake leaves sound unchanged |
 | W12 | Probe Qwiic with no accessory and a known compatible device. Read known Grove and HAT inputs | Internal addresses are skipped. The external address, digital levels and raw ADC counts match the fixture |
 | W13 | Toggle USB stream with a serial monitor, disconnect and reconnect, then exit | Grove, HAT and signed mA appear once per second. Unavailable output shows “Wait”. Export stops on exit |
-| W14 | Share once over Wi-Fi and once over BLE with a phone. Keep the display awake | Only battery percentage is shared. Switching ends the previous mode. BLE disconnect and the two-minute limit end sharing |
+| W14 | Check Link, BLE and Beacon on a phone. Try Find with sound on and off. Keep the display awake | Only charge is shared over Link and BLE. Find shows a message and respects mute. Beacon shows the temporary name only. Switch, BLE disconnect and timeout end the relevant mode |
 | W15 | Attach the LoRa antenna. Try LoRa muted and with sound, vary received power, then switch to 802.15.4 and keep the display awake | At 868 MHz, verify live dBm, the rolling graph, peaks, ears and pitch, rate and volume. Check HIGH and history. Cycle channels 11–26 and verify independent means and silent readings. No transmission. Listening stops within one minute |
 | W16 | Open each session-based tool, cancel input, start activity, blank and wake. Simulate a failed radio stop | Entry, cancellation and wake start nothing. Blanking stops activity. Shutdown retries block new wireless sessions |
 | W17 | Install distinct themes over USB and temporary Wi-Fi, then reboot offline | Both modes show instructions and report success. The chosen icons, mascot and palette persist across the original pages, with the palette applied to all tools |

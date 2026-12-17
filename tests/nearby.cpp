@@ -6,6 +6,12 @@
 using namespace wolfy;
 
 struct Radio {
+    bool pending = false;
+    bool takeFind() {
+        const bool find = pending;
+        pending = false;
+        return find;
+    }
     bool running = false, failStart = false, failStop = false, disconnected = false;
     int starts = 0, stops = 0, value = -1;
 
@@ -97,7 +103,28 @@ static void beacon() {
     assert(!radio.running && !app.stopping() && radio.starts == starts);
 }
 
+static void linkSession() {
+    Radio radio;
+    Nearby app;
+    const uint32_t start = UINT32_MAX - 100;
+    assert(app.update(start, true, 0, {"42%"}, radio));
+    radio.pending = true;
+    assert(app.update(start + 1, true, -1, {"42%"}, radio));
+    assert(draw(app).has("Here I am!") && !radio.pending);
+    assert(app.toneHz(start + 100) == 1800 && !app.toneHz(start + 101));
+    assert(!app.update(start + 1200, true, -1, {"42%"}, radio));
+    assert(app.update(start + 1201, true, -1, {"42%"}, radio));
+    assert(!app.finding() && draw(app).has("Wi-Fi: Wolfy"));
+    radio.pending = true;
+    assert(app.update(start + Nearby::limitMs - 1, true, -1, {"41%"}, radio));
+    assert(app.finding() && radio.value == 41);
+    radio.failStop = true;
+    assert(app.update(start + Nearby::limitMs, true, -1, {"41%"}, radio));
+    assert(!app.finding() && !app.toneHz(start + Nearby::limitMs) && app.stopping());
+}
+
 int main() {
+    linkSession();
     beacon();
     Nearby app;
     Radio radio;

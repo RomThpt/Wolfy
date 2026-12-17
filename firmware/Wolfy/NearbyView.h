@@ -22,7 +22,8 @@ void nearby(Canvas& c, int focus, const Nearby& app) {
         label(c, {4, 45, 162, 32}, app.message(), 2, amber);
         label(c, {4, 80, 162, 32}, "Retrying...", 1.5f);
     } else if (wifi) {
-        label(c, {4, 40, 162, 20}, "Wi-Fi: Wolfy", 2, mint);
+        label(c, {4, 40, 162, 20}, app.finding() ? "Here I am!" : "Wi-Fi: Wolfy", 2,
+              app.finding() ? amber : mint);
         label(c, {4, 65, 162, 10}, "Password", 1, muted);
         label(c, {4, 78, 162, 20}, app.password(), 2);
         label(c, {4, 104, 162, 20}, "http://192.168.4.1", 1.5f);

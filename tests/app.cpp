@@ -42,6 +42,7 @@ struct Fixture {
             return true;
         }
         bool publish(int) { return !disconnected; }
+        bool takeFind() { return false; }
     } nearby;
     struct Receiver : Device {
         const char* loraError() const { return ""; }
