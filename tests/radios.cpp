@@ -1,7 +1,9 @@
 #include "RadioView.h"
+#include "LoRaReceiver.h"
 
 #include <cassert>
 #include <string>
+#include <vector>
 
 using namespace wolfy;
 
@@ -10,6 +12,8 @@ struct Device {
     bool failStart = false, failRead = false, failStop = false;
     int starts = 0, reads = 0, stops = 0;
     int dbm = -128;
+
+    const char* loraError() const { return failStart ? "TCXO failed" : failRead ? "RSSI failed" : ""; }
 
     bool start(RadioMode next) {
         assert(mode == RadioMode::Off && next != RadioMode::Off);
@@ -52,7 +56,151 @@ static bool shows(const Radios& app, const char* text) {
     return c.labels.find(text) != std::string::npos;
 }
 
+// Emulate the expander and SPI at transaction boundaries. The byte shifted
+// out during a write is deliberately stale. Only GetStatus has the result.
+struct Bus {
+    using Bytes = std::vector<uint8_t>;
+    std::vector<Bytes> frames;
+    std::vector<Bytes> pinsWritten;
+    int now = 0, readyAt = 0, failPin = -1;
+    bool online = true, selected = false;
+    uint8_t faultCommand = 0, faultStatus = 0x28, stuckAfter = 0;
+    uint8_t sampleStatus = 0x54;
+    uint16_t errors = 0;
+
+    bool prepare() { return online; }
+    bool pins(uint8_t reg, uint8_t bits) {
+        pinsWritten.push_back({reg, bits});
+        if (reg == 5 && bits == 0x80) assert(now >= 100);
+        if (reg == 5 && bits == 0xe0) assert(now >= 200);
+        return int(pinsWritten.size()) != failPin;
+    }
+    void waitMs(int ms) {
+        assert(!selected);
+        now += ms;
+    }
+    bool busy() const { return now < readyAt; }
+    void select() {
+        assert(!selected && !busy() && pinsWritten.back() == Bytes({5, 0xe0}));
+        selected = true;
+        frames.emplace_back();
+    }
+    uint8_t transfer(uint8_t byte) {
+        assert(selected);
+        auto& frame = frames.back();
+        frame.push_back(byte);
+        if (frame.front() == 0xc0 && frame.size() == 2) {
+            const auto cmd = frames.at(frames.size() - 2).front();
+            if (cmd == faultCommand) return faultStatus;
+            return cmd == 0x82 ? 0x52 : 0x22;
+        }
+        if (frame.front() == 0x17) {
+            if (frame.size() == 2) return 0x54;
+            return frame.size() == 3 ? errors >> 8 : errors & 0xff;
+        }
+        if (frame.front() == 0x15) return frame.size() == 2 ? sampleStatus : 191;
+        return 0x28; // A latched command error during writes must be ignored.
+    }
+    void release() {
+        assert(selected);
+        selected = false;
+        readyAt = now + (frames.back().front() == stuckAfter ? 100 : 1);
+    }
+};
+
+struct Receiver : LoRaReceiver<Bus> {
+    bool start(RadioMode mode) {
+        assert(mode == RadioMode::LoRa && !active());
+        return LoRaReceiver::start();
+    }
+    const char* loraError() const { return error(); }
+};
+
+static void receiverTests() {
+    const std::vector<Bus::Bytes> writes = {
+        {0x80, 0}, {0x96, 0}, {0x97, 6, 0, 1, 0x40}, {0x07, 0, 0}, {0x89, 0x7f},
+        {0x9d, 1}, {0x8a, 1}, {0x98, 0xd7, 0xdb}, {0x86, 0x36, 0x40, 0, 0},
+        {0x8b, 9, 4, 3, 0}, {0x82, 0xff, 0xff, 0xff}
+    };
+    Radios app;
+    Receiver device;
+    auto& bus = device.bus;
+    bus.errors = 0xfe80; // Reserved bits are not device faults.
+    assert(app.update(0, true, 0, device));
+    assert(shows(app, "-96 dBm") && !bus.selected);
+    assert(bus.pinsWritten == std::vector<Bus::Bytes>({{5, 0}, {3, 0xe0}, {7, 0},
+                                                       {5, 0x80}, {5, 0xe0}}));
+    assert(bus.frames.size() == 2 * writes.size() + 2);
+    assert(bus.frames[2 * writes.size()] == Bus::Bytes({0x17, 0, 0, 0}));
+    for (size_t i = 0; i < writes.size(); ++i) {
+        assert(bus.frames[i * 2] == writes[i]);
+        assert(bus.frames[i * 2 + 1] == Bus::Bytes({0xc0, 0}));
+    }
+    assert(bus.frames.back() == Bus::Bytes({0x15, 0, 0}));
+    bus.sampleStatus = 0x24; // Left RX after the first sample.
+    assert(app.update(250, true, -1, device));
+    assert(!device.active() && shows(app, "RSSI failed") && !shows(app, "dBm"));
+
+    auto failed = [&](const char* reason) {
+        assert(app.update(500, true, 0, device));
+        assert(app.mode() == RadioMode::Off && shows(app, reason) && !shows(app, "dBm"));
+        assert(!bus.selected && !device.active());
+        if (bus.online) assert(bus.pinsWritten.back() == Bus::Bytes({5, 0}));
+        else assert(bus.pinsWritten.empty());
+    };
+    const char* stages[] = {"Standby fail", "LDO failed", "TCXO failed", "Clear failed",
+                            "Calib failed", "Switch failed", "Mode failed", "Image failed",
+                            "Freq failed", "Mod failed", "RX failed"};
+    for (size_t i = 0; i < writes.size(); ++i) {
+        bus = {};
+        bus.faultCommand = writes[i][0];
+        bus.faultStatus = i + 1 == writes.size() ? 0x24 : 0x28;
+        failed(stages[i]);
+        assert(bus.frames.size() == 2 * (i + 1));
+    }
+    for (uint8_t status : {0, 0xff, 0x26, 0x2a, 0x54}) {
+        bus = {};
+        bus.faultCommand = 0x80;
+        bus.faultStatus = status;
+        failed(status == 0 || status == 0xff ? "SPI no reply" : "Standby fail");
+    }
+    for (uint16_t errors : {0x10, 0x20, 0x40, 0x100}) {
+        bus = {};
+        bus.errors = errors;
+        failed(errors == 0x10 ? "Calib failed" : errors == 0x20 ? "TCXO failed" :
+               errors == 0x40 ? "PLL failed" : "RX fault");
+        assert(bus.frames.back().front() == 0x17);
+    }
+    bus = {};
+    bus.online = false;
+    failed("SPI offline");
+    for (int i = 1; i <= 5; ++i) {
+        bus = {};
+        bus.failPin = i;
+        failed(i <= 3 ? "I2C setup" : i == 4 ? "I2C reset" : "I2C RX power");
+        assert(bus.frames.empty());
+    }
+    bus = {};
+    bus.stuckAfter = 0x80;
+    failed("BUSY timeout");
+    assert(bus.frames.size() == 1 && bus.now == 250);
+
+    // Block a new start through partial startup and a failed power-down.
+    bus = {};
+    bus.failPin = 6;
+    bus.faultCommand = 0x97;
+    assert(app.update(600, true, 0, device));
+    assert(app.stopping() && device.active() && shows(app, "Stop failed"));
+    assert(app.update(601, false, 1, device));
+    assert(!app.stopping() && !device.active() && bus.pinsWritten.back() == Bus::Bytes({5, 0}));
+    assert(shows(app, "TCXO failed"));
+    bus.faultCommand = 0;
+    assert(app.update(602, true, 0, device) && shows(app, "-96 dBm"));
+    assert(app.update(603, false, -1, device) && !device.active());
+}
+
 int main() {
+    receiverTests();
     Radios app;
     Device device;
     assert(!app.update(0, true, -1, device));
@@ -88,12 +236,12 @@ int main() {
     for (int i = 0; i < 2; ++i) {
         device.failStart = true;
         assert(app.update(60100, true, i, device));
-        assert(shows(app, "Start failed") && device.mode == RadioMode::Off);
+        assert(shows(app, i ? "Start failed" : "TCXO failed") && device.mode == RadioMode::Off);
         device.failStart = false;
         assert(app.update(60101, true, i, device));
         device.failRead = true;
         assert(app.update(60351, true, -1, device));
-        assert(shows(app, "Read failed") && !shows(app, "dBm"));
+        assert(shows(app, i ? "Read failed" : "RSSI failed") && !shows(app, "dBm"));
         assert(device.mode == RadioMode::Off);
         device.failRead = false;
     }

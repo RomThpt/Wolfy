@@ -113,6 +113,12 @@ channel 15. Both measurements are receive-only. They neither decode packets
 nor run a Thread or Zigbee stack. Tap **Stop** or wait up to one minute.
 The 30-second idle timeout can end a session sooner.
 
+If LoRa cannot start, note the message before tapping **LoRa** to retry.
+**I2C** identifies a reset or power control problem. **SPI** indicates
+a missing bus or radio response. **BUSY timeout** means the radio did
+not become ready. Other failures name the step, such as **TCXO failed**
+for oscillator setup or **RX failed** for entering receive mode.
+
 ### Themes
 
 Choose **Themes** (initially on the second page) to see the active theme. Wolfy loads the

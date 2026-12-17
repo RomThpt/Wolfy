@@ -189,6 +189,8 @@ of the BLE client or a two-minute limit.
 Show instantaneous received power at 868 MHz with the LoRa receiver or
 802.15.4 energy detection on channel 15. Prompt for the LoRa antenna
 before activation. Sample at 250 ms intervals for up to one minute.
+Show LoRa power, bus, readiness or command failures in place of dBm.
+Only report signal strength after confirming receive mode.
 Both modes are receive-only. Neither records packets or identifiers.
 Thread and Zigbee stacks are outside the prototype scope.
 

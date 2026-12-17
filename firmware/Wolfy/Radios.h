@@ -20,7 +20,11 @@ public:
     // completed action (0 = LoRa, 1 = 802.15.4) may start a measurement.
     template<class Device>
     bool update(uint32_t now, bool visible, int pressed, Device& device) {
-        if (stopping_) return stop(device, "Stopped");
+        if (stopping_) {
+            // Recover the original LoRa diagnostic once shutdown succeeds.
+            const auto reason = mode_ == RadioMode::LoRa ? device.loraError() : "";
+            return stop(device, *reason ? reason : "Stopped");
+        }
         if (!visible) {
             if (mode_ != RadioMode::Off) return stop(device, "");
             message_ = "";
@@ -39,13 +43,15 @@ public:
             mode_ = next;
             message_ = "";
             started_ = now;
-            if (!device.start(mode_)) return stop(device, "Start failed");
+            if (!device.start(mode_))
+                return stop(device, next == RadioMode::LoRa ? device.loraError() : "Start failed");
         } else if (mode_ == RadioMode::Off || now - sampled_ < sampleMs) {
             return false;
         }
 
         sampled_ = now;
-        if (!device.read(dbm_)) return stop(device, "Read failed");
+        if (!device.read(dbm_))
+            return stop(device, mode_ == RadioMode::LoRa ? device.loraError() : "Read failed");
         return true;
     }
 
