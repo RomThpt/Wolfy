@@ -118,6 +118,17 @@ struct Fixture {
         FskRead read(FskPacket&) { return FskRead::Idle; }
         bool send(const FskPacket&, bool) { assert(false); return false; }
     } fsk;
+    struct Chat : Device {
+        bool demo = false;
+        const char* start(bool local) { ++starts; demo = local; return nullptr; }
+        ChatRead receive(ChatText&) { assert(!demo); return ChatRead::Idle; }
+        bool local(bool, const char* text, ChatText& recipient) {
+            assert(demo);
+            std::strcpy(recipient, text);
+            return true;
+        }
+        bool send(const char*, bool) { assert(false); return false; }
+    } chat;
     WalkieDevice walkie;
     DailyMotionSample dailyMotion;
     int reads = 0;
@@ -1153,7 +1164,36 @@ void fskLifecycle() {
     assert(f.radios.starts == 1);
 }
 
+void chatLifecycle() {
+    Fixture f;
+    auto& app = f.open<ChatApp>(100);
+    assert(f.app.navigation.nativeIndex() + Navigation::firstNative == 23);
+    assert(!app.active() && !f.chat.starts);
+    f.tap(110, 20, 80);
+    assert(app.active() && f.chat.demo && !std::strcmp(f.app.toolbox.radioStatus(), "Off"));
+    f.tap(120, 200, 80);
+    f.tap(130, 80, 80);
+    assert(!std::strcmp(app.inbox(), "Ready"));
+    f.tap(140, 20, 80);
+    assert(!app.active() && !*app.inbox());
+    f.tap(150, 80, 80);
+    assert(app.live() && !std::strcmp(f.app.toolbox.radioStatus(), "Chat"));
+    f.tap(160, 20, 80);
+    f.tap(170, 200, 80);
+    assert(!app.antenna());
+    f.chat.stopOk = false;
+    f.poll(30180);
+    assert(!app.active() && f.app.toolbox.stopping() && f.chat.stops == 2);
+    f.poll(30190);
+    assert(f.chat.stops == 3);
+    f.chat.stopOk = true;
+    f.poll(30200, {false, false, true, 80, 80});
+    f.poll(30210);
+    assert(!f.app.toolbox.stopping() && f.chat.starts == 2);
+}
+
 int main() {
+    chatLifecycle();
     wanLifecycle();
     fskLifecycle();
     offlineEntry();

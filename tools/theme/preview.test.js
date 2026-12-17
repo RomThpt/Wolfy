@@ -12,8 +12,8 @@ const art = Array.from({ length: 24 }, (_, i) => i);
 
 const names = ["Remote", "Level", "Battery", "Wolfy", "Ports", "Nearby", "Radios", "Themes",
   "System", "Focus", "Motion", "Games", "Scope", "Sensors", "Air Mouse", "Media", "Walkie",
-  "Library", "Update", "Music", "FSK", "Home", "LoRaWAN"];
-const counts = [5, 2, 0, 3, 4, 3, 4, 3, 0, 5, 2, 3, 3, 3, 3, 4, 8, 4, 2, 11, 6, 3, 3];
+  "Library", "Update", "Music", "FSK", "Home", "LoRaWAN", "LoRa Chat"];
+const counts = [5, 2, 0, 3, 4, 3, 4, 3, 0, 5, 2, 3, 3, 3, 3, 4, 8, 4, 2, 11, 6, 3, 3, 8];
 const pages = Math.ceil(names.length / 4);
 
 function render(device, selected = theme) {
@@ -454,4 +454,35 @@ test("representative examples use the firmware control positions and local state
   tap(45, 110, "Start USB");
   tap(45, 110, "Demo: verified v2");
   tap(190, 110, "Simulation complete");
+});
+
+
+test("LoRa Chat simulates a two-way demo and expires without starting a radio", () => {
+  const d = new Preview.Device();
+  d.press(names.indexOf("LoRa Chat"));
+  assert.ok(render(d).labels.includes("LoRa TX locked"));
+  d.press(1);
+  assert.equal(d.active, -1);
+  assert.ok(render(d).labels.includes("Pair unavailable"));
+  d.press(0);
+  d.press(3);
+  d.press(1);
+  assert.equal(d.state.inbox[1], "Ready");
+  d.press(2);
+  d.press(3);
+  d.press(1);
+  assert.equal(d.state.inbox[0], "On my way");
+  assert.equal(d.tickMs, 1000);
+  for (let i = 0; i < 59; i++) d.tick();
+  const heldStop = d.state;
+  d.tick();
+  assert.ok(render(d).labels.includes("Timed out"));
+  assert.equal(d.tickMs, 0);
+  d.press(0, heldStop);
+  assert.equal(d.active, -1);
+  d.press(0);
+  assert.deepEqual(d.state.inbox, []);
+  assert.equal(d.state.draft, "Ready");
+  d.press("back");
+  assert.deepEqual(d.state, {});
 });

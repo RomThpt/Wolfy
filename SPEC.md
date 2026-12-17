@@ -44,6 +44,7 @@ or computer. The proposed release outcomes are listed below.
 | FSK | Read a byte from an owned peer | Receive a matching GFSK frame and ignore duplicates during the session |
 | Home | Check a light and sensor | Read an owner-configured hub over USB and verify the light state after On or Off |
 | LoRaWAN | Share battery status with a private network | Join by OTAA, then request one battery uplink on port 10 |
+| LoRa Chat | Message a second owned board | Exchange authenticated short text over a provisioned link or try a local demo |
 
 Remote is the proposed headline tool. It needs one known appliance and a
 verified set of infrared commands. If no appliance is available, the first
@@ -71,7 +72,7 @@ left of Remote, Level and Battery on the first page. By default the next page ho
 Ports, Nearby, Radios and Themes. Each additional page holds up to four
 tools in a two-by-two grid. Page three starts with System, Focus, Motion
 and Games. Page four has Scope, Sensors, Air Mouse and Media. The fifth
-page has Walkie, Library, Update and Music. Page six starts with FSK, Home and LoRaWAN.
+page has Walkie, Library, Update and Music. Page six has FSK, Home, LoRaWAN and LoRa Chat.
 Advancing again returns to page one.
 The Evergreen theme uses mint highlights, ivory text and a dark pine background.
 An outline marks the selection.
@@ -298,6 +299,11 @@ radio compatibility and power use still need hardware checks.
   check the endpoint's reported state after On or Off. Require a matching
   Mac IPv6 route, interface and gateway before each request. Failed
   routing or endpoint exchanges leave the write controls disabled.
+- [LoRa Chat](docs/chat.md) uses AES-256-GCM with an owner-provisioned pair
+  key, authenticated peer IDs and persistent sequence checks. A local demo
+  exchanges text with the radio off. Live transmission requires a reviewed
+  EU868 build and a separate antenna confirmation. Stop on request, exit,
+  blanking, failure or after 60 seconds.
 
 ## 5. Power and firmware design
 
@@ -365,7 +371,7 @@ observed results when testing.
 | W25 | Track steps and play by tilt, then interrupt readings | No stale steps or moves. Games still accept buttons. Exit stops sampling |
 | W26 | Compare Scope with Ports, disconnect a temperature sensor and blank the screen | Trace gaps and failed readings are explicit. Acquisition stops on blanking |
 | W27 | Pair with an authorized host, enable each HID tool and interrupt the link. Try Nearby during shutdown | No input before Enable. Check pointer orientation, click release and media response. No overlapping radio activity |
-| W28 | Exchange local Walkie texts, swap peers and restart the demo | Only local delivery. Empty inboxes and a Ready draft after restart |
+| W28 | Exchange local texts in Walkie and LoRa Chat, swap peers and restart each demo | Only local delivery. Empty inboxes and a Ready draft after restart |
 | W29 | Switch slots, restore reordered favorites and stage a signed newer build. Cancel each USB review before repeating with confirmation | Cancellations preserve preferences and boot selection. Confirmed changes survive restart. Held input cannot confirm |
 
 Before any firmware replacement, confirm the connected board, obtain
@@ -383,6 +389,5 @@ control. A generic Espressif USB identifier alone cannot identify the board.
 4. **Configuration** — Is a built-in profile enough, or should users be able
    to update profiles over USB without recompiling?
 
-Later candidates include a LoRa messenger between two owned boards, a
-dashboard for personal Bluetooth sensors and device-specific Qwiic drivers.
+Later candidates include a dashboard for personal Bluetooth sensors and device-specific Qwiic drivers.
 Choose the next tool after testing the first release on battery power.
