@@ -1,0 +1,119 @@
+# Wolfy Theme v1
+
+A theme replaces the mascot, tool icons and display colors. The device reads
+a fixed-size data file with no code, fonts, URLs or scripts.
+
+## Make your own theme
+
+1. Copy the Evergreen folder. Give the copy a new name in `theme.json`.
+   Edit its two PNGs at native resolution. Leave unused pixels transparent.
+2. Open [the theme packer](../tools/theme/index.html) in a browser from your
+   local checkout. No server, network connection or package install is needed.
+   Choose the folder itself, or use **Select files** for all three files.
+3. Choose an animation and use **Pause** and **Step** to inspect each pose.
+   The preview uses the packed pixels and colors. It cycles through four
+   steps at a fixed pace so you can inspect even a blink.
+4. To recolor a theme, select a palette entry and click the color swatch.
+   The editor preserves the palette index of each pixel. Correct any
+   contrast warnings before export or use **Reset palette**.
+5. Choose **Download .wfy** to keep your theme. Reopen that file with
+   **Select files** to edit it again. The original source files stay unchanged.
+
+### Install
+
+- **Wi-Fi** — Open the Wi-Fi installer in Themes on Wolfy. Join the temporary
+  network using the details shown on the device. Open the displayed address
+  in your browser and choose the downloaded `.wfy` there. The device page
+  handles the upload locally (`POST /theme` with the raw file body).
+- **USB** — Use a data cable and close any serial monitor. Open the USB
+  installer on Wolfy. In the packer, choose **Send via USB** and select
+  the port for the Nesso N1 you identified. If Web Serial is unavailable,
+  try desktop Chrome or Edge, or use Wi-Fi. On a timeout or interrupted
+  transfer, reopen the installer and send the whole file again.
+
+## Source folder
+
+Keep the three files together at the top level, using the exact names below.
+
+### theme.json
+
+```json
+{
+  "version": 1,
+  "name": "Evergreen",
+  "colors": {
+    "background": "#061711", "panel": "#0D271F", "selected": "#143A2D",
+    "accent": "#69F5A9", "text": "#EDFFF2", "muted": "#9BBEAC",
+    "line": "#36765B", "success": "#A8EA72",
+    "ink1": "#07100E", "ink2": "#20533F", "ink3": "#468E73",
+    "ink4": "#51C887", "ink5": "#BEF8DC", "ink6": "#FFD278",
+    "ink7": "#FF957E"
+  },
+  "animations": {
+    "Idle": [0, 0, 1, 0], "Blink": [0, 3, 3, 0],
+    "Happy": [5, 5, 0, 1], "Howl": [6, 7, 7, 6],
+    "Doze": [10, 11, 11, 10], "Charging": [4, 4, 6, 4],
+    "Tired": [3, 8, 9, 8], "Wake": [9, 4, 2, 0],
+    "Run": [12, 13, 14, 15]
+  }
+}
+```
+
+- The name has 1–23 printable ASCII characters (32–126), including at
+  least one non-space character.
+- All 15 colors use `#RRGGBB`. The example gives their on-disk order,
+  numbered 1–15. JSON keys can appear in any order. Each animation has
+  exactly four integer frame numbers from 0 to 15. Repeat a number to
+  hold a pose.
+- Drop the low 3 red, 2 green and 3 blue bits to obtain RGB565. For the
+  contrast check, restore the discarded bits as zeros. Compute brightness
+  as `floor((299R + 587G + 114B) / 1000)` on those channels. Each of text,
+  accent and muted must differ in brightness by at least 55 from each of
+  background, panel and selected.
+
+### sprites.png and icons.png
+
+- **sprites.png** is 320 × 320 pixels. Arrange sixteen 80 × 80 frames in
+  four rows of four. Number them left to right, then top to bottom.
+- **icons.png** is 128 × 16 pixels. Arrange eight 16 × 16 icons in one row
+  in this order — Remote, Level, Battery, Companion, Ports, Nearby, Radio, Themes.
+
+Use sRGB with hard transparency for predictable results. Alpha zero maps to
+index 0. Other pixels become opaque and take the closest source palette
+entry by squared RGB distance, with ties going to the lowest index.
+Each frame and icon needs at least one visible pixel.
+
+## Binary layout
+
+The file is exactly 52,324 bytes. Offsets below are inclusive and multibyte
+numbers use little-endian order.
+
+| Byte range | Contents |
+| --- | --- |
+| 0–3 | ASCII `WFY1` |
+| 4–27 | Name, padded with zero bytes through byte 27 |
+| 28–57 | 15 RGB565 values in the color order above |
+| 58–93 | Nine four-byte animation sequences in the order above |
+| 94–95 | Two zero bytes |
+| 96–51,295 | Sixteen complete frames of 3,200 bytes each |
+| 51,296–52,319 | Eight complete icons of 128 bytes each |
+| 52,320–52,323 | IEEE CRC-32 of bytes 0–52,319 |
+
+Store each tile in row-major order. Each byte packs two indices, left
+pixel in the high nibble. CRC-32 uses reflected polynomial `0xedb88320`,
+initial value `0xffffffff` and final XOR `0xffffffff`.
+
+USB runs at 115200 baud. Send ASCII `WFY1\n`, wait for `READY\n`, then send
+204 blocks of 256 bytes, waiting for `NEXT\n` after each. Send the last
+100 bytes and wait for `OK\n`. Stop on `ERR\n`, an unexpected reply or
+five seconds without completing an exchange. Each `\n` is one LF byte.
+
+## Checks
+
+From the repository root, run `node --test tools/theme/theme.test.js`
+with Node 20 or newer. This exercises the codec, palette edits, invalid
+inputs and USB with simulated streams. To compare a browser export of the
+unchanged Evergreen folder against the built-in artwork, compile
+`tests/theme.cpp` as a C++17 host test with `-Ifirmware/Wolfy` and pass the
+path to the downloaded file as its only argument. Hardware checks remain
+separate.
