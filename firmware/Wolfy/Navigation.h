@@ -5,8 +5,8 @@
 
 namespace wolfy {
 
-enum class Screen { Launcher, Remote, Level, Battery };
-enum class Action { None, Power, Mute, VolumeDown, VolumeUp, Zero, Reset };
+enum class Screen { Launcher, Remote, Level, Battery, Companion };
+enum class Action { None, Power, Mute, VolumeDown, VolumeUp, Zero, Reset, Pet, Howl, Sound };
 
 // Debounced levels. Coordinates describe a live contact, never a release.
 struct Input {
@@ -25,6 +25,7 @@ public:
     Screen screen() const { return screen_; }
     int focus() const { return screen_ == Screen::Launcher ? tool_ : control_; }
     bool awake() const { return awake_; }
+    bool woke() const { return woke_; }
 
     // Poll even during idle periods. Screen changes never emit tool actions.
     Action update(uint32_t now, Input input) {
@@ -43,7 +44,8 @@ public:
         if (pressed || gesture_ != Gesture::Idle) {
             lastInput_ = now;
         }
-        if (!awake_ && pressed) {
+        woke_ = !awake_ && pressed;
+        if (woke_) {
             awake_ = true;
             gesture_ = Gesture::Consumed;
         }
@@ -60,7 +62,9 @@ public:
         case Gesture::Idle:
             if (input.key1) {
                 if (screen_ == Screen::Launcher) {
-                    tool_ = (tool_ + 1) % 3;
+                    tool_ = (tool_ + 1) % 4;
+                } else if (screen_ == Screen::Companion) {
+                    control_ = (control_ + 1) % 3;
                 } else if (screen_ == Screen::Remote) {
                     control_ = (control_ + 1) % 4;
                 } else if (screen_ == Screen::Level) {
@@ -119,6 +123,7 @@ private:
     int hit(int x, int y) const {
         if (screen_ == Screen::Launcher) return find(layout::tools, x, y);
         if (layout::back.contains(x, y)) return back;
+        if (screen_ == Screen::Companion) return find(layout::companion, x, y);
         if (screen_ == Screen::Remote) return find(layout::remote, x, y);
         if (screen_ == Screen::Level) return find(layout::level, x, y);
         return miss;
@@ -128,10 +133,14 @@ private:
         if (index == back) {
             screen_ = Screen::Launcher;
         } else if (screen_ == Screen::Launcher) {
-            constexpr Screen tools[]{Screen::Remote, Screen::Level, Screen::Battery};
+            constexpr Screen tools[]{Screen::Remote, Screen::Level, Screen::Battery, Screen::Companion};
             tool_ = index;
             screen_ = tools[index];
             control_ = screen_ == Screen::Remote ? 3 : 0;
+        } else if (screen_ == Screen::Companion) {
+            constexpr Action controls[]{Action::Pet, Action::Howl, Action::Sound};
+            control_ = index;
+            return controls[index];
         } else if (screen_ == Screen::Remote) {
             constexpr Action commands[]{
                 Action::Power, Action::Mute, Action::VolumeDown, Action::VolumeUp
@@ -153,6 +162,7 @@ private:
     uint32_t keyDown_ = 0;
     uint32_t lastInput_;
     bool awake_ = true;
+    bool woke_ = false;
     bool ignoreTouch_ = false;
 };
 

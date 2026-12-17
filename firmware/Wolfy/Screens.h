@@ -8,19 +8,33 @@
 #include "Battery.h"
 #include "Level.h"
 #include "Navigation.h"
+#include "Theme.h"
 
 namespace wolfy {
 namespace ui {
 
-// RGB565, drawn onto a landscape canvas with the default 6 x 8 font.
-constexpr uint16_t background = 0x0883;
-constexpr uint16_t panel = 0x1926;
-constexpr uint16_t selected = 0x31a3;
-constexpr uint16_t amber = 0xfdc6;
-constexpr uint16_t white = 0xf7be;
-constexpr uint16_t muted = 0xa595;
-constexpr uint16_t line = 0x426b;
-constexpr uint16_t mint = 0x5676;
+// Keep concrete RGB565 types for M5GFX's templated color overloads.
+// Resolve all eight roles together at the start of each frame.
+struct Palette {
+    uint16_t background = theme::color(1);
+    uint16_t panel = theme::color(2);
+    uint16_t selected = theme::color(3);
+    uint16_t accent = theme::color(4);
+    uint16_t text = theme::color(5);
+    uint16_t muted = theme::color(6);
+    uint16_t line = theme::color(7);
+    uint16_t success = theme::color(8);
+};
+
+inline Palette palette;
+inline const auto& background = palette.background;
+inline const auto& panel = palette.panel;
+inline const auto& selected = palette.selected;
+inline const auto& amber = palette.accent;
+inline const auto& white = palette.text;
+inline const auto& muted = palette.muted;
+inline const auto& line = palette.line;
+inline const auto& mint = palette.success;
 
 template<typename Canvas>
 void label(Canvas& c, Rect r, const char* text, float size, uint16_t ink = white) {
@@ -54,21 +68,23 @@ void pixels(Canvas& c, int cx, int cy, const char (&art)[Rows][Columns], uint16_
 template<typename Canvas>
 void header(Canvas& c, Screen screen, const char* percent) {
     if (screen == Screen::Launcher) {
-        static constexpr char wolf[][15] = {
-            "#............#",
-            "##..........##",
-            "#.###.##.###.#",
-            "##############",
-            ".############.",
-            ".##..####..##.",
-            "#####.##.#####",
-            "..##########..",
-            "....######....",
-            ".....#..#.....",
-            "......##......"
+        // A two-pixel grid with a stepped slant for the WOLFY wordmark.
+        static constexpr char logo[][36] = {
+            "##...##.######.##.....######.##..##",
+            "##...##.######.##.....######.##..##",
+            "##...##.##..##.##.....##.....##..##",
+            "##.#.##.##..##.##.....#####...####.",
+            "##.#.##.##..##.##.....#####....##..",
+            "#######.##..##.##.....##.......##..",
+            ".##.##..######.######.##.......##..",
+            ".##.##..######.######.##.......##.."
         };
-        pixels(c, 21, 16, wolf, amber);
-        label(c, {40, 0, 60, 32}, "Wolfy", 2);
+        for (int y = 0; y < 8; ++y) {
+            for (int x = 0; x < 35; ++x) {
+                if (logo[y][x] == '#') c.fillRect(10 - y / 2 + x * 2, 6 + y * 2, 2, 2, amber);
+            }
+        }
+        c.fillRect(4, 27, 232, 1, amber);
     } else {
         static constexpr char arrow[][6] = {"..#..", ".#...", "#####", ".#...", "..#.."};
         constexpr auto back = layout::back;
@@ -90,49 +106,36 @@ void header(Canvas& c, Screen screen, const char* percent) {
 }
 
 template<typename Canvas>
-void launcher(Canvas& c, int focus) {
-    static constexpr char remote[][14] = {
-        "...#######...",
-        "..#.......#..",
-        "....#####....",
-        "......#......",
-        ".............",
-        "...#######...",
-        "..##.....##..",
-        "..#..###..#..",
-        "..#..###..#..",
-        "..#.......#..",
-        "..#.##.##.#..",
-        "..#.......#..",
-        "..#.##.##.#..",
-        "..#.......#..",
-        "..##.....##..",
-        "...#######..."
-    };
+void wolf(Canvas& c, const Companion& companion, bool focused, const char* caption) {
+    constexpr auto r = layout::tools[3];
+    if (focused) tile(c, r, true);
+    theme::drawSprite(c, r.x + 6, r.y, companion.pose(), companion.frame());
+    theme::drawIcon(c, r.x + 10, r.y + 80, 3);
+    label(c, {r.x + 26, r.y + 80, 60, 16}, caption, 1, focused ? white : muted);
+}
+
+template<typename Canvas>
+void launcher(Canvas& c, int focus, const Companion& companion) {
+    wolf(c, companion, focus == 3, "Wolfy");
     constexpr const char* names[] = {"Remote", "Level", "Battery"};
     for (int i = 0; i < 3; ++i) {
         const auto r = layout::tools[i];
         tile(c, r, i == focus);
-        label(c, {r.x, r.y + 58, r.w, 24}, names[i], 1.5f);
-        const int x = r.x + r.w / 2;
-        const int y = r.y + 36;
-        const auto ink = i == focus ? amber : white;
-        const auto fill = i == focus ? selected : panel;
-        if (i == 0) {
-            pixels(c, x, y, remote, ink);
-        } else if (i == 1) {
-            c.fillCircle(x, y, 15, ink);
-            c.fillCircle(x, y, 13, fill);
-            c.fillRect(x - 19, y - 1, 38, 2, ink);
-            c.fillRect(x - 1, y - 19, 2, 38, ink);
-            c.fillCircle(x, y, 8, fill);
-            c.fillCircle(x, y, 5, ink);
-        } else {
-            c.fillRoundRect(x - 19, y - 10, 35, 20, 4, ink);
-            c.fillRoundRect(x - 17, y - 8, 31, 16, 2, fill);
-            c.fillRect(x + 17, y - 4, 3, 8, ink);
-            for (int j = 0; j < 3; ++j) c.fillRect(x - 14 + j * 7, y - 5, 5, 10, ink);
-        }
+        theme::drawIcon(c, r.x + 10, r.y + 7, i);
+        label(c, {r.x + 36, r.y, int(std::strlen(names[i])) * 12, r.h}, names[i], 2,
+              i == focus ? amber : white);
+    }
+}
+
+template<typename Canvas>
+void companionView(Canvas& c, int focus, const Companion& companion, bool soundSaved,
+                   bool gyroReady) {
+    label(c, layout::title, "Wolfy", 2);
+    wolf(c, companion, false, !soundSaved ? "Unsaved" : gyroReady ? "Twist" : "No gyro");
+    const char* names[] = {"Pet", "Howl", companion.sound() ? "Sound on" : "Sound off"};
+    for (int i = 0; i < 3; ++i) {
+        tile(c, layout::companion[i], i == focus);
+        label(c, layout::companion[i], names[i], 2, i == focus ? amber : white);
     }
 }
 
@@ -220,11 +223,16 @@ void battery(Canvas& c, const BatteryDisplay& values) {
 
 template<typename Canvas>
 void renderScreen(Canvas& canvas, const Navigation& nav, const BatteryDisplay& battery,
-                  const Level& level, const char* model, bool configured, const char* status) {
+                  const Level& level, const char* model, bool configured, const char* status,
+                  const Companion& companion = {}, bool soundSaved = true, bool gyroReady = true) {
+    ui::palette = {};
     canvas.fillScreen(ui::background);
     ui::header(canvas, nav.screen(), battery.percent);
     switch (nav.screen()) {
-    case Screen::Launcher: ui::launcher(canvas, nav.focus()); break;
+    case Screen::Launcher: ui::launcher(canvas, nav.focus(), companion); break;
+    case Screen::Companion:
+        ui::companionView(canvas, nav.focus(), companion, soundSaved, gyroReady);
+        break;
     case Screen::Remote: ui::remote(canvas, nav.focus(), model, configured, status); break;
     case Screen::Level: ui::level(canvas, nav.focus(), level); break;
     case Screen::Battery: ui::battery(canvas, battery); break;

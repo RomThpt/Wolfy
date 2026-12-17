@@ -2,6 +2,9 @@
 #include "Application.h"
 #include "Board.h"
 #include "Screens.h"
+#include "Feedback.h"
+#include "Motion.h"
+#include <Preferences.h>
 
 namespace {
 wolfy::Registers<TwoWire> registers(Wire);
@@ -13,63 +16,17 @@ bool buffered = false;
 bool displayReady = false;
 int backlight = -1;
 
-// The Arduino BMI270 wrapper does not report short reads. Use its bundled
-// Bosch driver with checked transfers and enable only the accelerometer.
-class Accelerometer {
-public:
-    bool start() {
-        if (!configured_) {
-            device_ = {};
-            device_.intf = BMI2_I2C_INTF;
-            device_.read_write_len = 64;
-            device_.read = [](uint8_t reg, uint8_t* bytes, uint32_t n, void*) -> int8_t {
-                return registers.read(BMI2_I2C_PRIM_ADDR, reg, bytes, n) ? 0 : -1;
-            };
-            device_.write = [](uint8_t reg, const uint8_t* bytes, uint32_t n, void*) -> int8_t {
-                return registers.write(BMI2_I2C_PRIM_ADDR, reg, bytes, n) ? 0 : -1;
-            };
-            device_.delay_us = [](uint32_t us, void*) { delayMicroseconds(us); };
-            bmi2_sens_config cfg{};
-            cfg.type = BMI2_ACCEL;
-            cfg.cfg.acc.bwp = BMI2_ACC_OSR2_AVG2;
-            cfg.cfg.acc.odr = BMI2_ACC_ODR_25HZ;
-            cfg.cfg.acc.filter_perf = BMI2_PERF_OPT_MODE;
-            cfg.cfg.acc.range = BMI2_ACC_RANGE_4G;
-            if (bmi270_init(&device_) != BMI2_OK ||
-                bmi2_set_sensor_config(&cfg, 1, &device_) != BMI2_OK) return false;
-            configured_ = true;
-        }
+wolfy::Motion motion(registers);
+wolfy::Feedback feedback;
+bool soundSaved = true;
 
-        // Discard any unread conversion from the previous visit.
-        bmi2_sens_data discard{};
-        return bmi2_sensor_enable(&accel, 1, &device_) == BMI2_OK &&
-               bmi2_get_sensor_data(&discard, &device_) == BMI2_OK;
-    }
-
-    wolfy::Sample read(float& x, float& y, float& z) {
-        uint8_t status;
-        if (bmi2_get_status(&status, &device_) != BMI2_OK) return wolfy::Sample::Error;
-        if (!(status & BMI2_DRDY_ACC_MASK)) return wolfy::Sample::Pending;
-        bmi2_sens_data data{};
-        if (bmi2_get_sensor_data(&data, &device_) != BMI2_OK) return wolfy::Sample::Error;
-        // Assume +X right, +Y up in portrait. Verify mounting with W06.
-        x = -data.acc.y / 8192.0f;
-        y = -data.acc.x / 8192.0f;
-        z = data.acc.z / 8192.0f;
-        return wolfy::Sample::Fresh;
-    }
-
-    void stop() {
-        if (configured_ && bmi2_sensor_disable(&accel, 1, &device_) != BMI2_OK) {
-            configured_ = false;
-        }
-    }
-
-private:
-    static constexpr uint8_t accel = BMI2_ACCEL;
-    bmi2_dev device_{};
-    bool configured_ = false;
-} motion;
+bool saveSound(bool enabled) {
+    Preferences prefs;
+    if (!prefs.begin("wolfy", false)) return false;
+    const bool saved = prefs.putBool("sound", enabled) == 1;
+    prefs.end();
+    return saved;
+}
 
 // Keep the transmitter disconnected until the profile and driver are verified.
 struct DisabledSender {
@@ -78,6 +35,11 @@ struct DisabledSender {
 } // namespace
 
 void setup() {
+    Preferences prefs;
+    if (prefs.begin("wolfy", true)) {
+        app.companion.setSound(prefs.getBool("sound", false));
+        prefs.end();
+    }
     pinMode(LORA_CS, OUTPUT);
     digitalWrite(LORA_CS, HIGH);
     Wire.begin(SDA, SCL, 400000);
@@ -93,10 +55,15 @@ void setup() {
 void loop() {
     const uint32_t now = millis();
     const auto input = controls.poll(now, registers);
-    if (app.update(now, input, registers, motion, sender) && displayReady) {
+    const bool sound = app.companion.sound();
+    const bool redraw = app.update(now, input, registers, motion, sender);
+    feedback.update(registers, app.companion);
+    if (sound != app.companion.sound()) soundSaved = saveSound(app.companion.sound());
+    if (redraw && displayReady) {
         auto draw = [](auto& canvas) {
             wolfy::renderScreen(canvas, app.navigation, app.battery.display(), app.level,
-                                app.remote.model(), app.remote.configured(), app.remote.status());
+                                app.remote.model(), app.remote.configured(), app.remote.status(),
+                                app.companion, soundSaved, app.gyroReady());
         };
         if (buffered) {
             draw(frame);

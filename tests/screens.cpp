@@ -87,7 +87,7 @@ static void launcherAndRemote() {
     Navigation nav;
     for (auto tool : layout::tools) {
         renderScreen(c, nav, {}, {}, "", false, "");
-        assert(c.has("Wolfy", layout::header) && c.has("-", layout::battery));
+        assert(c.has("Wolfy", layout::tools[3]) && c.has("-", layout::battery));
         assert(c.has("Remote", layout::tools[0]) && c.has("Level", layout::tools[1]));
         assert(c.has("Battery", layout::tools[2]));
         c.checkFocus(tool);
@@ -110,6 +110,29 @@ static void launcherAndRemote() {
         renderScreen(c, nav, {}, {}, "01234567890123456789012345", true, status);
         assert(c.has("012345678901234567...", layout::title) && c.has(status, layout::title));
     }
+}
+
+static void companionStates() {
+    Canvas c;
+    Navigation nav;
+    Companion wolf;
+    tap(nav, layout::tools[3]);
+    wolf.enter(0);
+    for (auto button : layout::companion) {
+        renderScreen(c, nav, {}, {}, "", false, "", wolf);
+        c.checkFocus(button);
+        assert(c.has("Back", layout::back) && c.has("Wolfy", layout::title));
+        assert(c.has("Pet", layout::companion[0]) && c.has("Howl", layout::companion[1]));
+        assert(c.has("Sound off", layout::companion[2]));
+        next(nav);
+    }
+    assert(c.has("Twist", layout::tools[3]));
+    renderScreen(c, nav, {}, {}, "", false, "", wolf, true, false);
+    assert(c.has("No gyro", layout::tools[3]));
+    wolf.setSound(true);
+    wolf.howl(0);
+    renderScreen(c, nav, {}, {}, "", false, "", wolf, false, false);
+    assert(c.has("Sound on", layout::companion[2]) && c.has("Unsaved", layout::tools[3]));
 }
 
 static void levelStates() {
@@ -166,6 +189,7 @@ static void batteryStates() {
 
 int main() {
     launcherAndRemote();
+    companionStates();
     levelStates();
     batteryStates();
 }

@@ -45,7 +45,7 @@ struct Panel {
     bool keysOk = true;
     bool touchOk = true;
     uint8_t port = 3;
-    uint8_t contact[5]{0, 0, 70, 0, 30}; // Remote
+    uint8_t contact[5]{0, 0, 84, 0, 140}; // Remote
 
     bool read(uint8_t address, uint8_t reg, uint8_t* bytes, size_t count) {
         if (address == 0x43) {

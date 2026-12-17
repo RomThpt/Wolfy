@@ -1,6 +1,7 @@
 #include "Battery.h"
 
 #include <cassert>
+#include <cstdlib>
 #include <cstring>
 
 namespace {
@@ -43,6 +44,9 @@ void expect(const wolfy::Battery& battery, const char* percent,
             const char* voltage, const char* status) {
   const auto& display = battery.display();
   assert(std::strcmp(display.percent, percent) == 0);
+  assert(battery.percent() == (*percent == '-' ? -1 : std::atoi(percent)));
+  assert(battery.charging() == (std::strcmp(status, "Charging") == 0 ||
+                               std::strcmp(status, "Pre-charge") == 0));
   assert(std::strcmp(display.voltage, voltage) == 0);
   assert(std::strcmp(display.status, status) == 0);
 }
