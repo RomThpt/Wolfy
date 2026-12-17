@@ -12,8 +12,8 @@ const art = Array.from({ length: 24 }, (_, i) => i);
 
 const names = ["Remote", "Level", "Battery", "Wolfy", "Ports", "Nearby", "Radios", "Themes",
   "System", "Focus", "Motion", "Games", "Scope", "Sensors", "Air Mouse", "Media", "Walkie",
-  "Library", "Update", "Music", "FSK", "Home"];
-const counts = [4, 2, 0, 3, 4, 3, 4, 3, 0, 5, 2, 3, 3, 3, 3, 4, 8, 4, 2, 11, 6, 3];
+  "Library", "Update", "Music", "FSK", "Home", "LoRaWAN"];
+const counts = [4, 2, 0, 3, 4, 3, 4, 3, 0, 5, 2, 3, 3, 3, 3, 4, 8, 4, 2, 11, 6, 3, 3];
 const pages = Math.ceil(names.length / 4);
 
 function render(device, selected = theme) {
@@ -406,6 +406,11 @@ test("representative examples use the firmware control positions and local state
   tap(70, 110, "Add B");
   tap(130, 110, "ReadyB");
   tap(10, 78, "LoRa TX locked");
+  open("LoRaWAN");
+  tap(190, 110, "Confirm antenna");
+  tap(190, 50, "Antenna OK");
+  tap(190, 80, "Demo joined");
+  tap(190, 110, "Demo sent");
   open("FSK");
   tap(100, 80, "B > A");
   tap(180, 80, "Pair 2");

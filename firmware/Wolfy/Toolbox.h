@@ -21,7 +21,7 @@ class Toolbox {
                                library.active(), library.reviewing(), native.get<UpdateApp>().state(),
                                native.get<MusicApp>().active(), native.get<FskApp>().active(),
                                native.get<FskApp>().antenna(), native.get<HomeApp>().active(),
-                               native.get<HomeApp>().ready());
+                               native.get<HomeApp>().ready(), native.get<LoRaWanApp>().state());
     }
 
 public:
@@ -53,13 +53,14 @@ public:
         if (radios.mode() == RadioMode::LoRa) return "LoRa";
         if (radios.mode() == RadioMode::Ieee) return "802.15.4";
         if (native.get<FskApp>().active()) return "FSK";
+        if (native.get<LoRaWanApp>().active()) return "LoRaWAN";
         return "Off";
     }
 
     bool stopping() const {
         return nearby.stopping() || radios.stopping() || themes.stopping() ||
                native.get<AirMouseApp>().stopping() || native.get<MediaApp>().stopping() ||
-               native.get<FskApp>().stopping();
+               native.get<FskApp>().stopping() || native.get<LoRaWanApp>().stopping();
     }
 
     template<class Devices>
@@ -79,6 +80,7 @@ public:
         native.get<AirMouseApp>().retry(devices.hid);
         native.get<MediaApp>().retry(devices.hid);
         native.get<FskApp>().retry(devices.fsk);
+        native.get<LoRaWanApp>().retry(devices.wan);
         const auto previousShare = nearby.mode();
         const auto previousRadio = radios.mode();
         const auto previousTheme = themes.mode();

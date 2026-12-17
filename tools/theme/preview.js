@@ -43,7 +43,8 @@ const Preview = (() => {
       [4, 102, 75, 29], [83, 102, 74, 29], [161, 102, 75, 29]],
       labels: ["Listen", "A > B", "Pair 1", "Byte +", "Ant?", "Send"] },
     { name: "Home", buttons: [[4, 94, 76, 37], [84, 94, 74, 37], [162, 94, 74, 37]],
-      labels: ["Read", "On", "Off"] }
+      labels: ["Read", "On", "Off"] },
+    { name: "LoRaWAN", buttons: three, labels: ["Ant OK", "Join", "Send"] }
   ];
   const pages = Math.ceil(tools.length / 4);
   const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ 0123456789.?!";
@@ -81,6 +82,7 @@ const Preview = (() => {
       const s = this.state, running = this.active >= 0;
       switch (this.name) {
         case "Wolfy": labels[2] += this.sound ? " on" : " off"; break;
+        case "LoRaWAN": if (running) labels[0] = "Cancel"; break;
         case "Home": if (running) labels[0] = "Cancel"; break;
         case "Radios":
           if (running) labels[this.active] = "Stop";
@@ -260,6 +262,16 @@ const Preview = (() => {
         case "Wolfy":
           if (i === 2) this.sound = !this.sound;
           else return i === 0 ? "Happy" : "Howl";
+          break;
+        case "LoRaWAN":
+          if (i === 0) {
+            this.active = running ? -1 : 0;
+            this.state = {};
+          } else if (i === 1 && this.active === 0) this.active = 1;
+          else if (i === 2 && this.active === 1) {
+            this.active = -1;
+            this.state = { sent: true };
+          }
           break;
         case "FSK":
           if (i === 0) {
@@ -485,6 +497,7 @@ const Preview = (() => {
         if (name === "Library" && i < 2) value += "  " + (i ? "Night" : theme.name);
         const disabled = tool === 0 || value === "-" ||
           (name === "Home" && i > 0 && !s.lamp) ||
+          (name === "LoRaWAN" && i > 0 && active !== i - 1) ||
           (name === "FSK" && (i >= 4 || (i === 3 ? !running : i > 0 && running))) ||
           ((name === "Media" || name === "Air Mouse") && i > 0 && !(s.enabled || (running && i === 1))) ||
           (name === "Walkie" && i > 0 && !running) || (name === "Update" && i === 1 && !running) ||
@@ -679,6 +692,13 @@ const Preview = (() => {
         label("LoRa TX locked", 120, 43, 1.5, accent);
         label("Local demo only", 120, 63, 1.5);
       }
+    }
+    if (name === "LoRaWAN") {
+      label("EU868 OTAA", 85, 46, 1.5, muted);
+      label(active === 1 ? "Demo joined" : running ? "Antenna OK" :
+        s.sent ? "Demo sent" : "Confirm antenna", 85, 70, 1.5, accent);
+      label("Battery 78%", 85, 96, 1.5);
+      label("Private network", 85, 118, 1, muted);
     }
     if (name === "FSK") {
       label(running ? "Demo RX  TX locked" : "Attach antenna  TX locked", 120, 41, 1, accent);
