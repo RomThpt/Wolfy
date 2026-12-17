@@ -137,27 +137,24 @@ void companionView(Canvas& c, int focus, const Companion& companion, bool soundS
 }
 
 template<typename Canvas>
-void remote(Canvas& c, int focus, const char* model, bool configured, const char* status) {
-    constexpr const char* names[] = {"Power", "Mute", "Vol -", "Vol +"};
-    if (!configured) {
-        label(c, layout::title, "No remote configured", 1);
-    } else {
-        char title[22];
-        if (std::strlen(model) > 21) {
-            std::snprintf(title, sizeof(title), "%.18s...", model);
-            model = title;
-        }
-        const auto r = layout::title;
-        if (*status) {
-            label(c, {r.x, r.y, r.w, 16}, model, 1);
-            label(c, {r.x, r.y + 16, r.w, 16}, status, 1, amber);
-        } else {
-            label(c, r, model, std::strlen(model) <= 10 ? 2 : 1);
-        }
+void remote(Canvas& c, int focus, const char* model, bool configured, const char* status,
+            bool climate) {
+    constexpr const char* tv[] = {"Power", "Mute", "Vol -", "Vol +"};
+    constexpr const char* ac[] = {"Off", "Fan only", "Cool 22 C", "Cool 24 C"};
+    const auto r = layout::title;
+    tile(c, r, focus == 4);
+    const char* selector = climate ? "AC > TV" : "TV > AC";
+    label(c, {r.x, r.y, r.w, 16}, configured && *status ? status : selector, 1, amber);
+    char title[22];
+    if (!configured) model = "No remote configured";
+    if (std::strlen(model) > 21) {
+        std::snprintf(title, sizeof(title), "%.18s...", model);
+        model = title;
     }
+    label(c, {r.x, r.y + 16, r.w, 16}, model, 1);
     for (int i = 0; i < 4; ++i) {
         tile(c, layout::remote[i], i == focus);
-        label(c, layout::remote[i], names[i], 2, configured ? white : muted);
+        label(c, layout::remote[i], climate ? ac[i] : tv[i], 2, configured ? white : muted);
     }
 }
 
@@ -222,7 +219,7 @@ template<typename Canvas>
 void renderScreen(Canvas& canvas, const Navigation& nav, const BatteryDisplay& battery,
                   const Level& level, const char* model, bool configured, const char* status,
                   const Companion& companion = {}, bool soundSaved = true, bool gyroReady = true,
-                  const Toolbox& toolbox = {}) {
+                  const Toolbox& toolbox = {}, bool climate = false) {
     theme::dim = nav.settings().dim;
     ui::palette = {};
     canvas.fillScreen(ui::background);
@@ -243,7 +240,7 @@ void renderScreen(Canvas& canvas, const Navigation& nav, const BatteryDisplay& b
     case Screen::Companion:
         ui::companionView(canvas, nav.focus(), companion, soundSaved, gyroReady);
         break;
-    case Screen::Remote: ui::remote(canvas, nav.focus(), model, configured, status); break;
+    case Screen::Remote: ui::remote(canvas, nav.focus(), model, configured, status, climate); break;
     case Screen::Level: ui::level(canvas, nav.focus(), level); break;
     case Screen::Battery: ui::battery(canvas, battery); break;
     case Screen::Ports:

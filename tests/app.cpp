@@ -129,7 +129,7 @@ struct Fixture {
         z = gravity;
         return sample;
     }
-    bool send(const char*, uint32_t, uint32_t) {
+    bool send(IrFrame) {
         assert(false && "Unconfigured remote must not send");
         return false;
     }
@@ -212,6 +212,25 @@ void levelDisplayLoss() {
     assert(f.poll(340) && f.starts == 2 && !f.motionOn);
     f.tap(350, 190, 60);
     assert(!f.app.level.relative() && !f.app.companion.life().xp());
+}
+
+void remoteDisplayLoss() {
+    Fixture f;
+    f.app.remote = Remote{NecTv{"Test TV", 0, 0, 1, 2, 3, true}};
+    f.tap(10, 150, 50);
+    assert(f.app.remote.configured());
+    constexpr Input down{false, true};
+    f.poll(20, down);
+    f.displayReady = false;
+    f.poll(30, down);
+    f.displayReady = true;
+    f.poll(40); // Release after recovery must not reach the sender.
+    assert(!*f.app.remote.status());
+    f.tap(50, 100, 10);
+    assert(f.app.remote.climate() && !f.app.remote.configured());
+    f.tap(60, 30, 50);
+    f.tap(70, 10, 10);
+    assert(!f.app.remote.climate() && f.app.navigation.screen() == Screen::Launcher);
 }
 
 void powerAndRemote() {
@@ -934,5 +953,6 @@ int main() {
     chargeReactions();
     level();
     levelDisplayLoss();
+    remoteDisplayLoss();
     powerAndRemote();
 }

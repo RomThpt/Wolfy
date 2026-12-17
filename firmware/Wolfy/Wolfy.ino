@@ -6,6 +6,7 @@
 #include "Motion.h"
 #include "ConfigDevice.h"
 #include "HidDevice.h"
+#include "IrDevice.h"
 #include "UpdateDevice.h"
 #include "NearbyDevice.h"
 #include "PortDevice.h"
@@ -54,10 +55,7 @@ bool setBacklight(bool awake) {
     return backlight == awake;
 }
 
-// Keep the transmitter disconnected until the profile and driver are verified.
-struct DisabledSender {
-    bool send(const char*, uint32_t, uint32_t) { return false; }
-} sender;
+wolfy::IrDevice sender;
 } // namespace
 
 void setup() {
@@ -107,7 +105,7 @@ void loop() {
         auto draw = [](auto& canvas) {
             wolfy::renderScreen(canvas, app.navigation, app.battery.display(), app.level,
                                 app.remote.model(), app.remote.configured(), app.remote.status(),
-                                app.companion, saved, app.gyroReady(), app.toolbox);
+                                app.companion, saved, app.gyroReady(), app.toolbox, app.remote.climate());
         };
         if (buffered) {
             draw(frame);
