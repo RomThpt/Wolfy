@@ -4,6 +4,24 @@
 
 namespace wolfy {
 
+// Summary of the entire session, independent of graph rollover.
+struct PulseStats {
+    int count = 0;
+    int minimum = 0;
+    int maximum = 0;
+    int sum = 0;
+
+    // All readings are non-positive. Round half steps away from zero.
+    int mean() const { return count ? (sum - count / 2) / count : 0; }
+
+    void add(int dbm) {
+        if (!count || dbm < minimum) minimum = dbm;
+        if (!count || dbm > maximum) maximum = dbm;
+        sum += dbm;
+        ++count;
+    }
+};
+
 // Session-local energy readings. Index zero is always the most recent.
 class Pulse {
 public:
@@ -16,6 +34,7 @@ public:
         int strength() const { return dbm < -120 ? 0 : dbm > -40 ? 80 : dbm + 120; }
     };
 
+    const PulseStats& stats() const { return stats_; }
     int count() const { return count_; }
     Sample sample(int age) const { return samples_[(head_ + age) % capacity]; }
     int peakCount() const { return peakCount_; }
@@ -25,6 +44,7 @@ public:
     void push(uint32_t now, int dbm) {
         // GetRssiInst reports 0 to -128 dBm in whole dBm after rounding.
         const int8_t value = dbm < -128 ? -128 : dbm > 0 ? 0 : dbm;
+        stats_.add(value);
         const bool high = recordPeak(value);
         if (high) peakAt_ = now;
         alert_ = peakCount_ && now - peakAt_ < 500;
@@ -66,6 +86,7 @@ private:
         return true;
     }
 
+    PulseStats stats_;
     Sample samples_[capacity]{};
     int head_ = 0, count_ = 0;
     int8_t peaks_[peakCapacity]{};

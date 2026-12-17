@@ -34,6 +34,20 @@ static void peaks() {
     assert(pulse.peakCount() == 3 && pulse.peak(1) == -68 && pulse.peak(2) == -69);
 }
 
+static void statistics() {
+    Pulse pulse;
+    const auto& stats = pulse.stats();
+    assert(!stats.count && !stats.mean());
+    pulse.push(0, -89);
+    pulse.push(250, -88);
+    assert(stats.mean() == -89 && stats.minimum == -89 && stats.maximum == -88);
+    pulse.push(500, -88);
+    assert(stats.mean() == -88);
+    for (int i = 3; i < 240; ++i) pulse.push(i * 250, -128);
+    assert(pulse.count() == 50 && stats.count == 240);
+    assert(stats.mean() == -128 && stats.minimum == -128 && stats.maximum == -88);
+}
+
 static void rolling() {
     Pulse pulse;
     for (int i = 0; i < 1000; ++i) {
@@ -58,6 +72,7 @@ static void timing(int dbm, int hz, uint32_t period) {
 
 int main() {
     peaks();
+    statistics();
     rolling();
     timing(INT_MIN, 800, 1000);
     timing(-88, 1600, 680);

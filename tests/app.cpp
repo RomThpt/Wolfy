@@ -409,6 +409,31 @@ void radioLifecycle(bool lora) {
     assert(f.app.toolbox.nearby.mode() == NearbyMode::Off && f.nearby.starts == 2);
 }
 
+void radioPulseControls() {
+    Fixture f;
+    auto& radio = f.app.toolbox.radios;
+    f.tap(10, 125, 10);
+    f.tap(20, 50, 110);
+    f.tap(30, 190, 80);
+    f.tap(40, 50, 80);
+    assert(radio.threshold() == -75 && !f.radios.starts);
+    f.tap(50, 190, 50);
+    f.tap(60, 50, 80);
+    assert(radio.showPeaks() && f.radios.starts == 1);
+    f.poll(20000, {true});
+    f.poll(20001);
+    f.poll(40000, {true});
+    f.poll(40001);
+    const Input limit{false, false, true, 190, 80};
+    f.poll(60040, limit);
+    f.poll(60050, limit);
+    f.poll(60060);
+    assert(radio.mode() == RadioMode::Off && radio.threshold() == -75);
+    assert(!radio.showPeaks() && !radio.summary() && radio.historyCount() == 1);
+    f.tap(60070, 50, 80);
+    assert(radio.summary() && radio.summary()->mean() == -83 && f.radios.starts == 1);
+}
+
 void staleActivation() {
     Fixture f;
     f.percent = 83;
@@ -898,6 +923,7 @@ int main() {
     controlsAndSystem();
     themeLifecycle();
     themeRadioExclusion();
+    radioPulseControls();
     staleActivation();
     portLifecycle();
     radioLifecycle(false);

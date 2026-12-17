@@ -219,12 +219,78 @@ static void pulseCleanup() {
         assert(app.stopping() == device.failStop);
         assert(!app.pulse().count() && !app.pulse().peakCount() && !app.pulse().alert());
         assert(!app.toneHz(now) && !app.toneHz(now + 1000));
-        assert(!shows(app, "Listening"));
+        assert(!shows(app, "Listening") && !app.high());
+        assert(app.historyCount() == 1 && !app.summary());
+        if (device.failStop) {
+            assert(app.update(now + 1, true, 2, device));
+            device.failStop = false;
+            assert(app.update(now + 2, true, 3, device));
+            assert(app.historyCount() == 1 && !app.summary() && app.threshold() == -80);
+        }
         if (reason == 2) assert(app.mode() == RadioMode::Ieee && shows(app, "Ch 15"));
     }
 }
 
+static void threshold() {
+    Radios app;
+    Device device;
+    assert(app.threshold() == -80 && !app.high());
+    for (int i = 0; i < 17; ++i) {
+        assert(app.update(i, true, 2, device));
+        assert(app.threshold() == -120 + (9 + i) % 17 * 5);
+    }
+    assert(!device.starts && !app.historyCount());
+    device.dbm = -80;
+    assert(app.update(50, true, 0, device) && app.high() && shows(app, "HIGH"));
+    assert(app.update(100, true, 2, device) && !app.high() && !shows(app, "HIGH"));
+    assert(app.threshold() == -75 && device.reads == 1);
+    device.dbm = -70;
+    assert(app.update(300, true, 2, device) && app.high() && device.reads == 2);
+    assert(app.update(550, true, 3, device) && app.showPeaks() && device.reads == 3);
+    assert(app.update(50 + Radios::limitMs, true, 2, device) && !app.showPeaks());
+    assert(!app.high() && app.threshold() == -70 && !app.toneHz(50 + Radios::limitMs));
+}
+
+static void history() {
+    Radios app;
+    Device device;
+    assert(app.update(0, true, 3, device) && !app.summary() && !device.starts);
+    device.failStart = true;
+    assert(app.update(1, true, 0, device) && !app.historyCount());
+    device.failStart = false;
+    device.failRead = true;
+    assert(app.update(2, true, 0, device) && !app.historyCount());
+    device.failRead = false;
+    for (int i = 0; i < 8; ++i) {
+        const uint32_t t = 1000 * (i + 1);
+        device.dbm = -100 + i;
+        assert(app.update(t, true, 0, device));
+        device.dbm += 4;
+        assert(app.update(t + 250, true, -1, device));
+        assert(app.update(t + 260, false, -1, device));
+        assert(!app.pulse().count() && !app.summary());
+    }
+    const int starts = device.starts;
+    assert(app.historyCount() == Radios::historyCapacity);
+    for (int i = 0; i < Radios::historyCapacity; ++i) {
+        assert(app.update(9000 + i, true, 3, device));
+        const auto* entry = app.summary();
+        assert(entry && entry->count == 2 && entry->minimum == -93 - i);
+        assert(entry->mean() == -91 - i && entry->maximum == -89 - i);
+        assert(!app.toneHz(9000 + i) && device.starts == starts);
+    }
+    assert(app.update(9010, true, 3, device) && !app.summary());
+    assert(app.update(9011, true, 3, device) && app.summary());
+    assert(!app.update(9012, false, -1, device) && !app.summary());
+    assert(app.update(9013, true, 1, device) && !app.high());
+    assert(app.update(9014, true, 3, device) && app.summary());
+    assert(app.update(9015, true, 1, device) && !app.summary());
+    assert(app.update(9016, true, 3, device) && app.summary()->mean() == -91);
+}
+
 int main() {
+    threshold();
+    history();
     pulseCleanup();
     receiverTests();
     Radios app;

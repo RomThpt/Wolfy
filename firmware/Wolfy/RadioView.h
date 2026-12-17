@@ -7,21 +7,41 @@
 namespace wolfy::ui {
 
 template<class Canvas>
-void radioPulse(Canvas& c, const Pulse& pulse) {
+void pulseStats(Canvas& c, int y, const PulseStats& stats) {
+    const char* names[]{"Min", "Mean", "Max >"};
+    const int levels[]{stats.minimum, stats.mean(), stats.maximum};
+    for (int i = 0; i < 3; ++i) {
+        char value[12];
+        std::snprintf(value, sizeof value, "%d", levels[i]);
+        label(c, {10 + 50 * i, y, 50, 10}, names[i], 1, muted);
+        label(c, {10 + 50 * i, y + 10, 50, 13}, value, 1.25f);
+    }
+}
+
+template<class Canvas>
+void radioPulse(Canvas& c, const Radios& app) {
+    const auto& pulse = app.pulse();
     char value[12];
     std::snprintf(value, sizeof value, "%d dBm", pulse.sample(0).dbm);
-    label(c, {10, 38, 105, 16}, "Listening", 1.5f, mint);
-    label(c, {10, 54, 105, 23}, value, 2);
+    if (app.high()) {
+        label(c, {10, 38, 68, 16}, "Listening", 1.25f, mint);
+        label(c, {78, 38, 37, 16}, "HIGH", 1.25f, amber);
+    } else label(c, {10, 38, 105, 16}, "Listening", 1.5f, mint);
+    label(c, {10, 54, 105, 23}, value, 2, app.high() ? amber : white);
     theme::drawListener(c, 119, 38, pulse.alert());
 
-    c.fillRect(10, 80, 150, 31, background);
+    c.fillRect(10, 80, 150, 24, background);
     for (int i = 0; i < pulse.count(); ++i) {
         const auto sample = pulse.sample(i);
-        const int height = 1 + 30 * sample.strength() / 80;
-        c.fillRect(157 - 3 * i, 111 - height, 2, height, sample.peak ? amber : mint);
+        const int height = 1 + 23 * sample.strength() / 80;
+        c.fillRect(157 - 3 * i, 104 - height, 2, height, sample.peak ? amber : mint);
     }
 
-    label(c, {10, 112, 42, 16}, "Peaks", 1.25f, muted);
+    if (!app.showPeaks()) {
+        pulseStats(c, 105, pulse.stats());
+        return;
+    }
+    label(c, {10, 112, 42, 16}, "Peaks >", 1, muted);
     for (int i = 0; i < Pulse::peakCapacity; ++i) {
         const bool present = i < pulse.peakCount();
         if (present) std::snprintf(value, sizeof value, "%d", pulse.peak(i));
@@ -33,30 +53,43 @@ template<class Canvas>
 void radios(Canvas& c, int focus, const Radios& app) {
     const bool lora = app.mode() == RadioMode::LoRa;
     const bool ieee = app.mode() == RadioMode::Ieee;
-    tile(c, layout::level[0], focus == 0);
-    tile(c, layout::level[1], focus == 1);
-    label(c, layout::level[0], lora ? "Stop" : "LoRa", 2);
-    label(c, layout::level[1], ieee ? "Stop" : "802.15.4", ieee ? 2 : 1.25f);
+    for (int i = 0; i < 4; ++i) tile(c, layout::radios[i], focus == i);
+    label(c, layout::radios[0], lora ? "Stop" : "LoRa", 2);
+    label(c, layout::radios[1], ieee ? "Stop" : "802.15.4", ieee ? 2 : 1.25f);
+    char value[48];
+    std::snprintf(value, sizeof value, "%d", app.threshold());
+    label(c, {170, 70, 66, 12}, "Limit >", 1, muted);
+    label(c, {170, 82, 66, 15}, value, 1.5f, app.high() ? amber : white);
 
-    tile(c, {4, 35, 162, 96}, false);
     if (app.stopping()) {
         label(c, {4, 48, 162, 25}, app.message(), 2, amber);
         label(c, {4, 84, 162, 24}, "Retrying...", 1.5f);
         return;
     }
     if (lora) {
-        radioPulse(c, app.pulse());
+        radioPulse(c, app);
         return;
     }
-    if (ieee) {
-        char value[12];
-        std::snprintf(value, sizeof(value), "%d dBm", app.dbm());
-        label(c, {4, 39, 162, 21}, "802.15.4 Ch 15", 1.5f, mint);
-        label(c, {4, 63, 162, 32}, value, 3);
+    if (const auto* stats = app.summary()) {
+        if (ieee) {
+            std::snprintf(value, sizeof value, "802.15.4 Ch 15  %d dBm", app.dbm());
+            label(c, {4, 38, 162, 18}, value, 1, mint);
+        } else label(c, {4, 38, 162, 18}, "LoRa history (dBm)", 1.25f, mint);
+        std::snprintf(value, sizeof value, "LoRa %d/%d  %d samples >", app.historyPage(),
+                      app.historyCount(), stats->count);
+        label(c, {4, 56, 162, 15}, value, 1);
+        pulseStats(c, 74, *stats);
     } else {
-        const bool error = *app.message();
-        label(c, {4, 41, 162, 23}, error ? app.message() : "Radios off", 2, error ? amber : white);
-        label(c, {4, 69, 162, 20}, "Listen up to 1 min", 1.5f);
+        if (ieee) {
+            std::snprintf(value, sizeof value, "%d dBm", app.dbm());
+            label(c, {4, 38, 162, 21}, "802.15.4 Ch 15", 1.5f, mint);
+            label(c, {4, 59, 162, 24}, value, 2);
+        } else {
+            const bool error = *app.message();
+            label(c, {4, 41, 162, 23}, error ? app.message() : "Radios off", 2, error ? amber : white);
+            label(c, {4, 64, 162, 18}, "Listen up to 1 min", 1.25f);
+        }
+        label(c, {4, 84, 162, 15}, app.historyCount() ? "LoRa history >" : "No history", 1, muted);
     }
     // Visible before either a cold start or a switch from 802.15.4.
     label(c, {4, 101, 162, 24}, "Attach LoRa antenna", 1.25f, amber);
