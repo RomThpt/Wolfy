@@ -38,6 +38,7 @@ struct Fixture {
         bool publish(int) { return !disconnected; }
     } nearby;
     struct Receiver : Device {
+        const char* loraError() const { return ""; }
         bool start(RadioMode) { ++starts; return true; }
         bool read(int& value) { value = -83; return true; }
     } radios;
