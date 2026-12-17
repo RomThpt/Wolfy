@@ -6,10 +6,11 @@ proposals and measured results from targets.
 
 ## Project status
 
-Wolfy is in the specification phase. Keep changes documentation-only until
-implementation is explicitly requested. There are no build, run, lint,
-type-check or automated test commands yet. Document reproducible commands
-when firmware is introduced.
+The firmware prototype includes portable C++17 logic. Run `make check`
+with GNU Make and a C++17 compiler. This runs `make lint` and `make typecheck`
+as one warnings-as-errors syntax pass, then builds and runs each
+`tests/*.cpp` as a standalone host test in a temporary directory.
+Keep board validation separate from host results.
 
 ## Agile development
 
