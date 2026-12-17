@@ -194,6 +194,17 @@ Only report signal strength after confirming receive mode.
 Both modes are receive-only. Neither records packets or identifiers.
 Thread and Zigbee stacks are outside the prototype scope.
 
+During LoRa reception, show **Listening**, live dBm, the last 50 readings
+and the three most recent peaks, newest first. A peak starts at 10 dB
+above the preceding four readings’ mean. Update its maximum until the
+rise falls to 5 dB or less. Highlight new highs and raise the themed
+wolf’s ears for 500 ms. Map −120 to −40 dBm linearly to graph height and,
+when sound is enabled, 35 ms beeps from 800 to 2800 Hz at intervals
+decreasing from 1000 to 200 ms. Clamp that mapping at both ends and keep
+the live reading in dBm. Use the saved volume. Silence the buzzer and
+discard the trace and peaks on stop, mode change, failure, exit, blanking
+or timeout, including during shutdown retries.
+
 ### Themes
 
 The confirmed prototype uses [Wolfy Theme v1](themes/README.md). Show the
@@ -292,7 +303,7 @@ observed results when testing.
 | W12 | Probe Qwiic with no accessory and a known compatible device. Read known Grove and HAT inputs | Internal addresses are skipped. The external address, digital levels and raw ADC counts match the fixture |
 | W13 | Toggle USB stream with a serial monitor, disconnect and reconnect, then exit | Grove, HAT and signed mA appear once per second. Unavailable output shows “Wait”. Export stops on exit |
 | W14 | Share once over Wi-Fi and once over BLE with a phone. Keep the display awake | Only battery percentage is shared. Switching ends the previous mode. BLE disconnect and the two-minute limit end sharing |
-| W15 | Attach the LoRa antenna, select LoRa, then select 802.15.4 and keep the display awake | The receiver shows dBm at 868 MHz or on channel 15, with no transmission. Listening stops within one minute |
+| W15 | Attach the LoRa antenna. Try LoRa muted and with sound, vary received power, then switch to 802.15.4 and keep the display awake | At 868 MHz, verify live dBm, the rolling graph, peaks, ears and pitch, rate and volume. Channel 15 shows dBm silently. No transmission. Listening stops within one minute |
 | W16 | Open each session-based tool, cancel input, start activity, blank and wake. Simulate a failed radio stop | Entry, cancellation and wake start nothing. Blanking stops activity. Shutdown retries block new wireless sessions |
 | W17 | Install distinct themes over USB and temporary Wi-Fi, then reboot offline | Both modes show instructions and report success. The chosen icons, mascot and palette persist across the original pages, with the palette applied to all tools |
 | W18 | Interrupt an upload, reject a damaged file, simulate unavailable storage and reset a valid installation | Keep the previous valid selection on failed transfer. Fall back to Evergreen if nothing loads. Reset survives reboot |

@@ -39,6 +39,7 @@ int backlight = -1;
 
 wolfy::Motion motion(registers);
 wolfy::Feedback feedback;
+wolfy::NessoBuzzer buzzer;
 wolfy::SettingsStore settingsStore;
 wolfy::Settings lastAttempt;
 bool saved = true;
@@ -84,7 +85,8 @@ void loop() {
     const auto input = controls.poll(now, registers);
     bool redraw = app.update(now, input, registers, motion, sender, devices, displayReady);
     const auto& settings = app.navigation.settings();
-    feedback.update(registers, app.companion, settings.volume);
+    feedback.update(registers, app.companion, buzzer, settings.volume,
+                    app.toolbox.radios.toneHz(millis()));
     Preferences prefs;
     auto& life = app.companion.life();
     const bool failed = life.failed();

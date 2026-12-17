@@ -1,6 +1,7 @@
 #pragma once
 
 #include <stdint.h>
+#include "Pulse.h"
 
 namespace wolfy {
 
@@ -12,6 +13,8 @@ public:
     static constexpr uint32_t sampleMs = 250;
 
     RadioMode mode() const { return mode_; }
+    const Pulse& pulse() const { return pulse_; }
+    uint16_t toneHz(uint32_t now) { return pulse_.toneHz(now); }
     int dbm() const { return dbm_; }
     const char* message() const { return message_; }
     bool stopping() const { return stopping_; }
@@ -52,12 +55,14 @@ public:
         sampled_ = now;
         if (!device.read(dbm_))
             return stop(device, mode_ == RadioMode::LoRa ? device.loraError() : "Read failed");
+        if (mode_ == RadioMode::LoRa) pulse_.push(now, dbm_);
         return true;
     }
 
 private:
     template<class Device>
     bool stop(Device& device, const char* reason) {
+        pulse_ = {};
         dbm_ = 0;
         stopping_ = !device.stop();
         if (!stopping_) mode_ = RadioMode::Off;
@@ -65,6 +70,7 @@ private:
         return true;
     }
 
+    Pulse pulse_;
     RadioMode mode_ = RadioMode::Off;
     uint32_t started_ = 0;
     uint32_t sampled_ = 0;

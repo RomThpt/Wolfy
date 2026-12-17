@@ -42,6 +42,9 @@ struct Canvas {
     std::string labels;
     void setTextSize(float size) { scale = size; }
     void setTextColor(uint16_t) {}
+    void fillRect(int x, int y, int w, int h, uint16_t) {
+        assert(x >= 4 && x + w <= 166 && y >= 35 && y + h <= 131);
+    }
     void fillRoundRect(int, int, int, int, int, uint16_t) {}
     void drawString(const char* label, int x, int y) {
         assert(y >= 32 && y + 8 * scale <= 135);
@@ -199,7 +202,30 @@ static void receiverTests() {
     assert(app.update(603, false, -1, device) && !device.active());
 }
 
+static void pulseCleanup() {
+    for (int reason = 0; reason < 6; ++reason) {
+        Radios app;
+        Device device;
+        assert(app.update(0, true, 0, device));
+        for (int i = 1; i < 4; ++i) assert(app.update(i * 250, true, -1, device));
+        device.dbm = -88;
+        assert(app.update(1000, true, -1, device));
+        assert(app.pulse().peakCount() == 1 && app.toneHz(1000));
+        device.failRead = reason == 0;
+        device.failStop = reason == 1;
+        const int request = reason == 2 ? 1 : reason == 3 ? 0 : -1;
+        const uint32_t now = reason == 4 ? Radios::limitMs : 1250;
+        assert(app.update(now, reason != 1 && reason != 5, request, device));
+        assert(app.stopping() == device.failStop);
+        assert(!app.pulse().count() && !app.pulse().peakCount() && !app.pulse().alert());
+        assert(!app.toneHz(now) && !app.toneHz(now + 1000));
+        assert(!shows(app, "Listening"));
+        if (reason == 2) assert(app.mode() == RadioMode::Ieee && shows(app, "Ch 15"));
+    }
+}
+
 int main() {
+    pulseCleanup();
     receiverTests();
     Radios app;
     Device device;
@@ -210,7 +236,7 @@ int main() {
 
     const uint32_t first = UINT32_MAX - 100;
     assert(app.update(first, true, 0, device));
-    assert(device.mode == RadioMode::LoRa && shows(app, "868 MHz"));
+    assert(device.mode == RadioMode::LoRa && shows(app, "Listening") && !shows(app, "Attach"));
     assert(shows(app, "-128 dBm") && shows(app, "Stop"));
     device.dbm = -52;
     assert(!app.update(first + Radios::sampleMs - 1, true, -1, device));

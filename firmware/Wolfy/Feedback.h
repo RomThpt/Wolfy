@@ -7,16 +7,25 @@
 
 namespace wolfy {
 
+#ifdef ARDUINO
+struct NessoBuzzer {
+    bool attach(uint16_t hz) { return ledcAttach(BEEP_PIN, hz, 8); }
+    bool tune(uint16_t hz) { return ledcChangeFrequency(BEEP_PIN, hz, 8) != 0; }
+    bool write(uint8_t duty) { return ledcWrite(BEEP_PIN, duty); }
+};
+#endif
+
 class Feedback {
 public:
-    bool quiet() const { return led_ == 0 && beeping_ == 0; }
+    bool quiet() const { return led_ == 0 && duty_ == 0; }
 
     // Service even when asleep to retry a failed switch-off. NessoDisplay
     // configures the active-low LED on bit 7 of the second PI4IOE5V6408.
     template<class Regs, class Buzzer>
-    void update(Regs& regs, const Companion& companion, Buzzer& buzzer) {
-        const bool beep = companion.beep();
-        if (beep != beeping_) beeping_ = buzzer.set(beep) ? beep : -1;
+    void update(Regs& regs, const Companion& companion, Buzzer& buzzer,
+                uint8_t volume, uint16_t pulseHz) {
+        const uint16_t hz = companion.beep() ? 1800 : pulseHz;
+        sound(buzzer, companion.sound() ? hz : 0, volume);
 
         const bool light = companion.light();
         if (light == led_) return;
@@ -29,28 +38,29 @@ public:
         led_ = regs.write(0x44, 0x05, &port, 1) ? light : -1;
     }
 
-#ifdef ARDUINO
-    template<class Regs>
-    void update(Regs& regs, const Companion& companion, uint8_t volume) {
-        buzzer_.duty = volume == 1 ? 12 : volume == 2 ? 40 : 128;
-        update(regs, companion, buzzer_);
-    }
-#endif
-
 private:
-#ifdef ARDUINO
-    struct Buzzer {
-        bool set(bool enabled) {
-            if (!attached && !enabled) return true;
-            if (!attached) attached = ledcAttach(BEEP_PIN, 1800, 8);
-            return attached && ledcWrite(BEEP_PIN, enabled ? duty : 0);
+    template<class Buzzer>
+    void sound(Buzzer& buzzer, uint16_t hz, uint8_t volume) {
+        if (!hz || !volume) {
+            if (duty_ != 0) duty_ = buzzer.write(0) ? 0 : -1;
+            return;
         }
-        uint8_t duty = 128;
-        bool attached = false;
-    } buzzer_;
-#endif
+
+        const int duty = volume == 1 ? 12 : volume == 2 ? 40 : 128;
+        if (hz == frequency_ && duty == duty_) return;
+        if (!frequency_) {
+            if (!buzzer.attach(hz)) return;
+        } else if (hz != frequency_ && !buzzer.tune(hz)) {
+            duty_ = buzzer.write(0) ? 0 : -1;
+            return;
+        }
+        frequency_ = hz;
+        duty_ = buzzer.write(duty) ? duty : -1;
+    }
+
     int led_ = -1;
-    int beeping_ = 0;
+    uint16_t frequency_ = 0;
+    int duty_ = 0;
 };
 
 } // namespace wolfy
