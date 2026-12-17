@@ -47,7 +47,46 @@ struct Fixture {
         bool start(ThemeMode, ThemeInstall::Password&) { ++starts; return true; }
         Transfer poll(uint32_t) { return result; }
         bool reset() { ++resets; return true; }
+        const char* slotName(int slot) const { return slot == 1 ? "Night" : nullptr; }
+        bool selectSlot(int slot) { return slot == 1; }
     } themes;
+    struct Config {
+        Navigation& nav;
+        Settings candidate{};
+        ConfigState result = ConfigState::Waiting;
+        int starts = 0, cancels = 0;
+        bool start() { ++starts; return true; }
+        void cancel() { ++cancels; }
+        ConfigState poll() const { return result; }
+        bool apply() { return nav.applySettings(candidate); }
+    } config{app.navigation};
+    struct Hid : Device {
+        HidLink state = HidLink::Waiting;
+        int reports = 0, dx = 0, dy = 0;
+        bool start(bool) { ++starts; return true; }
+        HidLink link() { return state; }
+        int passkey() const { return -1; }
+        uint16_t peer() const { return 0x1234; }
+        bool mouse(int8_t x, int8_t y, uint8_t) {
+            dx = x;
+            dy = y;
+            ++reports;
+            return true;
+        }
+        bool media(uint8_t) { ++reports; return true; }
+    } hid;
+    struct Updates {
+        int starts = 0, cancels = 0, installs = 0;
+        firmware::State result = firmware::State::Receiving;
+        bool start() { ++starts; return true; }
+        void cancel() { ++cancels; }
+        firmware::State poll(uint32_t) const { return result; }
+        firmware::State install() { ++installs; return firmware::State::Installed; }
+        int percent() const { return 0; }
+        uint32_t release() const { return 2; }
+    } updates;
+    WalkieDevice walkie;
+    DailyMotionSample dailyMotion;
     int reads = 0;
     int starts = 0;
     int stops = 0;
@@ -73,23 +112,44 @@ struct Fixture {
         }
         return true;
     }
-    bool start() { ++starts; return available; }
-    bool stop() { ++stops; return stopOk; }
-    bool startGyro() { ++gyroStarts; return available; }
+    bool motionOn = false;
+    bool start() { ++starts; motionOn = available; return motionOn; }
+    bool stop() { ++stops; if (stopOk) motionOn = false; return stopOk; }
+    bool startGyro() { ++gyroStarts; motionOn = available; return motionOn; }
     float gravity = 1;
     MotionReading readMotion() {
-        assert(gyroStarts && app.navigation.screen() == Screen::Companion);
-        return {sample, sample, speed, 0, 0, gravity};
+        assert(motionOn && gyroStarts && (app.navigation.screen() == Screen::Companion ||
+                              app.toolbox.native.get<AirMouseApp>().pointing()));
+        return {sample, sample, speed, 0, 0, gravity, 10, -20};
     }
     Sample read(float& x, float& y, float& z) {
-        assert(available && starts > stops);
+        assert(available && motionOn);
         x = y = 0;
-        z = 1;
+        z = gravity;
         return sample;
     }
     bool send(const char*, uint32_t, uint32_t) {
         assert(false && "Unconfigured remote must not send");
         return false;
+    }
+
+    // Open by title via the real page controls, including after reordering.
+    template<class App>
+    App& open(uint32_t release = 60) {
+        auto& nav = app.navigation;
+        assert(nav.screen() == Screen::Launcher);
+        int id = Navigation::firstNative;
+        while (id < Navigation::toolCount &&
+               std::strcmp(Navigation::descriptor(id).title, App::descriptor.title)) ++id;
+        assert(id < Navigation::toolCount);
+        const int slot = nav.settings().position(id);
+        const int pages = (slot / Navigation::pageSize - nav.pageIndex() + Navigation::pageCount)
+                          % Navigation::pageCount;
+        for (int i = pages; i; --i) tap(release - i * 10, 125, 10);
+        const auto tile = layout::remote[slot % Navigation::pageSize];
+        tap(release, tile.x, tile.y);
+        assert(nav.nativeIndex() == id - Navigation::firstNative);
+        return app.toolbox.native.get<App>();
     }
 
     bool poll(uint32_t now, Input input = {}) {
@@ -135,6 +195,22 @@ void level() {
     assert(f.starts == 2 && f.app.level.status() == LevelStatus::Unavailable);
     f.tap(800, 10, 10);
     assert(f.app.navigation.screen() == Screen::Launcher);
+}
+
+void levelDisplayLoss() {
+    Fixture f;
+    f.tap(10, 150, 80);
+    f.sample = Sample::Fresh;
+    for (uint32_t t = 40; t <= 320; t += 40) f.poll(t);
+    assert(f.app.level.status() == LevelStatus::Stable);
+    f.displayReady = false;
+    f.poll(330);
+    assert(!f.motionOn && f.app.level.status() == LevelStatus::Unavailable);
+    f.available = false;
+    f.displayReady = true;
+    assert(f.poll(340) && f.starts == 2 && !f.motionOn);
+    f.tap(350, 190, 60);
+    assert(!f.app.level.relative() && !f.app.companion.life().xp());
 }
 
 void powerAndRemote() {
@@ -198,6 +274,21 @@ void chargeReactions() {
     assert(f.poll(1000) && f.app.companion.pose() == Pose::Charging);
     f.percent = -1;
     assert(f.poll(2000) && f.app.companion.pose() == Pose::Idle);
+}
+
+void companionDisplayLoss() {
+    Fixture f;
+    f.tap(10, 50, 80);
+    f.sample = Sample::Fresh;
+    f.poll(30); // Arm twist and face-up detection.
+    f.displayReady = false;
+    f.poll(35);
+    f.displayReady = true;
+    f.speed = 200;
+    f.gravity = -1;
+    f.poll(50);
+    f.poll(70);
+    assert(f.app.companion.pose() == Pose::Idle && !f.app.companion.life().xp());
 }
 
 void motionLoss() {
@@ -579,7 +670,226 @@ void configuration() {
     assert(nav.launcherUtc == 0 && !f.nearby.starts && !f.themes.starts && !f.radios.starts);
 }
 
+void offlineEntry() {
+    Fixture f;
+    for (int id = 0; id < Navigation::toolCount; ++id) {
+        const int time = 10 + 800 * id;
+        f.poll(time, {false, true});
+        f.poll(time + 10);
+        f.poll(time + 20, {false, true});
+        f.poll(time + 720);
+        assert(f.app.navigation.screen() == Screen::Launcher && f.app.navigation.focus() == id);
+        f.poll(time + 730, {true});
+        f.poll(time + 740);
+    }
+    assert(!f.app.navigation.focus());
+    assert(!f.nearby.starts && !f.radios.starts && !f.themes.starts && !f.hid.starts);
+    assert(!f.config.starts && !f.updates.starts && !f.ports.lines && !f.ports.probes);
+    assert(!f.app.companion.life().xp() && !f.motionOn && !f.app.toolbox.keepAwake());
+}
+
+void dailySessions() {
+    Fixture f;
+    auto& focus = f.open<FocusApp>();
+    assert(!focus.active());
+    f.tap(70, 190, 50);
+    const Input key{false, true};
+    f.poll(1500060, key);
+    assert(f.app.navigation.awake() && focus.active());
+    assert(f.poll(1500070, key));
+    f.poll(1500080);
+    assert(!focus.active() && f.app.companion.life().xp() == 5);
+    f.tap(1500090, 190, 50); // Break completion has no event.
+    f.poll(1800080, key);
+    assert(f.poll(1800090, key));
+    f.poll(1800100);
+    assert(!focus.active() && f.app.companion.life().xp() == 5);
+    f.tap(1800110, 10, 10);
+    auto& motion = f.open<MotionApp>(1800120);
+    assert(!motion.active() && !f.starts);
+    f.tap(1800130, 190, 50);
+    assert(f.starts == 1 && motion.active());
+    f.sample = Sample::Fresh;
+    f.poll(1800170);
+    f.sample = Sample::Pending;
+    assert(f.poll(1800270) && !f.dailyMotion.fresh);
+    f.sample = Sample::Fresh;
+    f.gravity = 1.3f;
+    f.poll(1800310);
+    assert(!motion.steps()); // Old resting sample cannot arm a step.
+    f.gravity = 1;
+    f.poll(1800350);
+    f.gravity = 1.3f;
+    f.poll(1800390);
+    assert(motion.steps() == 1);
+    f.sample = Sample::Pending;
+    f.poll(1830390);
+    assert(f.app.navigation.awake());
+    f.stopOk = false;
+    f.tap(1830400, 190, 50);
+    assert(!motion.active() && f.stops == 1);
+    f.tap(1830410, 10, 10);
+    auto& games = f.open<GamesApp>(1830420);
+    f.tap(1830430, 190, 50);
+    assert(f.starts == 1 && games.active());
+    f.stopOk = true;
+    f.poll(1830440);
+    assert(f.starts == 2);
+    const int stopped = f.stops;
+    f.poll(1832920, key);
+    assert(f.poll(1832930, key)); // The first drop is never in the middle.
+    f.poll(1832940);
+    assert(!games.active() && f.app.companion.life().mood() == Mood::Shy);
+    assert(f.stops == stopped + 1);
+}
+
+void hidLifecycle() {
+    Fixture f;
+    auto& mouse = f.open<AirMouseApp>();
+    assert(!f.hid.starts && !f.gyroStarts);
+    f.tap(70, 20, 80);
+    assert(!std::strcmp(f.app.toolbox.radioStatus(), "BLE"));
+    const Input enable{false, false, true, 150, 80};
+    f.poll(80, enable);
+    f.hid.state = HidLink::Ready;
+    assert(f.poll(90, enable));
+    f.poll(100);
+    assert(mouse.ready() && !f.gyroStarts && !f.hid.reports);
+    f.tap(110, 150, 80);
+    assert(mouse.pointing() && f.gyroStarts == 1);
+    f.sample = Sample::Fresh;
+    f.poll(130);
+    assert(f.hid.reports == 1 && f.hid.dx == 2 && f.hid.dy == -4);
+    f.sample = Sample::Pending;
+    const Input stop{false, false, true, 20, 80};
+    f.poll(140, stop);
+    f.sample = Sample::Error;
+    assert(f.poll(150, stop));
+    f.poll(160);
+    assert(!mouse.active() && f.hid.starts == 1 && f.hid.stops == 1 && f.stops == 1);
+    assert(f.hid.reports == 1);
+    f.tap(170, 10, 10);
+    auto& media = f.open<MediaApp>(180);
+    f.tap(190, 20, 80);
+    f.poll(200);
+    assert(media.ready());
+    f.tap(210, 150, 80);
+    f.tap(220, 150, 80);
+    assert(f.hid.reports == 3 && f.gyroStarts == 1);
+    f.hid.stopOk = false;
+    f.poll(30220);
+    assert(!f.app.navigation.awake() && media.stopping());
+    f.poll(30230);
+    assert(f.hid.stops == 3 && !std::strcmp(f.app.toolbox.radioStatus(), "Stopping"));
+    f.poll(30240, stop);
+    f.poll(30250);
+    f.tap(30260, 10, 10);
+    for (int i = 0; i < Navigation::pageCount && f.app.navigation.pageIndex() != 1; ++i)
+        f.tap(30270 + 10 * i, 125, 10);
+    assert(f.app.navigation.pageIndex() == 1);
+    f.tap(30300, 50, 110);
+    f.tap(30310, 190, 50, false);
+    assert(!f.radios.starts);
+    const Input key{false, true};
+    f.poll(30320, key);
+    f.hid.stopOk = true;
+    assert(f.poll(30330, key));
+    f.poll(30340);
+    assert(!f.radios.starts && !media.stopping());
+    f.tap(30350, 190, 50);
+    assert(f.radios.starts == 1);
+    f.radios.stopOk = false;
+    f.tap(30360, 10, 10);
+    f.open<AirMouseApp>(30420);
+    f.tap(30430, 20, 80, false);
+    assert(f.hid.starts == 2);
+}
+
+void updateLifecycle() {
+    Fixture f;
+    auto& updater = f.open<UpdateApp>();
+    assert(!f.updates.starts);
+    f.tap(70, 50, 110);
+    f.poll(40000);
+    assert(f.app.navigation.awake() && updater.active());
+    const Input install{false, false, true, 150, 110};
+    f.poll(40010, install);
+    f.updates.result = firmware::State::Verified;
+    assert(f.poll(40020, install));
+    f.poll(40030);
+    assert(!f.updates.installs && updater.state() == firmware::State::Verified);
+    f.tap(40040, 10, 10);
+    assert(f.updates.cancels == 1 && !updater.active());
+    f.open<UpdateApp>(40050);
+    f.tap(40060, 50, 110);
+    f.poll(40070);
+    f.tap(40080, 150, 110);
+    assert(f.updates.installs == 1 && updater.state() == firmware::State::Installed);
+}
+
+void idleApps() {
+    Fixture f;
+    auto& scope = f.open<ScopeApp>();
+    assert(!f.ports.samples);
+    f.tap(70, 190, 50);
+    assert(scope.active() && f.ports.samples == 1);
+    f.poll(30070, {false, true});
+    f.poll(30080);
+    assert(!scope.active() && !scope.size() && f.ports.samples == 1);
+    f.tap(30090, 10, 10);
+    auto& walkie = f.open<WalkieApp>(30150);
+    f.tap(30160, 10, 80);
+    assert(walkie.active() && !std::strcmp(f.app.toolbox.radioStatus(), "Off"));
+    f.poll(50160, {true});
+    f.poll(50170);
+    f.poll(70160, {true});
+    f.poll(70170);
+    const Input stop{false, false, true, 10, 80};
+    f.poll(90150, stop);
+    f.poll(90160, stop);
+    f.poll(90170);
+    assert(!walkie.active() && !f.radios.starts && !f.hid.starts && !f.nearby.starts);
+}
+
+void librarySession() {
+    Fixture f;
+    auto& library = f.open<LibraryApp>();
+    assert(!f.config.starts);
+    auto& nav = f.app.navigation;
+    const int id = nav.nativeIndex() + Navigation::firstNative;
+    auto& candidate = f.config.candidate;
+    candidate.sound = 1;
+    candidate.favorites[0] = id;
+    std::swap(candidate.order[0], candidate.order[id - 4]);
+    f.tap(70, 50, 110);
+    const Input confirm{false, false, true, 150, 110};
+    f.poll(80, confirm);
+    f.config.result = ConfigState::Review;
+    assert(f.poll(90, confirm));
+    f.poll(100);
+    assert(library.reviewing() && !f.app.companion.sound());
+    f.tap(110, 150, 110);
+    assert(!library.active() && f.app.companion.sound());
+    assert(!std::memcmp(&candidate, &nav.settings(), sizeof candidate));
+    assert(nav.nativeIndex() == id - Navigation::firstNative);
+    f.tap(120, 10, 10);
+    assert(nav.focus() == 4);
+    f.open<LibraryApp>(130);
+    f.tap(140, 50, 110);
+    f.poll(150);
+    assert(library.reviewing());
+    f.poll(30140, confirm);
+    f.poll(30150);
+    assert(!library.active() && f.config.cancels == 2);
+}
+
 int main() {
+    offlineEntry();
+    librarySession();
+    dailySessions();
+    hidLifecycle();
+    updateLifecycle();
+    idleApps();
     sleepBlocked();
     configuration();
     progression();
@@ -591,7 +901,9 @@ int main() {
     radioLifecycle();
     companion();
     motionLoss();
+    companionDisplayLoss();
     chargeReactions();
     level();
+    levelDisplayLoss();
     powerAndRemote();
 }

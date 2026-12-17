@@ -4,6 +4,9 @@
 #include "Screens.h"
 #include "Feedback.h"
 #include "Motion.h"
+#include "ConfigDevice.h"
+#include "HidDevice.h"
+#include "UpdateDevice.h"
 #include "NearbyDevice.h"
 #include "PortDevice.h"
 #include "RadioDevice.h"
@@ -22,6 +25,11 @@ struct Devices {
     wolfy::RadioDevice radios;
     wolfy::ThemeDevice themes;
     wolfy::SystemDevice system;
+    wolfy::DailyMotionSample dailyMotion{};
+    wolfy::HidDevice hid;
+    wolfy::WalkieDevice walkie;
+    wolfy::ConfigDevice<wolfy::Navigation> config{app.navigation};
+    wolfy::UpdateDevice updates;
 } devices;
 NessoDisplay display;
 LGFX_Sprite frame(&display);

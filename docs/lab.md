@@ -46,8 +46,7 @@ select a register for reading. The tools never configure the sensor.
 
 ## Verification
 
-Run `make check` for the host tests. Launcher registration is tracked in
-[#44](https://github.com/RomThpt/Wolfy/issues/44). On the Nesso N1, check
+Run `make check` for the host tests. On the Nesso N1, check
 [W02, W04, W08 and W09](../SPEC.md), compare D2 and D3 with Ports, verify
 timing and trace scaling, and test identification, disconnection and
 recovery with each supported sensor.

@@ -5,11 +5,10 @@ the file directly, keeping its two scripts beside it. Verification uses Web
 Crypto and the owner public key. USB transfer requires Web Serial. There is
 no server, external script, automatic port selection or network request.
 
-The receiver is a native app for the Nesso N1. A build must register
-`UpdateApp`, supply `UpdateDevice updates` in the device collection, keep the
-display awake while `active()` is true and cancel pending input when
-`state()` changes. A firmware build without that integration cannot receive
-updates or produce the release marker required by the signer.
+The [Update app](../firmware/Wolfy/UpdateApp.h) keeps the display awake
+during receipt and review. A held Install cannot carry over into review.
+Open the verifier directly or use **Verify a signed firmware update** in
+[Wolfy Studio](../tools/theme/index.html).
 
 ## Prepare and check a release
 

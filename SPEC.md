@@ -1,6 +1,6 @@
 # Wolfy
 
-**Product specification · Draft 0.4 · 17 December 2026**
+**Product specification · Draft 0.5 · 17 December 2026**
 
 Wolfy is a pocket multitool for the Arduino Nesso N1. The design takes
 inspiration from the Flipper Zero's small, self-contained tools. The goal is
@@ -15,9 +15,9 @@ and appliance testing are pending.
 
 ## 1. First release
 
-The proposed first release runs on the stock board, away from a computer,
-without an account or an existing network connection. Its core tools and
-optional diagnostics are listed below.
+The prototype starts offline on the stock board without an account or
+an existing network connection. Some optional tools need an accessory
+or computer. The proposed release outcomes are listed below.
 
 | Tool | What the user wants to do | What success looks like |
 | --- | --- | --- |
@@ -30,6 +30,16 @@ optional diagnostics are listed below.
 | Radios | Measure channel energy | Read dBm on a fixed channel with the selected receiver |
 | Themes | Personalize Wolfy | Install a mascot, tool icons and palette locally and restore Evergreen on request |
 | System | Check device status offline | Read memory, flash capacity, chip temperature, uptime, UTC time and radio status |
+| Focus | Time a task | Start, pause and reset a work interval, countdown or stopwatch |
+| Motion | Estimate steps | Count acceleration peaks during an explicit session and show missing readings |
+| Games | Play a short round | Catch four moons or repeat four arrows by tilting or selecting buttons |
+| Scope | Compare two HAT channels | Graph recent ADC counts and show gaps for missing samples |
+| Sensors | Read a Qwiic temperature module | Check identity before showing a fresh TMP116 or TMP117 reading |
+| Air Mouse | Move a computer pointer | Pair, enable and use rotation and click controls |
+| Media | Control a media player | Pair, enable and send playback or volume commands |
+| Walkie | Try a local conversation | Send short texts between simulated peers A and B in memory |
+| Library | Manage themes and settings | Select a valid slot or back up and restore settings over USB |
+| Update | Install a signed build | Stage a newer version over USB and select it for boot only with local approval |
 
 Remote is the proposed headline tool. It needs one known appliance and a
 verified set of infrared commands. If no appliance is available, the first
@@ -41,7 +51,7 @@ hardware demonstration can use Level and Battery while Remote remains unverified
 | --- | --- |
 | 135 × 240 color touchscreen and two programmable keys | Use landscape mode at 240 × 135 and support both touch and physical controls |
 | Infrared transmitter | Send known commands. Learning from another remote requires an external receiver |
-| BMI270 accelerometer and gyroscope | Measure stationary tilt and detect twists on the companion screen |
+| BMI270 accelerometer and gyroscope | Measure tilt, recognize motion, estimate steps and drive pointer movement |
 | Rechargeable 250 mAh battery and fuel gauge | Read the gauge and measure runtime on a real device |
 | ESP32-C6, 16 MB flash, Wi-Fi, Bluetooth LE and a separate LoRa radio | Store settings locally. Start wireless features only on request, one at a time |
 | Grove, Qwiic and expansion pins | Support input readings and address probes. NFC and 125 kHz RFID each require suitable external hardware |
@@ -55,8 +65,9 @@ The confirmed launcher starts with Remote highlighted. The WOLFY wordmark
 and battery status sit above a divider. An animated wolf appears to the
 left of Remote, Level and Battery on the first page. By default the next page holds
 Ports, Nearby, Radios and Themes. Each additional page holds up to four
-tools in a two-by-two grid. System initially starts the third page. Advancing from
-the last page returns to the first.
+tools in a two-by-two grid. Page three starts with System, Focus, Motion
+and Games. Page four has Scope, Sensors, Air Mouse and Media. The fifth
+page has Walkie, Library and Update. Advancing again returns to page one.
 The Evergreen theme uses mint highlights, ivory text and a dark pine background.
 An outline marks the selection.
 
@@ -110,8 +121,8 @@ The confirmed prototype behavior is as follows.
   12 seconds without a reaction or screen change. Waking the display starts
   a brief wake animation. A charging or pre-charge reading takes priority
   over the tired pose at 15% or less. Unknown charge never means empty.
-- **Pet** makes Wolfy happy. **Howl** shows a howling pose. Only the companion
-  view reads the gyroscope. A twist from rest makes Wolfy run. The two
+- **Pet** makes Wolfy happy. **Howl** shows a howling pose. The companion
+  uses the gyroscope to detect a twist from rest and make Wolfy run. The two
   explicit actions remain available when “No gyro” indicates missing data.
   Read acceleration alongside rotation for shake and flip reactions.
   Show [mood, level, XP and badges](docs/life.md). Award a tool bonus
@@ -203,12 +214,36 @@ time and wireless activity. Sample once per second while visible. Use a
 dash for missing temperature or flash and “Unset” for an uninitialized
 clock. Never request network access for diagnostics.
 
+### Other native tools
+
+The following behaviors describe the integrated prototype. Sensor tuning,
+radio compatibility and power use still need hardware checks.
+
+- [Focus, Motion and Games](docs/daily.md) run in the foreground. Stop on
+  exit. Emit one companion outcome for completed work, a countdown or a
+  finished round. Discard stale accelerometer input after 100 ms.
+- [Scope and Sensors](docs/lab.md) sample only on request. Keep 64 HAT
+  pairs in RAM. Probe the selected temperature module without querying the
+  onboard charger address. Clear the last reading on failure.
+- [Air Mouse and Media](docs/hid.md) require Pair and a separate Enable
+  after the peer appears. Stop on idle blanking, link loss, exit or the
+  two-minute limit. Stop pointing if fresh gyro data stops for 250 ms.
+- [Walkie](docs/walkie.md) simulates two peers locally. Keep LoRa TX
+  disabled. Clear both inboxes on exit, blanking or after 60 seconds.
+- [Library](docs/library.md) selects one of two validated theme slots.
+  Export settings or review a restore over USB for up to 30 seconds.
+  Applying a restore requires a fresh confirmation on the device.
+- [Update](docs/update.md) accepts signed packages for newer releases.
+  Stage in the inactive application slot within two minutes. After
+  verification, allow 30 seconds to select Install. Restart manually.
+
 ## 5. Power and firmware design
 
 Switch off the backlight after 30 seconds without input. Saver shortens
 that interval to 15 seconds outside Themes. Keep it on while
-Level is active or a theme transfer is open. Start a fresh 30-second
-interval when the installer finishes so the result stays visible. The first
+Level is open, Focus is running, Motion is tracking, a game is underway
+or Themes or Update has an active transfer or installation review. Start
+a fresh idle interval on completion, always 30 seconds for Themes. The first
 touch or key press after blanking wakes the screen and consumes the entire
 gesture. Measure current draw with the display on and off before setting a
 runtime target. Never enter deep sleep on idle. Require a second action
@@ -224,11 +259,12 @@ so navigation can be tested without a board.
   launcher owns navigation, inactivity timing and wake behavior.
 - Each tool owns its screen state and releases its resources on exit.
   A missing peripheral should disable only the affected feature.
-- Require an initialized display and a completed action to start second-page
-  activities. Stop them on exit or blanking. Retry failed radio shutdowns
+- Require an initialized display and a completed action before starting
+  a scan, transfer, pairing or other interactive session. Stop them on exit or blanking. Retry failed radio shutdowns
   even while blank and block new wireless sessions until shutdown succeeds.
 - Keep the initial remote profile in firmware and calibration in memory.
-  The first release needs no filesystem, saved credentials or activity log.
+  Keep temporary Wi-Fi passwords out of storage. Paired HID hosts can
+  retain BLE bonds across restarts.
 
 ## 6. Acceptance checks
 
@@ -255,14 +291,20 @@ observed results when testing.
 | W13 | Toggle USB stream with a serial monitor, disconnect and reconnect, then exit | Grove, HAT and signed mA appear once per second. Unavailable output shows “Wait”. Export stops on exit |
 | W14 | Share once over Wi-Fi and once over BLE with a phone. Keep the display awake | Only battery percentage is shared. Switching ends the previous mode. BLE disconnect and the two-minute limit end sharing |
 | W15 | Attach the LoRa antenna, select LoRa, then select 802.15.4 and keep the display awake | The receiver shows dBm at 868 MHz or on channel 15, with no transmission. Listening stops within one minute |
-| W16 | Open each second-page tool, cancel input, start activity, blank and wake. Simulate a failed radio stop | Entry, cancellation and wake start nothing. Blanking stops activity. Shutdown retries block new wireless sessions |
+| W16 | Open each session-based tool, cancel input, start activity, blank and wake. Simulate a failed radio stop | Entry, cancellation and wake start nothing. Blanking stops activity. Shutdown retries block new wireless sessions |
 | W17 | Install distinct themes over USB and temporary Wi-Fi, then reboot offline | Both modes show instructions and report success. The chosen icons, mascot and palette persist across the original pages, with the palette applied to all tools |
 | W18 | Interrupt an upload, reject a damaged file, simulate unavailable storage and reset a valid installation | Keep the previous valid selection on failed transfer. Fall back to Evergreen if nothing loads. Reset survives reboot |
 | W19 | Leave Themes idle during transfer, hold Stop through completion and switch to Nearby or Radios after exit | Stay awake for up to two minutes, then show the result for 30 seconds. No restart on release. No overlapping radio activity |
 | W20 | Open Controls by swipe and KEY1, cancel each path and open System offline | Cancellation and wake trigger no shortcut. The correct tool stays highlighted after exit. System shows available values and marks an unset clock |
-| W21 | Rearrange later tools, swap favorites, set UTC and adjust volume, colors and saver. Restart offline | Launcher routing and preferences persist. UTC appears when set. Saver blanks at 15 seconds outside Level and Themes |
+| W21 | Rearrange later tools, swap favorites, set UTC and adjust volume, colors and saver. Restart offline | Launcher routing and preferences persist. UTC appears when set. Saver blanks eligible screens at 15 seconds as defined in section 5 |
 | W22 | Cancel deep sleep, retry with shutdown pending, then confirm when ready | Only the final confirmation sleeps. Restart after 60 seconds consumes held inputs |
 | W23 | Shake, flip, zero Level and install a theme. Wait for save and restart offline | Each accepted event earns its reward once. XP and badges persist |
+| W24 | Finish work, a break and a game while holding a control | One reward per successful outcome, none for a break. Release starts nothing |
+| W25 | Track steps and play by tilt, then interrupt readings | No stale steps or moves. Games still accept buttons. Exit stops sampling |
+| W26 | Compare Scope with Ports, disconnect a temperature sensor and blank the screen | Trace gaps and failed readings are explicit. Acquisition stops on blanking |
+| W27 | Pair with an authorized host, enable each HID tool and interrupt the link. Try Nearby during shutdown | No input before Enable. Check pointer orientation, click release and media response. No overlapping radio activity |
+| W28 | Exchange local Walkie texts, swap peers and restart the demo | Only local delivery. Empty inboxes and a Ready draft after restart |
+| W29 | Switch slots, restore reordered favorites and stage a signed newer build. Cancel each USB review before repeating with confirmation | Cancellations preserve preferences and boot selection. Confirmed changes survive restart. Held input cannot confirm |
 
 Before any firmware replacement, confirm the connected board, obtain
 permission to flash, save a private backup of the current flash contents

@@ -6,7 +6,8 @@ opens a receiver or accesses the SX1262. No message is saved to flash.
 
 ## Try a conversation
 
-1. Select **Demo**. The first line shows A as sender and B as destination.
+1. Select **Demo**. A sends to B first. Both inboxes start empty and
+   the outgoing draft reads **Ready**.
 2. Select **Phrase** to cycle through five drafts. **Del** removes the final
    character. Use **Prev** and **Next** to choose a letter, digit, space or
    punctuation mark. **Add** appends the chosen character.
@@ -15,7 +16,7 @@ opens a receiver or accesses the SX1262. No message is saved to flash.
 4. Select **Swap** to view the other endpoint's latest message under **In**
    and prepare a reply under **Out**. Swapping resets the outgoing draft.
 5. **Stop**, Back, display loss, blanking or a 60-second deadline clears
-   both inboxes and the draft. The next session starts empty.
+   both inboxes and the draft.
 
 Tap each target or use KEY1 to move the highlight and release KEY2 to
 activate. Holding KEY2 returns to the launcher. Opening Walkie starts
@@ -45,11 +46,10 @@ not authenticate a peer or protect messages across sessions.
 
 ## Integration and checks
 
-Register [WalkieApp](../firmware/Wolfy/WalkieApp.h) in the
-[native registry](../sdk/README.md) and add a `WalkieDevice walkie` to
-the board and host devices. Cancel pending activation when `active()`
-changes so a held Stop cannot restart the demo. Keep the normal idle
-timeout. The demo requires radio status Off on entry.
+The [native registry](../sdk/README.md) connects
+[WalkieApp](../firmware/Wolfy/WalkieApp.h) to a local `WalkieDevice`.
+Starting the demo requires radio status Off. The normal idle timeout
+applies. Holding Stop across the deadline cannot restart the demo.
 
 Run `make check`. The [host test](../tests/walkie.cpp) exercises both
 directions, bounded input, wrong peers, corruption, stale packets, sequence

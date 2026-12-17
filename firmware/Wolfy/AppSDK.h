@@ -51,6 +51,9 @@ public:
     template<class App>
     App& get() { return std::get<App>(apps_); }
 
+    template<class App>
+    const App& get() const { return std::get<App>(apps_); }
+
     template<class Devices>
     bool update(int index, uint32_t now, int pressed, Devices& devices, const char* radioStatus) {
         const bool changed = active_ != index;

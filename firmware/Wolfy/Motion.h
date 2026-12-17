@@ -6,7 +6,7 @@
 
 namespace wolfy {
 
-// Level and the companion share one Bosch device. Initializing a second
+// The apps share one Bosch device. Initializing a second
 // instance would reset the other tool's configuration.
 class Motion {
 public:
@@ -55,7 +55,12 @@ public:
         }
         if (status & BMI2_DRDY_GYR_MASK) {
             reading.gyro = Sample::Fresh;
-            reading.speed = data.gyr.z * (500.0f / 32768);
+            constexpr float dps = 500.0f / 32768;
+            reading.speed = data.gyr.z * dps;
+            // Rotate about the vertical axis to point horizontally and
+            // vice versa. Verify mounting and signs with the pointer test.
+            reading.horizontal = -data.gyr.x * dps;
+            reading.vertical = -data.gyr.y * dps;
         }
         if (status & BMI2_DRDY_ACC_MASK) {
             reading.accel = Sample::Fresh;
