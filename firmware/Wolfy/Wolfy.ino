@@ -6,6 +6,7 @@
 #include "Motion.h"
 #include "ConfigDevice.h"
 #include "HidDevice.h"
+#include "HomeDevice.h"
 #include "IrDevice.h"
 #include "FskDevice.h"
 #include "UpdateDevice.h"
@@ -29,6 +30,7 @@ struct Devices {
     wolfy::SystemDevice system;
     wolfy::DailyMotionSample dailyMotion{};
     wolfy::HidDevice hid;
+    wolfy::HomeDevice home;
     wolfy::WalkieDevice walkie;
     wolfy::FskDevice fsk;
     wolfy::ConfigDevice<wolfy::Navigation> config{app.navigation};

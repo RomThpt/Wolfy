@@ -20,7 +20,8 @@ class Toolbox {
                                native.get<GamesApp>().active(), native.get<WalkieApp>().active(),
                                library.active(), library.reviewing(), native.get<UpdateApp>().state(),
                                native.get<MusicApp>().active(), native.get<FskApp>().active(),
-                               native.get<FskApp>().antenna());
+                               native.get<FskApp>().antenna(), native.get<HomeApp>().active(),
+                               native.get<HomeApp>().ready());
     }
 
 public:

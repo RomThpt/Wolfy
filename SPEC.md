@@ -42,6 +42,7 @@ or computer. The proposed release outcomes are listed below.
 | Update | Install a signed build | Stage a newer version over USB and select it for boot only with local approval |
 | Music | Compose an eight-beat melody | Edit notes and rests, set a tempo and follow playback even when muted |
 | FSK | Read a byte from an owned peer | Receive a matching GFSK frame and ignore duplicates during the session |
+| Home | Check a light and sensor | Read an owner-configured hub over USB and verify the light state after On or Off |
 
 Remote is the proposed headline tool. It needs one known appliance and a
 verified set of infrared commands. If no appliance is available, the first
@@ -69,7 +70,7 @@ left of Remote, Level and Battery on the first page. By default the next page ho
 Ports, Nearby, Radios and Themes. Each additional page holds up to four
 tools in a two-by-two grid. Page three starts with System, Focus, Motion
 and Games. Page four has Scope, Sensors, Air Mouse and Media. The fifth
-page has Walkie, Library, Update and Music. Page six starts with FSK.
+page has Walkie, Library, Update and Music. Page six starts with FSK and Home.
 Advancing again returns to page one.
 The Evergreen theme uses mint highlights, ivory text and a dark pine background.
 An outline marks the selection.
@@ -274,6 +275,10 @@ radio compatibility and power use still need hardware checks.
   up to 60 seconds. Stop on exit, blanking or device failure. Require a
   reviewed region, verified hardware and explicit antenna confirmation
   before any send. Leave transmission locked by default.
+- [Home](docs/home.md) uses a private bridge on the owner's Mac. Require
+  a fresh lamp reading for On or Off, then show the state reported by the
+  hub. Expire readings in ten seconds. Cancel, Back, blanking or six
+  seconds without a reply ends the wait. Keep credentials off the board.
 
 ## 5. Power and firmware design
 

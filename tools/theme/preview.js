@@ -41,7 +41,9 @@ const Preview = (() => {
       labels: ["Play", "-10", "+10"] },
     { name: "FSK", buttons: [[4, 70, 75, 29], [83, 70, 74, 29], [161, 70, 75, 29],
       [4, 102, 75, 29], [83, 102, 74, 29], [161, 102, 75, 29]],
-      labels: ["Listen", "A > B", "Pair 1", "Byte +", "Ant?", "Send"] }
+      labels: ["Listen", "A > B", "Pair 1", "Byte +", "Ant?", "Send"] },
+    { name: "Home", buttons: [[4, 94, 76, 37], [84, 94, 74, 37], [162, 94, 74, 37]],
+      labels: ["Read", "On", "Off"] }
   ];
   const pages = Math.ceil(tools.length / 4);
   const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ 0123456789.?!";
@@ -79,6 +81,7 @@ const Preview = (() => {
       const s = this.state, running = this.active >= 0;
       switch (this.name) {
         case "Wolfy": labels[2] += this.sound ? " on" : " off"; break;
+        case "Home": if (running) labels[0] = "Cancel"; break;
         case "Radios":
           if (running) labels[this.active] = "Stop";
           labels[2] = s.energy ? "Channel " + s.energy.channel : "Limit " + this.threshold;
@@ -171,6 +174,7 @@ const Preview = (() => {
     }
 
     get tickMs() {
+      if (this.name === "Home" && (this.active >= 0 || this.state.lamp)) return 500;
       if (this.state.pulse || this.state.energy) return pulseMs;
       if (this.state.beat !== undefined) return 60000 / this.bpm;
       return 0;
@@ -178,6 +182,14 @@ const Preview = (() => {
 
     // One local sample or beat per tick. Redrawing never advances time.
     tick() {
+      if (this.name === "Home") {
+        if (this.active >= 0) {
+          this.state = { lamp: this.active === 1 ? "ON" : this.active === 2 ? "OFF" : this.state.last || "OFF",
+            age: 0 };
+          this.active = -1;
+        } else if (this.state.lamp && ++this.state.age === 20) this.state = {};
+        return;
+      }
       if (this.state.beat !== undefined) {
         if (++this.state.beat === this.melody.length) {
           this.active = -1;
@@ -225,6 +237,15 @@ const Preview = (() => {
     activate(i) {
       const s = this.state, running = this.active >= 0;
       switch (this.name) {
+        case "Home":
+          if (running && i === 0) {
+            this.active = -1;
+            this.state = {};
+          } else if (!running && (i === 0 || s.lamp)) {
+            this.active = i;
+            this.state = { last: s.lamp };
+          }
+          break;
         case "Wolfy":
           if (i === 2) this.sound = !this.sound;
           else return i === 0 ? "Happy" : "Howl";
@@ -448,6 +469,7 @@ const Preview = (() => {
         let value = labels[i];
         if (name === "Library" && i < 2) value += "  " + (i ? "Night" : theme.name);
         const disabled = tool === 0 || value === "-" ||
+          (name === "Home" && i > 0 && !s.lamp) ||
           (name === "FSK" && (i >= 4 || (i === 3 ? !running : i > 0 && running))) ||
           ((name === "Media" || name === "Air Mouse") && i > 0 && !(s.enabled || (running && i === 1))) ||
           (name === "Walkie" && i > 0 && !running) || (name === "Update" && i === 1 && !running) ||
@@ -458,6 +480,16 @@ const Preview = (() => {
       }
     });
     if (!open) return;
+    if (name === "Home") {
+      if (s.lamp) {
+        label("Home   Light " + s.lamp, 120, 43, 2, good);
+        label("Sensor  21 C", 120, 64, 1.5);
+        label("Simulation only", 120, 82, 1.25, muted);
+      } else {
+        label(!running ? "Select Read" : active ? "Checking result..." : "Reading...", 120, 48, 1.5, accent);
+        label("Simulation only", 120, 74, 1.5);
+      }
+    }
     if (name === "Music") {
       label(device.bpm + " BPM", 150, 108, 1.5);
       label(device.sound ? "High" : "Muted", 150, 123, 1.25, device.sound ? muted : accent);
