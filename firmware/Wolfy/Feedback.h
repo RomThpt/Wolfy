@@ -9,6 +9,8 @@ namespace wolfy {
 
 class Feedback {
 public:
+    bool quiet() const { return led_ == 0 && beeping_ == 0; }
+
     // Service even when asleep to retry a failed switch-off. NessoDisplay
     // configures the active-low LED on bit 7 of the second PI4IOE5V6408.
     template<class Regs, class Buzzer>
@@ -29,7 +31,8 @@ public:
 
 #ifdef ARDUINO
     template<class Regs>
-    void update(Regs& regs, const Companion& companion) {
+    void update(Regs& regs, const Companion& companion, uint8_t volume) {
+        buzzer_.duty = volume == 1 ? 12 : volume == 2 ? 40 : 128;
         update(regs, companion, buzzer_);
     }
 #endif
@@ -40,8 +43,9 @@ private:
         bool set(bool enabled) {
             if (!attached && !enabled) return true;
             if (!attached) attached = ledcAttach(BEEP_PIN, 1800, 8);
-            return attached && ledcWrite(BEEP_PIN, enabled ? 128 : 0);
+            return attached && ledcWrite(BEEP_PIN, enabled ? duty : 0);
         }
+        uint8_t duty = 128;
         bool attached = false;
     } buzzer_;
 #endif

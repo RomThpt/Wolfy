@@ -7,11 +7,11 @@ Tap the page counter to advance one page. After the last page it returns
 to the first. KEY1 cycles through every tool, skipping empty slots.
 
 Swipe down from the launcher header or hold KEY1 for 700 ms on the
-launcher to open **Controls**. Its shortcuts lead to Battery, Radios,
+launcher to open **Controls**. The default favorites are Battery, Radios,
 Themes and System. Opening a shortcut starts no radio or transfer.
 
-Tap **Back** or hold KEY2 for 700 ms to return to the same selection.
-The display blanks after 30 seconds without touch or key input, except
+Tap **Back** to go up one screen or hold KEY2 for 700 ms to return to the launcher.
+By default the display blanks after 30 seconds without touch or key input, except
 in Level or during a theme transfer. The first gesture only wakes the display.
 
 | Tool | Hardware | How to use it |
@@ -19,19 +19,46 @@ in Level or during a theme transfer. The first gesture only wakes the display.
 | Remote | IR transmitter | “No remote configured” appears until an appliance profile and driver are verified. Transmission is disabled. |
 | Level | BMI270 accelerometer | Place the board face up. Use **Zero** on a stable reference and **Reset** to clear it. |
 | Battery | Fuel gauge and charger | Read charge, voltage and charging state. A dash means unavailable. |
-| Wolfy | Gyroscope, LED and buzzer | Pet the wolf, make it howl or twist the board. |
+| Wolfy | BMI270, LED and buzzer | Pet the wolf, make it howl, twist, shake or flip the board. |
 | Ports | Qwiic, Grove, HAT, fuel gauge and USB | Check connected accessories and export readings. |
 | Nearby | Wi-Fi or Bluetooth LE | Share battery percentage with a nearby device. |
 | Radios | SX1262 and ESP32-C6 | Read channel power in dBm. Attach the LoRa antenna before choosing LoRa. |
 | Themes | Flash, USB or Wi-Fi | Install a custom mascot, palette and tool icons or restore Evergreen. |
 | System | ESP32-C6 | Inspect free heap memory, flash capacity, chip temperature, uptime, UTC time and radio status. |
 
+## Customize Controls
+
+Select **Setup** in the Controls header or press KEY1 four times from the
+first favorite and release KEY2. Changes to sound, colors, idle timeout,
+favorites and order save locally. “Unsaved” or “!” indicates a storage error.
+
+- Cycle **Muted** through low, medium and high buzzer output. The companion
+  sound switch mutes or restores the selected level. There is no vibration.
+- Switch between **Full colors** and **Dim colors**. This adjusts the palette
+  in software. The backlight only switches on or off.
+- Select **Saver 15s** to shorten the idle timeout. Level remains awake and
+  Themes keeps its transfer and 30-second result timers.
+- Select **Set UTC**, advance hours and minutes separately and choose **Set**
+  or **Cancel**. The launcher shows the time beside the page number. A loss
+  of power may clear the clock. There is no network time synchronization.
+- In **Arrange**, use **< Tool** and **Tool >** to select a tool. Move it
+  with **Earlier** and **Later**. The first page is fixed. Cycle the numbered
+  favorite in the lower left and select **Pin here**. Pinning an existing
+  favorite swaps its position with the chosen slot.
+- **Deep sleep** opens a confirmation with **Cancel** selected. **Sleep 60s**
+  switches off the backlight and requests a timer restart. Keys and touch
+  cannot wake the device early. If shutdown or a progress save is pending,
+  wait and try again. Timer wake and power draw still need board testing.
+
 ## Meet Wolfy
 
 Tap the wolf or press KEY1 three times from the startup selection, then
 release KEY2 after a short press. Tap **Pet** or **Howl**, or use KEY1 to
 highlight a control and KEY2 to activate it. Hold still briefly and twist
-the board in the plane of the screen to make Wolfy run. Each reaction
+the board in the plane of the screen to make Wolfy run. Try two shakes
+from rest or turn the board face down from face up. These reactions and
+the two buttons award XP and unlock badges. See [progression](docs/life.md)
+for save timing, rewards and gesture thresholds. Each play action
 flashes the LED. **Sound off** means muted, the initial setting. Tap it to
 enable a short beep on each reaction. Sound is saved locally when toggled.
 “Unsaved” means the change applies now but may be lost after a restart.

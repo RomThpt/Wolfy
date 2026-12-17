@@ -37,6 +37,13 @@ private:
 
 class Controls {
 public:
+    // A timer wake reboots the sketch. Consume inputs held across that
+    // restart, including raw keys that have not yet passed debounce.
+    void waitForNeutral() {
+        waitForLift_ = waitForRelease_ = true;
+        candidate_ = 0xff;
+    }
+
     template<class Regs>
     Input poll(uint32_t now, Regs& regs) {
         Input input;
@@ -46,6 +53,7 @@ public:
         if (!input.touchAvailable) waitForLift_ = true;
         else if (!input.touch) waitForLift_ = false;
         const bool contact = input.touch && !waitForLift_;
+        if (waitForLift_) input.touch = false;
         const bool overlapping = contact || previousTouch_;
         previousTouch_ = contact;
         // PI4IOE5V6408 input port, active-low KEY1 and KEY2 on bits 0 and 1.

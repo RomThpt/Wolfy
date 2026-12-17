@@ -116,8 +116,13 @@ inline const char* name() {
     return reinterpret_cast<const char*>(detail::header() + 4);
 }
 
+// LCD_BACKLIGHT is an expander bit. Dim every displayed RGB565 color
+// (including custom sprites) without changing the theme or its validation.
+inline bool dim = false;
+
 inline uint16_t color(int index) {
-    return index >= 1 && index <= 15 ? detail::rgb(detail::header(), index) : 0;
+    const uint16_t value = index >= 1 && index <= 15 ? detail::rgb(detail::header(), index) : 0;
+    return dim ? (value & 0xf7de) >> 1 : value;
 }
 
 namespace detail {

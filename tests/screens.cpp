@@ -275,7 +275,62 @@ static void systemView() {
     c.checkFocus(layout::remote[0]);
 }
 
+static void arrange() {
+    Canvas c;
+    Navigation nav;
+    auto draw = [&] { renderScreen(c, nav, {}, {}, "", false, ""); };
+    nav.launcherUtc = 1439;
+    draw();
+    assert(c.has("23:59", layout::page));
+    const auto normal = ui::white;
+    tap(nav, layout::page);
+    nav.update(0, {false, false, true, 110, 0});
+    nav.update(0, {false, false, true, 110, 90});
+    nav.update(0, {});
+    draw();
+    assert(c.has("Setup", layout::controls[4]));
+    tap(nav, layout::controls[4]);
+    tap(nav, layout::settings[1]);
+    draw();
+    assert(c.has("Dim colors") && ui::white != normal);
+    tap(nav, layout::settings[1]);
+    tap(nav, layout::settings[3]);
+    draw();
+    assert(c.has("UTC 00:00"));
+    tap(nav, layout::back);
+    tap(nav, layout::settings[5]);
+    draw();
+    assert(c.has("Sleep 60s"));
+    c.checkFocus(layout::sleep[0]);
+    tap(nav, layout::back);
+    tap(nav, layout::settings[4]);
+    draw();
+    assert(c.has("5. Ports"));
+    for (int i = 0; i < 4; ++i) tap(nav, layout::settings[3]);
+    tap(nav, layout::settings[5]);
+    draw();
+    assert(c.has("9. Ports") && c.has("1: Ports"));
+    tap(nav, layout::back);
+    tap(nav, layout::back);
+    draw();
+    assert(c.has("Ports", layout::controls[0]));
+    tap(nav, layout::controls[0]);
+    assert(nav.screen() == Screen::Ports);
+    tap(nav, layout::back);
+    draw();
+    assert(nav.focus() == 8 && c.has("Ports", layout::remote[0]));
+    tap(nav, layout::remote[0]);
+    assert(nav.screen() == Screen::Ports);
+    tap(nav, layout::back);
+    while (nav.pageIndex() != 1) tap(nav, layout::page);
+    draw();
+    assert(c.has("System", layout::remote[3]));
+    tap(nav, layout::remote[3]);
+    assert(nav.nativeIndex() == 0);
+}
+
 int main() {
+    arrange();
     systemView();
     customTheme();
     launcherAndRemote();

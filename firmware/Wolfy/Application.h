@@ -12,6 +12,12 @@ namespace wolfy {
 
 enum class Sample { Pending, Fresh, Error };
 
+struct MotionReading {
+    Sample gyro = Sample::Pending;
+    Sample accel = Sample::Pending;
+    float speed = 0, x = 0, y = 0, z = 0;
+};
+
 class Application {
 public:
     Navigation navigation;
@@ -21,6 +27,7 @@ public:
     Companion companion;
     Toolbox toolbox;
 
+    bool sleepRequested = false;
     bool gyroReady() const { return gyroReady_; }
 
     // Return true when the visible screen needs repainting.
@@ -32,7 +39,20 @@ public:
         const bool wasMore = navigation.more();
         const bool wasAwake = navigation.awake();
         // Leave a full idle interval to read the result after a transfer.
-        const Action action = navigation.update(now, input, toolbox.themes.active());
+        const bool busy = stopping_ || toolbox.stopping();
+        const Action action = navigation.update(now, input, toolbox.themes.active(), displayReady);
+        companion.setSound(navigation.settings().sound);
+        sleepRequested = false;
+        if (displayReady && action == Action::ReadClock) {
+            const int utc = devices.system.utcMinutes();
+            navigation.utc = utc < 0 || utc >= 1440 ? 0 : utc;
+        } else if (displayReady && action == Action::SetClock) {
+            navigation.message = devices.system.setUtcMinutes(navigation.utc) ? "UTC set" : "Set failed";
+        } else if (displayReady && action == Action::Sleep) {
+            if (busy) navigation.message = "Busy - retry";
+            else if (companion.life().dirty()) navigation.message = "Save pending";
+            else sleepRequested = true;
+        }
         const auto screen = navigation.screen();
         const bool changed = previous != screen || wasMore != navigation.more();
         const bool waking = navigation.woke();
@@ -44,6 +64,7 @@ public:
         if (changed && previous == Screen::Remote) remote.reset();
         if (exiting) {
             companion.leave();
+            if (waking) companion.clearPending();
             gyroReady_ = false;
             stopping_ = stopping_ || running_;
             starting_ = running_ = false;
@@ -55,7 +76,14 @@ public:
                       battery.update(now, regs, waking || (changed && screen == Screen::Battery));
         if (toolbox.update(now, navigation, action, battery.display(), devices, displayReady))
             redraw = true;
+        if (toolbox.themes.installed()) companion.event(now, LifeEvent::Theme);
         if (!navigation.awake()) return false;
+        if (screen == Screen::Launcher && (entering || now - clockAt_ >= 1000)) {
+            const int time = devices.system.utcMinutes();
+            if (navigation.launcherUtc != time) redraw = true;
+            navigation.launcherUtc = time;
+            clockAt_ = now;
+        }
         const bool visiting = screen == Screen::Companion;
         if (entering && (screen == Screen::Level || visiting)) starting_ = true;
         if (starting_ && !stopping_) {
@@ -71,10 +99,12 @@ public:
             companion.update(now, battery.percent(), battery.charging());
             if (action == Action::Pet) companion.pet(now);
             if (action == Action::Howl) companion.howl(now);
-            if (action == Action::Sound) companion.setSound(!companion.sound());
             if (visiting && running_) {
-                float z;
-                const auto sample = motion.readGyro(z);
+                const auto data = motion.readMotion();
+                const auto sample = data.gyro;
+                if (data.accel == Sample::Error) companion.accelLost();
+                if (action == Action::None && data.accel == Sample::Fresh)
+                    companion.acceleration(now, data.x, data.y, data.z);
                 const bool ready = gyroReady_;
                 if (sample == Sample::Error || now - lastSample_ >= 60) {
                     companion.gyroLost();
@@ -82,7 +112,7 @@ public:
                 }
                 if (sample == Sample::Fresh) {
                     gyroReady_ = true;
-                    if (action == Action::None) companion.twist(now, z);
+                    if (action == Action::None) companion.twist(now, data.speed);
                     lastSample_ = now;
                 }
                 if (ready != gyroReady_) redraw = true;
@@ -105,7 +135,7 @@ public:
                     redraw = true;
                 }
             }
-            if (action == Action::Zero) level.zero();
+            if (action == Action::Zero && level.zero()) companion.event(now, LifeEvent::Tool);
             if (action == Action::Reset) level.reset();
         }
         if (screen == Screen::Remote) {
@@ -118,6 +148,7 @@ public:
 
 private:
     uint32_t lastSample_ = 0;
+    uint32_t clockAt_ = 0;
     bool gyroReady_ = false;
     bool first_ = true;
     bool starting_ = false;

@@ -224,7 +224,31 @@ void stopWhileDebouncing() {
     tick(165, Action::Activate);
 }
 
+void timerWake() {
+    Panel panel;
+    Controls controls;
+    controls.waitForNeutral();
+    Navigation nav;
+    auto tick = [&](uint32_t t) { assert(nav.update(t, controls.poll(t, panel)) == Action::None); };
+    panel.port = 1;
+    panel.contact[0] = 1;
+    tick(0);
+    tick(50);
+    panel.port = 3;
+    tick(60);
+    tick(90);
+    panel.contact[0] = 0;
+    tick(100);
+    assert(nav.screen() == Screen::Launcher);
+    panel.contact[0] = 1;
+    tick(110);
+    panel.contact[0] = 0;
+    tick(120);
+    assert(nav.screen() == Screen::Remote);
+}
+
 int main() {
+    timerWake();
     stopWhileDebouncing();
     checkedTransfers();
     landscape();

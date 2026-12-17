@@ -3,11 +3,13 @@
 #include <iterator>
 #include <stdint.h>
 #include "NativeApps.h"
+#include "Settings.h"
+#include <utility>
 
 namespace wolfy {
 
-enum class Screen { Launcher, Remote, Level, Battery, Companion, Ports, Nearby, Radios, Themes, Native, Controls };
-enum class Action { None, Power, Mute, VolumeDown, VolumeUp, Zero, Reset, Pet, Howl, Sound, Activate };
+enum class Screen { Launcher, Remote, Level, Battery, Companion, Ports, Nearby, Radios, Themes, Native, Controls, Setup, Clock, Arrange, Sleep };
+enum class Action { None, Power, Mute, VolumeDown, VolumeUp, Zero, Reset, Pet, Howl, Sound, Activate, ReadClock, SetClock, Sleep };
 
 // Debounced levels. Coordinates describe a live contact, never a release.
 struct Input {
@@ -38,8 +40,7 @@ public:
     static constexpr int firstNative = std::size(builtins);
     static constexpr int toolCount = firstNative + NativeApps::count;
     static constexpr int pageCount = (toolCount + pageSize - 1) / pageSize;
-    static constexpr int shortcuts[]{2, 6, 7, firstNative};
-    static_assert(std::size(shortcuts) == pageSize);
+    static_assert(toolCount <= Settings::capacity && pageSize == 4 && firstNative == 8);
 
     static constexpr AppDescriptor descriptor(int tool) {
         return tool < firstNative ? builtins[tool] : NativeApps::descriptors[tool - firstNative];
@@ -47,11 +48,26 @@ public:
 
     explicit Navigation(uint32_t now = 0) : lastInput_(now) {}
 
+    const Settings& settings() const { return settings_; }
+    bool applySettings(const Settings& value) {
+        if (!value.valid(toolCount)) return false;
+        const int id = settings_.tool(tool_);
+        settings_ = value;
+        tool_ = value.position(id);
+        return true;
+    }
+
+    int selectedSlot() const { return slot_; }
+    int favoriteSlot() const { return favorite_; }
+    int utc = 0;
+    int launcherUtc = -1;
+    const char* message = "";
+
     Screen screen() const { return screen_; }
     int focus() const { return screen_ == Screen::Launcher ? tool_ : control_; }
     int pageIndex() const { return tool_ / pageSize; }
     bool more() const { return screen_ == Screen::Launcher && pageIndex() != 0; }
-    int nativeIndex() const { return screen_ == Screen::Native ? tool_ - firstNative : -1; }
+    int nativeIndex() const { return screen_ == Screen::Native ? settings_.tool(tool_) - firstNative : -1; }
     bool awake() const { return awake_; }
     bool woke() const { return woke_; }
 
@@ -60,7 +76,7 @@ public:
     void cancelActivation() { cancelled_ = true; }
 
     // Poll even during idle periods. Screen changes never emit tool actions.
-    Action update(uint32_t now, Input input, bool keepAwake = false) {
+    Action update(uint32_t now, Input input, bool keepAwake = false, bool displayReady = true) {
         if (keepAwake) lastInput_ = now;
         if (!input.touchAvailable) {
             ignoreTouch_ = true;
@@ -71,9 +87,12 @@ public:
         const int pressed = input.key1 + input.key2 + touch;
 
         if (gesture_ == Gesture::Idle && screen_ != Screen::Level &&
-            now - lastInput_ >= 30000) {
+            now - lastInput_ >= (settings_.saver && screen_ != Screen::Themes ? 15000u : 30000u)) {
             awake_ = false;
         }
+        if ((!awake_ || !displayReady) && (screen_ == Screen::Sleep || screen_ == Screen::Clock))
+            show(Screen::Setup);
+        if (!displayReady) cancelled_ = true;
         if (pressed || gesture_ != Gesture::Idle) {
             lastInput_ = now;
         }
@@ -99,7 +118,7 @@ public:
         pending_ = input.key2Pending;
         switch (gesture_) {
         case Gesture::Idle:
-            if (!continuingPress) cancelled_ = false;
+            if (!continuingPress && displayReady) cancelled_ = false;
             if (input.key1) {
                 if (screen_ == Screen::Launcher) {
                     // Keep the immediate KEY1 highlight. Holding restores the
@@ -183,13 +202,75 @@ private:
     static constexpr int back = -2;
     static constexpr int page = -3;
     AppDescriptor current() const {
-        return screen_ == Screen::Controls ? AppDescriptor{"Controls", layout::remote}
-                                           : descriptor(tool_);
+        switch (screen_) {
+        case Screen::Controls: return {"Controls", layout::controls};
+        case Screen::Setup:
+        case Screen::Arrange: return {"Setup", layout::settings};
+        case Screen::Clock: return {"Clock", layout::remote};
+        case Screen::Sleep: return {"Sleep", layout::sleep};
+        default: return descriptor(settings_.tool(tool_));
+        }
     }
 
-    void openControls() {
-        screen_ = Screen::Controls;
-        control_ = 0;
+    void show(Screen screen, int focus = 0) {
+        screen_ = screen;
+        control_ = focus;
+        message = "";
+    }
+
+    void openControls() { show(Screen::Controls); }
+
+    Action configure(int index) {
+        control_ = index;
+        message = "";
+        if (screen_ == Screen::Sleep) {
+            show(Screen::Setup);
+            return index ? Action::Sleep : Action::None;
+        }
+        if (screen_ == Screen::Clock) {
+            if (index == 0) utc = (utc + 60) % 1440;
+            if (index == 1) utc = utc / 60 * 60 + (utc + 1) % 60;
+            if (index == 2) show(Screen::Setup);
+            if (index == 3) return Action::SetClock;
+        } else if (screen_ == Screen::Arrange) {
+            const int id = settings_.tool(slot_);
+            if (index == 0) slot_ = (slot_ + toolCount - 1) % toolCount;
+            if (index == 1) slot_ = (slot_ + 1) % toolCount;
+            if (index == 2 || index == 3) {
+                const int next = slot_ + (index == 2 ? -1 : 1);
+                if (slot_ >= 4 && next >= 4 && next < toolCount) {
+                    const int selected = settings_.tool(tool_);
+                    std::swap(settings_.order[slot_ - 4], settings_.order[next - 4]);
+                    slot_ = next;
+                    tool_ = settings_.position(selected);
+                }
+            }
+            if (index == 4) favorite_ = (favorite_ + 1) % 4;
+            if (index == 5) {
+                auto& target = settings_.favorites[favorite_];
+                for (auto& old : settings_.favorites)
+                    if (old == id) old = target;
+                target = id;
+            }
+        } else {
+            switch (index) {
+            case 0:
+                if (!settings_.sound) settings_.sound = settings_.volume = 1;
+                else if (settings_.volume < 3) ++settings_.volume;
+                else settings_.sound = 0;
+                break;
+            case 1: settings_.dim ^= 1; break;
+            case 2: settings_.saver ^= 1; break;
+            case 3: show(Screen::Clock); return Action::ReadClock;
+            case 4:
+                slot_ = tool_;
+                favorite_ = 0;
+                show(Screen::Arrange);
+                break;
+            case 5: show(Screen::Sleep); break;
+            }
+        }
+        return Action::Activate;
     }
 
     int hit(int x, int y) const {
@@ -210,16 +291,27 @@ private:
 
     Action activate(int index) {
         if (index == back) {
-            screen_ = Screen::Launcher;
+            if (screen_ == Screen::Setup) openControls();
+            else if (screen_ == Screen::Clock || screen_ == Screen::Arrange || screen_ == Screen::Sleep)
+                show(Screen::Setup);
+            else screen_ = Screen::Launcher;
         } else if (index == page) {
             tool_ = ((pageIndex() + 1) % pageCount) * pageSize;
         } else if (screen_ == Screen::Launcher || screen_ == Screen::Controls) {
-            tool_ = screen_ == Screen::Launcher ? index : shortcuts[index];
-            screen_ = tool_ < firstNative ? screens[tool_] : Screen::Native;
-            control_ = screen_ == Screen::Remote ? 3 : 0;
+            if (screen_ == Screen::Controls && index == pageSize) {
+                show(Screen::Setup);
+                return Action::None;
+            }
+            tool_ = screen_ == Screen::Launcher ? index : settings_.position(settings_.favorites[index]);
+            const int id = settings_.tool(tool_);
+            show(id < firstNative ? screens[id] : Screen::Native, id == 0 ? 3 : 0);
+        } else if (screen_ == Screen::Setup || screen_ == Screen::Arrange ||
+                   screen_ == Screen::Sleep || screen_ == Screen::Clock) {
+            if (!cancelled_) return configure(index);
         } else if (screen_ == Screen::Companion) {
             constexpr Action controls[]{Action::Pet, Action::Howl, Action::Sound};
             control_ = index;
+            if (index == 2 && !cancelled_) settings_.sound ^= 1;
             return controls[index];
         } else if (screen_ == Screen::Remote) {
             constexpr Action commands[]{
@@ -238,6 +330,9 @@ private:
         return Action::None;
     }
 
+    Settings settings_;
+    int slot_ = 0;
+    int favorite_ = 0;
     Screen screen_ = Screen::Launcher;
     int tool_ = 0;
     int control_ = 0;
