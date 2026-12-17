@@ -23,7 +23,10 @@ struct Flash {
 
     bool write(size_t offset, const void* src, size_t count) {
         assert(offset + count <= sizeof bytes);
-        for (size_t i = 0; i < count; ++i) assert(bytes[offset + i] == 0xff);
+        for (size_t i = 0; i < count; ++i) {
+            const auto value = static_cast<const uint8_t*>(src)[i];
+            assert((bytes[offset + i] & value) == value); // Flash only clears bits.
+        }
         std::memcpy(bytes + offset, src, torn ? count / 2 : count);
         ++changes;
         return !torn;
@@ -45,6 +48,27 @@ static void restore(Flash& flash, const char* name) {
     Store boot(flash);
     boot.load();
     assert(!std::strcmp(theme::name(), name));
+}
+
+static void interruptedClaim() {
+    Flash flash;
+    Store store(flash);
+    flash.bytes[0] = 'W';
+    assert(!store.prepare() && !flash.changes);
+    flash.bytes[0] = 0xff;
+    assert(store.prepare() && store.append(bytes, sizeof bytes) && store.commit());
+    flash.torn = true;
+    assert(!store.prepare()); // First use of the other slot.
+    const auto changes = flash.changes;
+    restore(flash, "Pines");
+    assert(!store.prepare() && flash.changes == changes);
+    assert(!store.reset()); // Interrupt reset too.
+    restore(flash, "Pines");
+    flash.torn = false;
+    assert(store.reset());
+    restore(flash, "Evergreen");
+    assert(!store.prepare() && flash.changes == changes + 2);
+    assert(flash.bytes[Store::slot] == 'W');
 }
 
 static void storage() {
@@ -212,6 +236,7 @@ int main() {
         bytes[96 + i] = theme::detail::pixel(i * 2) << 4 | theme::detail::pixel(i * 2 + 1);
     }
     renameTheme("Pines");
+    interruptedClaim();
     storage();
     serial();
     sessions();

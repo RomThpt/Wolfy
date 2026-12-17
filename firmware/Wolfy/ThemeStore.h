@@ -10,21 +10,21 @@ namespace wolfy {
 template<class Flash>
 class ThemeStore {
     struct Record {
-        uint32_t sequence, inverse, kind, check;
+        uint32_t sequence, inverse;
     };
-    static constexpr uint32_t custom = 0x57465931, builtin = 0x57465930;
     static constexpr char owner[] = "Wolfy Theme Slot v1";
     static constexpr size_t sector = 4096;
     static constexpr size_t payload = sector + sizeof(Record);
 
 public:
     static constexpr size_t slot = 65536;
-    static_assert(payload + theme::size <= slot);
+    static constexpr size_t resetOffset = slot - sizeof(uint32_t);
+    static_assert(payload + theme::size <= resetOffset);
 
     explicit ThemeStore(Flash& flash) : flash_(flash) {}
 
     void load() {
-        staged_ = usingCustom_ = false;
+        staged_ = false;
         current_ = -1;
         sequence_ = 0;
         theme::apply(nullptr);
@@ -33,15 +33,16 @@ public:
             if (!owned(i)) continue;
             Record r;
             std::memcpy(&r, at(i) + sector, sizeof r);
-            if (r.inverse != ~r.sequence || r.check != ~r.kind ||
-                (r.kind != builtin && r.kind != custom)) continue;
-            if (r.kind == custom && !theme::valid(at(i) + payload, theme::size)) continue;
+            if (r.inverse != ~r.sequence) continue;
+            if (!resetMarked(i) && !theme::valid(at(i) + payload, theme::size)) continue;
             if (current_ < 0 || r.sequence - sequence_ < 0x80000000u) {
                 select(i, r);
             }
         }
     }
 
+    // A partial ownership stamp is indistinguishable from unrelated data.
+    // Block further uploads until storage can be recovered outside the app.
     bool writable() const {
         if (!flash_.data()) return false;
         for (int i = 0; i < 2; ++i) {
@@ -75,12 +76,26 @@ public:
     // Only the UI task publishes a record. The complete mapped payload must
     // pass validation before the final metadata write makes it bootable.
     bool commit() {
-        return staged_ && received_ == theme::size &&
-               theme::valid(at(next()) + payload, received_) && publish(custom);
+        if (!staged_ || received_ != theme::size ||
+            !theme::valid(at(next()) + payload, received_)) return false;
+        staged_ = false;
+        const Record record{sequence_ + 1, ~(sequence_ + 1)};
+        if (!flash_.write(next() * slot + sector, &record, sizeof record) ||
+            std::memcmp(at(next()) + sector, &record, sizeof record)) return false;
+        select(next(), record);
+        return true;
     }
 
     bool reset() {
-        return !usingCustom_ || (prepare() && publish(builtin));
+        // The last word is reserved for reset, separate from the artwork.
+        // Clearing every bit commits the reset even if the other slot is
+        // unusable. A torn write leaves the current theme valid and retryable.
+        if (current_ < 0 || resetMarked(current_)) return true;
+        constexpr uint32_t marker = 0;
+        if (!flash_.write(current_ * slot + resetOffset, &marker, sizeof marker) ||
+            !resetMarked(current_)) return false;
+        theme::apply(nullptr);
+        return true;
     }
 
 private:
@@ -96,20 +111,16 @@ private:
         return true;
     }
 
-    bool publish(uint32_t kind) {
-        staged_ = false;
-        const Record record{sequence_ + 1, ~(sequence_ + 1), kind, ~kind};
-        if (!flash_.write(next() * slot + sector, &record, sizeof record) ||
-            std::memcmp(at(next()) + sector, &record, sizeof record)) return false;
-        select(next(), record);
-        return true;
+    bool resetMarked(int i) const {
+        uint32_t marker;
+        std::memcpy(&marker, at(i) + resetOffset, sizeof marker);
+        return marker == 0;
     }
 
     void select(int i, Record r) {
         current_ = i;
         sequence_ = r.sequence;
-        usingCustom_ = r.kind == custom;
-        theme::apply(usingCustom_ ? at(i) + payload : nullptr);
+        theme::apply(resetMarked(i) ? nullptr : at(i) + payload);
     }
 
     Flash& flash_;
@@ -117,7 +128,6 @@ private:
     uint32_t sequence_ = 0;
     size_t received_ = 0;
     bool staged_ = false;
-    bool usingCustom_ = false;
 };
 
 } // namespace wolfy
