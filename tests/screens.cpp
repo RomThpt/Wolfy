@@ -1,0 +1,171 @@
+#include "Screens.h"
+
+#include <cassert>
+#include <string>
+#include <vector>
+
+using namespace wolfy;
+
+constexpr Rect display{0, 0, 240, 135};
+
+static bool fits(Rect inner, Rect outer) {
+    return outer.contains(inner.x, inner.y) &&
+           outer.contains(inner.x + inner.w - 1, inner.y + inner.h - 1);
+}
+
+// Check every primitive before the device's clipping could hide an overflow.
+struct Canvas {
+    struct Text {
+        std::string value;
+        Rect bounds;
+    };
+    std::vector<Text> labels;
+    Rect outline{};
+    int bubbles = 0;
+    int bubbleX = 0, bubbleY = 0;
+    float size = 1;
+
+    void fillScreen(uint16_t) { *this = {}; }
+    void setTextSize(float scale) { size = scale; }
+    void setTextColor(uint16_t) {}
+
+    void drawString(const char* value, int x, int y) {
+        Rect r{x, y, int(std::strlen(value)) * int(6 * size), int(8 * size)};
+        assert(fits(r, display));
+        for (const auto& t : labels) {
+            const auto b = t.bounds;
+            assert(x + r.w <= b.x || b.x + b.w <= x || y + r.h <= b.y || b.y + b.h <= y);
+        }
+        labels.push_back({value, r});
+    }
+
+    void fillRect(int x, int y, int w, int h, uint16_t) {
+        assert(w > 0 && h > 0 && fits({x, y, w, h}, display));
+    }
+    void fillRoundRect(int x, int y, int w, int h, int radius, uint16_t color) {
+        fillRect(x, y, w, h, color);
+        if (radius == 8 && color == ui::amber) {
+            assert(!outline.w);
+            outline = {x, y, w, h};
+        }
+    }
+    void drawCircle(int x, int y, int r, uint16_t color) {
+        fillRect(x - r, y - r, 2 * r + 1, 2 * r + 1, color);
+    }
+    void fillCircle(int x, int y, int r, uint16_t color) {
+        drawCircle(x, y, r, color);
+        if (r == 7) {
+            ++bubbles;
+            bubbleX = x;
+            bubbleY = y;
+        }
+    }
+
+    bool has(const char* value, Rect area = display) const {
+        for (const auto& t : labels) {
+            if (t.value == value && fits(t.bounds, area)) return true;
+        }
+        return false;
+    }
+    void checkFocus(Rect target) const {
+        assert(fits(outline, target) && fits(target, outline));
+    }
+};
+
+static void tap(Navigation& nav, Rect r) {
+    nav.update(0, {false, false, true, r.x, r.y});
+    nav.update(0, {});
+}
+
+static void next(Navigation& nav) {
+    nav.update(0, {true});
+    nav.update(0, {});
+}
+
+static void launcherAndRemote() {
+    Canvas c;
+    Navigation nav;
+    for (auto tool : layout::tools) {
+        renderScreen(c, nav, {}, {}, "", false, "");
+        assert(c.has("Wolfy", layout::header) && c.has("-", layout::battery));
+        assert(c.has("Remote", layout::tools[0]) && c.has("Level", layout::tools[1]));
+        assert(c.has("Battery", layout::tools[2]));
+        c.checkFocus(tool);
+        next(nav);
+    }
+    tap(nav, layout::tools[0]);
+    renderScreen(c, nav, {}, {}, "", false, "Sent");
+    assert(c.has("Back", layout::back) && c.has("No remote configured", layout::title));
+    assert(!c.has("Sent"));
+    c.checkFocus(layout::remote[3]);
+    for (auto button : layout::remote) {
+        next(nav);
+        renderScreen(c, nav, {}, {}, "Test TV", true, "");
+        c.checkFocus(button);
+        assert(c.has("Test TV", layout::title));
+        assert(c.has("Power", layout::remote[0]) && c.has("Mute", layout::remote[1]));
+        assert(c.has("Vol -", layout::remote[2]) && c.has("Vol +", layout::remote[3]));
+    }
+    for (const char* status : {"Sent", "Send failed"}) {
+        renderScreen(c, nav, {}, {}, "01234567890123456789012345", true, status);
+        assert(c.has("012345678901234567...", layout::title) && c.has(status, layout::title));
+    }
+}
+
+static void levelStates() {
+    Canvas c;
+    Navigation nav;
+    Level level;
+    tap(nav, layout::tools[1]);
+    auto draw = [&] { renderScreen(c, nav, {}, level, "", false, ""); };
+    draw();
+    assert(c.has("Sensor unavailable") && !c.bubbles);
+    assert(c.has("Zero", layout::level[0]) && c.has("Reset", layout::level[1]));
+    c.checkFocus(layout::level[0]);
+    level.update(0, 0, 1);
+    draw();
+    assert(c.has("Hold still") && !c.bubbles);
+    for (int i = 0; i < 8; ++i) level.update(0, 0, 1);
+    draw();
+    assert(c.has("Centered") && c.bubbles == 1);
+    const int cx = c.bubbleX;
+    const int cy = c.bubbleY;
+    for (int i = 0; i < 8; ++i) level.update(0.5f, -0.5f, std::sqrt(0.5f));
+    draw();
+    assert(c.has("Tilted") && c.has("+30.0") && c.has("-30.0"));
+    assert(c.bubbleX > cx && c.bubbleY < cy);
+    for (int i = 0; i < 8; ++i) level.update(-1, 0, 0);
+    assert(level.zero());
+    draw();
+    assert(c.has("Level / Relative") && c.has("Centered"));
+    assert(c.bubbleX == cx && c.bubbleY == cy);
+    for (int i = 0; i < 8; ++i) level.update(1, 0, 0);
+    next(nav);
+    draw();
+    c.checkFocus(layout::level[1]);
+    assert(c.has("+180.0") && c.bubbleX > cx && c.bubbleY == cy);
+}
+
+static void batteryStates() {
+    Canvas c;
+    Navigation nav;
+    tap(nav, layout::tools[2]);
+    renderScreen(c, nav, {}, {}, "", false, "");
+    assert(c.has("?", layout::battery) && c.has("-", layout::battery));
+    int dashes = 0;
+    for (const auto& t : c.labels) if (t.value == "-") ++dashes;
+    assert(dashes == 4);
+    for (const char* status : {"Charging", "Full", "Pre-charge", "Not charging"}) {
+        renderScreen(c, nav, {"100%", "65.54 V", status}, {}, "", false, "");
+        assert(c.has("100%", layout::battery) && c.has("100%", {4, 35, 116, 96}));
+        assert(c.has("65.54 V") && c.has(status));
+    }
+    renderScreen(c, nav, {"0%", "-", "-"}, {}, "", false, "");
+    assert(c.has("0%", layout::battery) && !c.has("?"));
+}
+
+int main() {
+    launcherAndRemote();
+    levelStates();
+    batteryStates();
+}
