@@ -7,8 +7,10 @@ inspiration from the Flipper Zero's small, self-contained tools. The goal is
 to take Wolfy out of a pocket, choose a tool and use it with one hand.
 
 The name, target board and multitool concept are confirmed. The first release
-described below is a proposal for discussion. No firmware has been built or
-tested yet.
+described below is a proposal for discussion. An English prototype has
+passed host tests and compiled for the Nesso N1. See the [build instructions](README.md).
+Remote has no appliance profile and cannot transmit. Physical validation
+and appliance testing are pending.
 
 ## 1. First release
 
@@ -107,9 +109,8 @@ touch or key press after blanking wakes the screen and consumes the entire
 gesture. Measure current draw with the display on and off before setting a
 runtime target or choosing a deeper sleep mode.
 
-The proposed implementation uses C++ with the Arduino ESP32 board package
-and Arduino_Nesso_N1. Pin dependency versions after the first successful
-hardware build. Keep input handling, rendering and device access separate
+The prototype uses C++ with the Arduino ESP32 board package and Arduino_Nesso_N1.
+Keep input handling, rendering and device access separate
 so navigation can be tested without a board.
 
 - A shared input handler turns touch and key events into actions. The
@@ -121,8 +122,11 @@ so navigation can be tested without a board.
 
 ## 6. Acceptance checks
 
-These are proposed release criteria. Record the board revision, firmware
-version and observed results when testing.
+These are proposed release criteria. All physical results are pending.
+[Issue #8](https://github.com/RomThpt/Wolfy/issues/8) tracks the board checks.
+[Issue #9](https://github.com/RomThpt/Wolfy/issues/9) tracks the transmitter,
+verified profile and W05. Record the board revision, firmware version and
+observed results when testing.
 
 | ID | Test | Expected result |
 | --- | --- | --- |
