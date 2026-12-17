@@ -5,7 +5,10 @@ using namespace wolfy;
 
 constexpr Input key1{true};
 constexpr Input key2{false, true};
-constexpr Screen screens[]{Screen::Remote, Screen::Level, Screen::Battery, Screen::Companion};
+constexpr Screen screens[]{
+    Screen::Remote, Screen::Level, Screen::Battery, Screen::Companion,
+    Screen::Ports, Screen::Nearby, Screen::Radios
+};
 constexpr Action reactions[]{Action::Pet, Action::Howl, Action::Sound};
 constexpr Action commands[]{
     Action::Power, Action::Mute, Action::VolumeDown, Action::VolumeUp
@@ -35,7 +38,7 @@ struct Rig {
 static void keyNavigation() {
     Rig rig;
     assert(rig.nav.screen() == Screen::Launcher && rig.nav.awake());
-    for (int i = 0; i < 4; ++i) {
+    for (int i = 0; i < int(std::size(screens)); ++i) {
         assert(rig.nav.focus() == i);
         rig.press(key2);
         assert(rig.nav.screen() == screens[i]);
@@ -61,9 +64,17 @@ static void keyNavigation() {
             rig.press(key1);
             rig.press(key2);
             assert(rig.nav.screen() == Screen::Battery);
-        } else {
+        } else if (i == 3) {
             for (auto action : reactions) {
                 rig.press(key2, action);
+                rig.press(key1);
+            }
+            assert(rig.nav.focus() == 0);
+        } else {
+            const int count = i == 4 ? 4 : 2;
+            for (int j = 0; j < count; ++j) {
+                assert(rig.nav.focus() == j);
+                rig.press(key2, Action::Activate);
                 rig.press(key1);
             }
             assert(rig.nav.focus() == 0);
@@ -94,8 +105,14 @@ static void touchNavigation() {
     Rig rig;
     rig.press(contact(layout::back));
     assert(rig.nav.screen() == Screen::Launcher);
-    for (int i = 0; i < 4; ++i) {
-        rig.press(contact(layout::tools[i]));
+    for (int i = 0; i < int(std::size(screens)); ++i) {
+        if (i == 4) {
+            rig.press(contact(layout::page));
+            assert(rig.nav.more() && rig.nav.focus() == 4);
+            rig.press(contact(layout::remote[3]));
+            assert(rig.nav.more() && rig.nav.focus() == 4);
+        }
+        rig.press(contact(i < 4 ? layout::tools[i] : layout::remote[i - 4]));
         assert(rig.nav.screen() == screens[i]);
         if (i == 0) {
             assert(rig.nav.focus() == 3);
@@ -116,10 +133,18 @@ static void touchNavigation() {
             rig.sample(contact(layout::companion[2]));
             rig.sample(contact(layout::companion[0]));
             rig.sample({});
+        } else if (i >= 4) {
+            const int count = i == 4 ? 4 : 2;
+            for (int j = 0; j < count; ++j) {
+                rig.press(contact(i == 4 ? layout::remote[j] : layout::level[j]), Action::Activate);
+                assert(rig.nav.focus() == j);
+            }
         }
         rig.press(contact(layout::back));
         assert(rig.nav.screen() == Screen::Launcher && rig.nav.focus() == i);
     }
+    rig.press(contact(layout::page));
+    assert(!rig.nav.more() && rig.nav.focus() == 0);
 }
 
 static void cancelGestures() {
@@ -200,12 +225,14 @@ static void blankAndWake() {
 static void repeatedUse() {
     Rig rig;
     for (int i = 0; i < 50; ++i) {
-        rig.press(contact(layout::tools[i % 4]));
-        assert(rig.nav.screen() == screens[i % 4]);
+        const int tool = i % std::size(screens);
+        rig.press(key2);
+        assert(rig.nav.screen() == screens[tool]);
         rig.sample(key2);
         rig.sample(key2, 700);
         rig.sample({});
-        assert(rig.nav.screen() == Screen::Launcher && rig.nav.focus() == i % 4);
+        assert(rig.nav.screen() == Screen::Launcher && rig.nav.focus() == tool);
+        rig.press(key1);
     }
 }
 

@@ -8,51 +8,13 @@
 #include "Battery.h"
 #include "Level.h"
 #include "Navigation.h"
-#include "Theme.h"
+#include "NearbyView.h"
+#include "PortsView.h"
+#include "RadioView.h"
+#include "Toolbox.h"
 
 namespace wolfy {
 namespace ui {
-
-// Keep concrete RGB565 types for M5GFX's templated color overloads.
-// Resolve all eight roles together at the start of each frame.
-struct Palette {
-    uint16_t background = theme::color(1);
-    uint16_t panel = theme::color(2);
-    uint16_t selected = theme::color(3);
-    uint16_t accent = theme::color(4);
-    uint16_t text = theme::color(5);
-    uint16_t muted = theme::color(6);
-    uint16_t line = theme::color(7);
-    uint16_t success = theme::color(8);
-};
-
-inline Palette palette;
-inline const auto& background = palette.background;
-inline const auto& panel = palette.panel;
-inline const auto& selected = palette.selected;
-inline const auto& amber = palette.accent;
-inline const auto& white = palette.text;
-inline const auto& muted = palette.muted;
-inline const auto& line = palette.line;
-inline const auto& mint = palette.success;
-
-template<typename Canvas>
-void label(Canvas& c, Rect r, const char* text, float size, uint16_t ink = white) {
-    c.setTextColor(ink);
-    c.setTextSize(size);
-    const int width = int(std::strlen(text)) * int(6 * size);
-    c.drawString(text, r.x + (r.w - width) / 2, r.y + (r.h - int(8 * size)) / 2);
-}
-
-template<typename Canvas>
-void tile(Canvas& c, Rect r, bool focus) {
-    if (focus) {
-        c.fillRoundRect(r.x, r.y, r.w, r.h, 8, amber);
-        c.fillRoundRect(r.x + 2, r.y + 2, r.w - 4, r.h - 4, 6, selected);
-    } else {
-        c.fillRoundRect(r.x, r.y, r.w, r.h, 8, panel);
-    }
-}
 
 template<typename Canvas, size_t Rows, size_t Columns>
 void pixels(Canvas& c, int cx, int cy, const char (&art)[Rows][Columns], uint16_t ink) {
@@ -66,8 +28,8 @@ void pixels(Canvas& c, int cx, int cy, const char (&art)[Rows][Columns], uint16_
 }
 
 template<typename Canvas>
-void header(Canvas& c, Screen screen, const char* percent) {
-    if (screen == Screen::Launcher) {
+void header(Canvas& c, const Navigation& nav, const char* percent, bool stopping) {
+    if (nav.screen() == Screen::Launcher) {
         // A two-pixel grid with a stepped slant for the WOLFY wordmark.
         static constexpr char logo[][36] = {
             "##...##.######.##.....######.##..##",
@@ -84,6 +46,9 @@ void header(Canvas& c, Screen screen, const char* percent) {
                 if (logo[y][x] == '#') c.fillRect(10 - y / 2 + x * 2, 6 + y * 2, 2, 2, amber);
             }
         }
+        constexpr auto p = layout::page;
+        c.fillRoundRect(p.x, 2, p.w, p.h - 4, 6, selected);
+        label(c, p, nav.more() ? "< Home" : "More >", 1.5f, amber);
         c.fillRect(4, 27, 232, 1, amber);
     } else {
         static constexpr char arrow[][6] = {"..#..", ".#...", "#####", ".#...", "..#.."};
@@ -92,6 +57,10 @@ void header(Canvas& c, Screen screen, const char* percent) {
         label(c, {back.x + 18, back.y, 30, back.h}, "Back", 1);
     }
     constexpr auto b = layout::battery;
+    if (stopping) {
+        label(c, b, "Stopping", 1, amber);
+        return;
+    }
     label(c, {b.x, b.y, 26, b.h}, percent, 1);
     const int x = b.x + 29;
     c.fillRoundRect(x, 10, 20, 12, 2, white);
@@ -116,6 +85,18 @@ void wolf(Canvas& c, const Companion& companion, bool focused, const char* capti
 
 template<typename Canvas>
 void launcher(Canvas& c, int focus, const Companion& companion) {
+    if (focus >= Navigation::firstExtra) {
+        constexpr const char* names[] = {"Ports", "Nearby", "Radios"};
+        static_assert(std::size(names) == Navigation::toolCount - Navigation::firstExtra);
+        for (int i = 0; i < Navigation::toolCount - Navigation::firstExtra; ++i) {
+            const auto r = layout::remote[i];
+            const int index = Navigation::firstExtra + i;
+            tile(c, r, index == focus);
+            theme::drawIcon(c, r.x + 10, r.y + 15, index);
+            label(c, {r.x + 32, r.y, 72, r.h}, names[i], 2, index == focus ? amber : white);
+        }
+        return;
+    }
     wolf(c, companion, focus == 3, "Wolfy");
     constexpr const char* names[] = {"Remote", "Level", "Battery"};
     for (int i = 0; i < 3; ++i) {
@@ -224,10 +205,11 @@ void battery(Canvas& c, const BatteryDisplay& values) {
 template<typename Canvas>
 void renderScreen(Canvas& canvas, const Navigation& nav, const BatteryDisplay& battery,
                   const Level& level, const char* model, bool configured, const char* status,
-                  const Companion& companion = {}, bool soundSaved = true, bool gyroReady = true) {
+                  const Companion& companion = {}, bool soundSaved = true, bool gyroReady = true,
+                  const Toolbox& toolbox = {}) {
     ui::palette = {};
     canvas.fillScreen(ui::background);
-    ui::header(canvas, nav.screen(), battery.percent);
+    ui::header(canvas, nav, battery.percent, toolbox.stopping());
     switch (nav.screen()) {
     case Screen::Launcher: ui::launcher(canvas, nav.focus(), companion); break;
     case Screen::Companion:
@@ -236,6 +218,18 @@ void renderScreen(Canvas& canvas, const Navigation& nav, const BatteryDisplay& b
     case Screen::Remote: ui::remote(canvas, nav.focus(), model, configured, status); break;
     case Screen::Level: ui::level(canvas, nav.focus(), level); break;
     case Screen::Battery: ui::battery(canvas, battery); break;
+    case Screen::Ports:
+        ui::label(canvas, layout::title, "Ports", 2);
+        ui::ports(canvas, nav.focus(), toolbox.ports);
+        break;
+    case Screen::Nearby:
+        ui::label(canvas, layout::title, "Nearby", 2);
+        ui::nearby(canvas, nav.focus(), toolbox.nearby);
+        break;
+    case Screen::Radios:
+        ui::label(canvas, layout::title, "Radios", 2);
+        ui::radios(canvas, nav.focus(), toolbox.radios);
+        break;
     }
 }
 

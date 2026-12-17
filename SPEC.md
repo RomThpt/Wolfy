@@ -1,13 +1,14 @@
 # Wolfy
 
-**Product specification · Draft 0.2 · 17 December 2026**
+**Product specification · Draft 0.3 · 17 December 2026**
 
 Wolfy is a pocket multitool for the Arduino Nesso N1. The design takes
 inspiration from the Flipper Zero's small, self-contained tools. The goal is
 to take Wolfy out of a pocket, choose a tool and use it with one hand.
 
-The name, target board, multitool concept and interactive wolf are confirmed. The first release
-described below is a proposal for discussion. An English prototype has
+The name, target board, multitool concept, interactive wolf and two-page
+launcher are confirmed.
+The first release described below is a proposal for discussion. An English prototype has
 passed host tests and compiled for the Nesso N1. See the [build instructions](README.md).
 Remote has no appliance profile and cannot transmit. Physical validation
 and appliance testing are pending.
@@ -15,13 +16,18 @@ and appliance testing are pending.
 ## 1. First release
 
 The proposed first release runs on the stock board, away from a computer,
-without an account or a network connection. It should answer three questions.
+without an account or an existing network connection. Its core tools and
+optional diagnostics are listed below.
 
 | Tool | What the user wants to do | What success looks like |
 | --- | --- | --- |
 | Remote | Change the volume on a familiar TV | One button press produces one volume step on the selected TV |
 | Level | Check whether a shelf is level | A bubble and two angles show the direction and size of the tilt |
 | Battery | Decide whether to plug Wolfy in | The screen shows charge, voltage and charging state |
+| Wolfy | Play with the companion | Tap or twist to trigger animation and feedback |
+| Ports | Check an accessory | Read digital levels, ADC counts or I²C responses and export readings locally |
+| Nearby | Check battery level on a phone | See the current percentage over a temporary local connection |
+| Radios | Measure channel energy | Read dBm on a fixed channel with the selected receiver |
 
 Remote is the proposed headline tool. It needs one known appliance and a
 verified set of infrared commands. If no appliance is available, the first
@@ -35,8 +41,8 @@ hardware demonstration can use Level and Battery while Remote remains unverified
 | Infrared transmitter | Send known commands. Learning from another remote requires an external receiver |
 | BMI270 accelerometer and gyroscope | Measure stationary tilt and detect twists on the companion screen |
 | Rechargeable 250 mAh battery and fuel gauge | Read the gauge and measure runtime on a real device |
-| ESP32-C6, 16 MB flash, Wi-Fi, Bluetooth LE and a separate LoRa radio | Store settings locally. Leave wireless features inactive in the proposed first release |
-| Grove, Qwiic and expansion pins | Allow future accessories. NFC and 125 kHz RFID each require suitable external hardware |
+| ESP32-C6, 16 MB flash, Wi-Fi, Bluetooth LE and a separate LoRa radio | Store settings locally. Start wireless features only on request, one at a time |
+| Grove, Qwiic and expansion pins | Support input readings and address probes. NFC and 125 kHz RFID each require suitable external hardware |
 
 Hardware references include the [Arduino Nesso N1 user manual](https://docs.arduino.cc/tutorials/nesso-n1/user-manual/)
 and [board datasheet](https://docs.arduino.cc/resources/datasheets/TPX00227-datasheet.pdf).
@@ -45,8 +51,10 @@ and [board datasheet](https://docs.arduino.cc/resources/datasheets/TPX00227-data
 
 The confirmed launcher starts with Remote highlighted. The WOLFY wordmark
 and battery status sit above a divider. An animated wolf appears to the
-left of three labeled tools. The Evergreen theme uses mint highlights,
-ivory text and a dark pine background. An outline marks the selection.
+left of Remote, Level and Battery on the first page. Tap **More >** for
+Ports, Nearby and Radios. Tap **< Home** to return to the first page.
+The Evergreen theme uses mint highlights, ivory text and a dark pine background.
+An outline marks the selection.
 
 Tap the wolf or highlight Wolfy after Battery to open the companion.
 The input rules below also apply to this view.
@@ -55,11 +63,11 @@ The input rules below also apply to this view.
 | --- | --- | --- |
 | Tap a labeled target | Open the tool | Activate that control |
 | Tap the back arrow | No action | Return to the launcher |
-| Press KEY1 | Cycle through Remote, Level, Battery and Wolfy | Move to the next control, if any |
+| Press KEY1 | Cycle through Remote, Level, Battery, Wolfy, Ports, Nearby and Radios | Move to the next control, if any |
 | Release KEY2 after a short press | Open the highlighted tool | Activate the highlighted control |
 | Hold KEY2 for 700 ms | Stay on the launcher | Return to the launcher and consume the release |
 
-Keep the last tool highlighted when returning home. Opening a tool never
+Return to the same page with the last tool highlighted. Opening a tool never
 activates a command. A touch must start and end on the same target. Moving
 off a target cancels the tap. Ignore a held input across screen changes until
 it is released.
@@ -74,7 +82,7 @@ interface labels for the prototype, subject to the language decision below.
 
 The confirmed prototype behavior is as follows.
 
-- On the launcher and in the companion view, Wolfy blinks and dozes after
+- On the first launcher page and in the companion view, Wolfy blinks and dozes after
   12 seconds without a reaction or screen change. Waking the display starts
   a brief wake animation. A charging or pre-charge reading takes priority
   over the tired pose at 15% or less. Unknown charge never means empty.
@@ -122,6 +130,30 @@ the charging state reported by the board. Refresh once per second while open.
 Show a dash for any unavailable value. A failed read must never appear as
 an empty battery. USB connection alone does not establish charging status.
 
+### Ports
+
+The prototype checks one Qwiic address per poll from 0x08 through 0x77,
+excluding known internal addresses. Report the first response and additional
+count, no responses or a bus error. Read Grove digital inputs and HAT D2/D3
+raw ADC counts on request. Show signed gauge current in mA. The USB CDC
+toggle exports these pin and current readings once per second. Indicate
+missing data and stalled output. Never use UART as a fallback.
+
+### Nearby
+
+Share battery percentage only. Offer a single-client local Wi-Fi access
+point with a fresh password and a status page, or a BLE Battery Service.
+Keep network credentials in RAM. Stop on invalid charge, disconnection
+of the BLE client or a two-minute limit.
+
+### Radios
+
+Show instantaneous received power at 868 MHz with the LoRa receiver or
+802.15.4 energy detection on channel 15. Prompt for the LoRa antenna
+before activation. Sample at 250 ms intervals for up to one minute.
+Both modes are receive-only. Neither records packets or identifiers.
+Thread and Zigbee stacks are outside the prototype scope.
+
 ## 5. Power and firmware design
 
 After 30 seconds without input, switch off the backlight. Keep it on while
@@ -138,6 +170,9 @@ so navigation can be tested without a board.
   launcher owns navigation, inactivity timing and wake behavior.
 - Each tool owns its screen state and releases its resources on exit.
   A missing peripheral should disable only the affected feature.
+- Require an initialized display and a completed action to start second-page
+  activities. Stop them on exit or blanking. Retry failed radio shutdowns
+  even while blank and block new wireless sessions until shutdown succeeds.
 - Keep the initial remote profile in firmware and calibration in memory.
   The first release needs no filesystem, saved credentials or activity log.
 
@@ -159,9 +194,14 @@ observed results when testing.
 | W06 | Zero Level, tilt each axis independently, then return to the reference | The correct axis responds and the bubble returns to the center target |
 | W07 | Disconnect and reconnect USB while Battery is open | Values refresh without freezing or inventing a charge state |
 | W08 | Simulate unavailable touch, IMU and gauge readings separately | Keys still work, missing data is explicit and other tools remain usable |
-| W09 | Run 50 open and close cycles across all three tools and Wolfy | No reset, stuck input or unintended IR transmission occurs |
+| W09 | Run 50 open and close cycles across both launcher pages | No reset, stuck input or unintended IR transmission occurs |
 | W10 | Open Wolfy with each input path, pet, howl, twist from rest, toggle sound and restart | Reactions animate and flash the LED. A fresh setup is silent. The beep follows the saved setting |
 | W11 | Observe idle, low charge, charging, blanking and wake. Wake by touching Sound | Wolfy dozes, appears tired at 15% or less and reacts to charging. The display blanks at 30 seconds. Wake leaves sound unchanged |
+| W12 | Probe Qwiic with no accessory and a known compatible device. Read known Grove and HAT inputs | Internal addresses are skipped. The external address, digital levels and raw ADC counts match the fixture |
+| W13 | Toggle USB stream with a serial monitor, disconnect and reconnect, then exit | Grove, HAT and signed mA appear once per second. Unavailable output shows “Wait”. Export stops on exit |
+| W14 | Share once over Wi-Fi and once over BLE with a phone. Keep the display awake | Only battery percentage is shared. Switching ends the previous mode. BLE disconnect and the two-minute limit end sharing |
+| W15 | Attach the LoRa antenna, select LoRa, then select 802.15.4 and keep the display awake | The receiver shows dBm at 868 MHz or on channel 15, with no transmission. Listening stops within one minute |
+| W16 | Open each second-page tool, cancel input, start activity, blank and wake. Simulate a failed radio stop | Entry, cancellation and wake start nothing. Blanking stops activity. Shutdown retries block new wireless sessions |
 
 Before any firmware replacement, confirm the connected board, obtain
 permission to flash, save a private backup of the current flash contents
@@ -179,5 +219,5 @@ control. A generic Espressif USB identifier alone cannot identify the board.
    to update profiles over USB without recompiling?
 
 Later candidates include a LoRa messenger between two owned boards, a
-dashboard for personal Bluetooth sensors and a Qwiic accessory tester.
+dashboard for personal Bluetooth sensors and device-specific Qwiic drivers.
 Choose the next tool after testing the first release on battery power.

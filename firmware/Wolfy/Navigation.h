@@ -1,12 +1,13 @@
 #pragma once
 
+#include <iterator>
 #include <stdint.h>
 #include "Layout.h"
 
 namespace wolfy {
 
-enum class Screen { Launcher, Remote, Level, Battery, Companion };
-enum class Action { None, Power, Mute, VolumeDown, VolumeUp, Zero, Reset, Pet, Howl, Sound };
+enum class Screen { Launcher, Remote, Level, Battery, Companion, Ports, Nearby, Radios };
+enum class Action { None, Power, Mute, VolumeDown, VolumeUp, Zero, Reset, Pet, Howl, Sound, Activate };
 
 // Debounced levels. Coordinates describe a live contact, never a release.
 struct Input {
@@ -19,13 +20,27 @@ struct Input {
 };
 
 class Navigation {
+    static constexpr Screen tools[]{
+        Screen::Remote, Screen::Level, Screen::Battery, Screen::Companion,
+        Screen::Ports, Screen::Nearby, Screen::Radios
+    };
+
 public:
+    static constexpr int firstExtra = std::size(layout::tools);
+    static constexpr int toolCount = std::size(tools);
+    static_assert(toolCount - firstExtra <= int(std::size(layout::remote)));
+
     explicit Navigation(uint32_t now = 0) : lastInput_(now) {}
 
     Screen screen() const { return screen_; }
     int focus() const { return screen_ == Screen::Launcher ? tool_ : control_; }
+    bool more() const { return screen_ == Screen::Launcher && tool_ >= firstExtra; }
     bool awake() const { return awake_; }
     bool woke() const { return woke_; }
+
+    // A held Stop must not become Start when a session ends independently.
+    // Back and the long KEY2 gesture remain available throughout shutdown.
+    void cancelActivation() { cancelled_ = true; }
 
     // Poll even during idle periods. Screen changes never emit tool actions.
     Action update(uint32_t now, Input input) {
@@ -60,14 +75,16 @@ public:
 
         switch (gesture_) {
         case Gesture::Idle:
+            cancelled_ = false;
             if (input.key1) {
                 if (screen_ == Screen::Launcher) {
-                    tool_ = (tool_ + 1) % 4;
+                    tool_ = (tool_ + 1) % toolCount;
                 } else if (screen_ == Screen::Companion) {
                     control_ = (control_ + 1) % 3;
-                } else if (screen_ == Screen::Remote) {
+                } else if (screen_ == Screen::Remote || screen_ == Screen::Ports) {
                     control_ = (control_ + 1) % 4;
-                } else if (screen_ == Screen::Level) {
+                } else if (screen_ == Screen::Level || screen_ == Screen::Nearby ||
+                           screen_ == Screen::Radios) {
                     control_ = (control_ + 1) % 2;
                 }
                 gesture_ = Gesture::Consumed;
@@ -111,7 +128,7 @@ private:
     enum class Gesture { Idle, Key2, Tap, Consumed };
     static constexpr int miss = -1;
     static constexpr int back = -2;
-
+    static constexpr int page = -3;
     template<int N>
     static int find(const Rect (&rects)[N], int x, int y) {
         for (int i = 0; i < N; ++i) {
@@ -121,19 +138,26 @@ private:
     }
 
     int hit(int x, int y) const {
-        if (screen_ == Screen::Launcher) return find(layout::tools, x, y);
+        if (screen_ == Screen::Launcher) {
+            if (layout::page.contains(x, y)) return page;
+            if (!more()) return find(layout::tools, x, y);
+            const int index = find(layout::remote, x, y);
+            return index != miss && index + firstExtra < toolCount ? index + firstExtra : miss;
+        }
         if (layout::back.contains(x, y)) return back;
         if (screen_ == Screen::Companion) return find(layout::companion, x, y);
-        if (screen_ == Screen::Remote) return find(layout::remote, x, y);
-        if (screen_ == Screen::Level) return find(layout::level, x, y);
+        if (screen_ == Screen::Remote || screen_ == Screen::Ports) return find(layout::remote, x, y);
+        if (screen_ == Screen::Level || screen_ == Screen::Nearby || screen_ == Screen::Radios)
+            return find(layout::level, x, y);
         return miss;
     }
 
     Action activate(int index) {
         if (index == back) {
             screen_ = Screen::Launcher;
+        } else if (index == page) {
+            tool_ = more() ? 0 : firstExtra;
         } else if (screen_ == Screen::Launcher) {
-            constexpr Screen tools[]{Screen::Remote, Screen::Level, Screen::Battery, Screen::Companion};
             tool_ = index;
             screen_ = tools[index];
             control_ = screen_ == Screen::Remote ? 3 : 0;
@@ -150,6 +174,11 @@ private:
         } else if (screen_ == Screen::Level) {
             control_ = index;
             return index == 0 ? Action::Zero : Action::Reset;
+        } else if (screen_ == Screen::Ports || screen_ == Screen::Nearby ||
+                   screen_ == Screen::Radios) {
+            if (cancelled_) return Action::None;
+            control_ = index;
+            return Action::Activate;
         }
         return Action::None;
     }
@@ -164,6 +193,7 @@ private:
     bool awake_ = true;
     bool woke_ = false;
     bool ignoreTouch_ = false;
+    bool cancelled_ = false;
 };
 
 } // namespace wolfy

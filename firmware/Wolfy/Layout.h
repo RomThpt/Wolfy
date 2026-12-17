@@ -13,6 +13,7 @@ struct Rect {
 // All positions are in landscape pixels, in keyboard traversal order.
 namespace layout {
 inline constexpr Rect header{0, 0, 240, 32};
+inline constexpr Rect page{101, 0, 76, 27};
 inline constexpr Rect back{0, 0, 48, 32};
 inline constexpr Rect title{52, 0, 128, 32};
 inline constexpr Rect battery{184, 0, 56, 32};

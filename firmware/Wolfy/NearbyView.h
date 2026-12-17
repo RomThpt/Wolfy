@@ -1,7 +1,7 @@
 #pragma once
 
 #include "Nearby.h"
-#include "Screens.h"
+#include "ToolboxView.h"
 
 namespace wolfy::ui {
 

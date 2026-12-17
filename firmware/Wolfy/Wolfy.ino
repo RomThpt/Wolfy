@@ -4,12 +4,20 @@
 #include "Screens.h"
 #include "Feedback.h"
 #include "Motion.h"
+#include "NearbyDevice.h"
+#include "PortDevice.h"
+#include "RadioDevice.h"
 #include <Preferences.h>
 
 namespace {
 wolfy::Registers<TwoWire> registers(Wire);
 wolfy::Controls controls;
 wolfy::Application app;
+struct Devices {
+    wolfy::PortDevice ports;
+    wolfy::NearbyDevice nearby;
+    wolfy::RadioDevice radios;
+} devices;
 NessoDisplay display;
 LGFX_Sprite frame(&display);
 bool buffered = false;
@@ -56,14 +64,14 @@ void loop() {
     const uint32_t now = millis();
     const auto input = controls.poll(now, registers);
     const bool sound = app.companion.sound();
-    const bool redraw = app.update(now, input, registers, motion, sender);
+    const bool redraw = app.update(now, input, registers, motion, sender, devices, displayReady);
     feedback.update(registers, app.companion);
     if (sound != app.companion.sound()) soundSaved = saveSound(app.companion.sound());
     if (redraw && displayReady) {
         auto draw = [](auto& canvas) {
             wolfy::renderScreen(canvas, app.navigation, app.battery.display(), app.level,
                                 app.remote.model(), app.remote.configured(), app.remote.status(),
-                                app.companion, soundSaved, app.gyroReady());
+                                app.companion, soundSaved, app.gyroReady(), app.toolbox);
         };
         if (buffered) {
             draw(frame);

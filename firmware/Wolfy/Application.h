@@ -6,6 +6,7 @@
 #include "Level.h"
 #include "Navigation.h"
 #include "Remote.h"
+#include "Toolbox.h"
 
 namespace wolfy {
 
@@ -18,18 +19,21 @@ public:
     Level level;
     Remote remote;
     Companion companion;
+    Toolbox toolbox;
 
     bool gyroReady() const { return gyroReady_; }
 
     // Return true when the visible screen needs repainting.
-    template<class Regs, class Motion, class Sender>
-    bool update(uint32_t now, Input input, Regs& regs, Motion& motion, Sender& sender) {
+    template<class Regs, class Motion, class Sender, class Devices>
+    bool update(uint32_t now, Input input, Regs& regs, Motion& motion, Sender& sender,
+                Devices& devices, bool displayReady) {
         const auto previous = navigation.screen();
         const int focus = navigation.focus();
+        const bool wasMore = navigation.more();
         const bool wasAwake = navigation.awake();
         const Action action = navigation.update(now, input);
         const auto screen = navigation.screen();
-        const bool changed = previous != screen;
+        const bool changed = previous != screen || wasMore != navigation.more();
         const bool waking = navigation.woke();
         const bool exiting = changed || (wasAwake && !navigation.awake()) || waking;
         const bool entering = first_ || changed || waking;
@@ -46,6 +50,10 @@ public:
         // A failed disable may have left either sensor active. Retry even
         // while blank, and wait for confirmation before starting the other.
         if (stopping_) stopping_ = !motion.stop();
+        bool redraw = navigation.awake() &&
+                      battery.update(now, regs, waking || (changed && screen == Screen::Battery));
+        if (toolbox.update(now, navigation, action, battery.display(), devices, displayReady))
+            redraw = true;
         if (!navigation.awake()) return false;
         const bool visiting = screen == Screen::Companion;
         if (entering && (screen == Screen::Level || visiting)) starting_ = true;
@@ -55,8 +63,7 @@ public:
             if (!running_) stopping_ = !motion.stop();
         }
 
-        bool redraw = battery.update(now, regs, waking || (changed && screen == Screen::Battery));
-        if (screen == Screen::Launcher || visiting) {
+        if ((screen == Screen::Launcher && !navigation.more()) || visiting) {
             if (entering) companion.enter(now, waking);
             const auto pose = companion.pose();
             const auto frame = companion.frame();

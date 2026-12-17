@@ -90,9 +90,11 @@ static void launcherAndRemote() {
         assert(c.has("Wolfy", layout::tools[3]) && c.has("-", layout::battery));
         assert(c.has("Remote", layout::tools[0]) && c.has("Level", layout::tools[1]));
         assert(c.has("Battery", layout::tools[2]));
+        assert(c.has("More >", layout::page));
         c.checkFocus(tool);
         next(nav);
     }
+    tap(nav, layout::page);
     tap(nav, layout::tools[0]);
     renderScreen(c, nav, {}, {}, "", false, "Sent");
     assert(c.has("Back", layout::back) && c.has("No remote configured", layout::title));
@@ -109,6 +111,25 @@ static void launcherAndRemote() {
     for (const char* status : {"Sent", "Send failed"}) {
         renderScreen(c, nav, {}, {}, "01234567890123456789012345", true, status);
         assert(c.has("012345678901234567...", layout::title) && c.has(status, layout::title));
+    }
+}
+
+static void secondPage() {
+    Canvas c;
+    Navigation nav;
+    const char* names[] = {"Ports", "Nearby", "Radios"};
+    const char* states[] = {"Qwiic", "Sharing off", "Radios off"};
+    tap(nav, layout::page);
+    for (int i = 0; i < 3; ++i) {
+        renderScreen(c, nav, {}, {}, "", false, "");
+        assert(c.has("< Home", layout::page) && c.has(names[i], layout::remote[i]));
+        c.checkFocus(layout::remote[i]);
+        tap(nav, layout::remote[i]);
+        renderScreen(c, nav, {}, {}, "", false, "");
+        assert(c.has(names[i], layout::title) && c.has(states[i]));
+        c.checkFocus(i == 0 ? layout::remote[0] : layout::level[0]);
+        tap(nav, layout::back);
+        next(nav);
     }
 }
 
@@ -189,6 +210,7 @@ static void batteryStates() {
 
 int main() {
     launcherAndRemote();
+    secondPage();
     companionStates();
     levelStates();
     batteryStates();
