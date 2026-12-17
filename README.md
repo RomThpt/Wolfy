@@ -3,9 +3,12 @@
 Wolfy is an English-language multitool prototype for the Arduino Nesso N1.
 The launcher starts on Remote. Tap a tool to open it, or press KEY1 to
 move the highlight and release KEY2 after a short press to select it.
-Tap **More >** to open the second page and **< Home** to return. KEY1
-cycles through both pages, moving from Wolfy to Ports and from Themes
-back to Remote.
+Tap the page counter to advance one page. After the last page it returns
+to the first. KEY1 cycles through every tool, skipping empty slots.
+
+Swipe down from the launcher header or hold KEY1 for 700 ms on the
+launcher to open **Controls**. Its shortcuts lead to Battery, Radios,
+Themes and System. Opening a shortcut starts no radio or transfer.
 
 Tap **Back** or hold KEY2 for 700 ms to return to the same selection.
 The display blanks after 30 seconds without touch or key input, except
@@ -21,6 +24,7 @@ in Level or during a theme transfer. The first gesture only wakes the display.
 | Nearby | Wi-Fi or Bluetooth LE | Share battery percentage with a nearby device. |
 | Radios | SX1262 and ESP32-C6 | Read channel power in dBm. Attach the LoRa antenna before choosing LoRa. |
 | Themes | Flash, USB or Wi-Fi | Install a custom mascot, palette and tool icons or restore Evergreen. |
+| System | ESP32-C6 | Inspect free heap memory, flash capacity, chip temperature, uptime, UTC time and radio status. |
 
 ## Meet Wolfy
 
@@ -32,7 +36,7 @@ flashes the LED. **Sound off** means muted, the initial setting. Tap it to
 enable a short beep on each reaction. Sound is saved locally when toggled.
 “Unsaved” means the change applies now but may be lost after a restart.
 
-## Use the second page
+## Use the other pages
 
 Opening a tool leaves its controls idle. Tap a control or select it with
 KEY1 and KEY2. Leaving or blanking stops scans, USB output and wireless
@@ -70,7 +74,7 @@ The 30-second idle timeout can end a session sooner.
 
 ### Themes
 
-Open **More >** then **Themes** to see the active theme. Wolfy loads the
+Open the second page and choose **Themes** to see the active theme. Wolfy loads the
 latest valid selection from local flash at startup, with Evergreen built in
 as a fallback. No network or computer is required to use an installed theme.
 
@@ -83,6 +87,15 @@ as a fallback. No network or computer is required to use an installed theme.
 3. Check for **Installed** and the new name. The display stays awake for
    the session (up to two minutes). **Stop** or **Back** ends it early.
    **Reset** restores Evergreen without changing sound or other settings.
+
+### System
+
+Open **System** on the third page or from **Controls**. Readings update
+once per second. Temperature is measured inside the chip. A dash means
+unavailable. The clock reads **Unset** until the system has a valid time.
+This view works offline and never connects to a time server.
+
+System is the first tool built with the [native app SDK](sdk/README.md).
 
 ## Host checks
 
@@ -120,7 +133,7 @@ to the smaller volume before changing the partition table. Never mount an
 old FFat filesystem with the shortened geometry. Wolfy does not migrate or
 format it.
 
-Follow [W01–W19 in the specification](SPEC.md#6-acceptance-checks). In particular,
+Follow [W01–W20 in the specification](SPEC.md#6-acceptance-checks). In particular,
 check all four touch corners in landscape, key timing, wake gestures and the
 backlight current. Verify that face-up acceleration is positive on Z, raising
 the right edge moves the bubble right and raising the bottom edge moves it

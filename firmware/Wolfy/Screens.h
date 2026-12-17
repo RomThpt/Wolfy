@@ -49,7 +49,9 @@ void header(Canvas& c, const Navigation& nav, const char* percent, bool stopping
         }
         constexpr auto p = layout::page;
         c.fillRoundRect(p.x, 2, p.w, p.h - 4, 6, selected);
-        label(c, p, nav.more() ? "< Home" : "More >", 1.5f, amber);
+        char page[16];
+        std::snprintf(page, sizeof page, "%d/%d >", nav.pageIndex() + 1, Navigation::pageCount);
+        label(c, p, page, 1.5f, amber);
         c.fillRect(4, 27, 232, 1, amber);
     } else {
         static constexpr char arrow[][6] = {"..#..", ".#...", "#####", ".#...", "..#.."};
@@ -86,25 +88,30 @@ void wolf(Canvas& c, const Companion& companion, bool focused, const char* capti
 
 template<typename Canvas>
 void launcher(Canvas& c, int focus, const Companion& companion) {
-    if (focus >= Navigation::firstExtra) {
-        constexpr const char* names[] = {"Ports", "Nearby", "Radios", "Themes"};
-        static_assert(std::size(names) == Navigation::toolCount - Navigation::firstExtra);
-        for (int i = 0; i < Navigation::toolCount - Navigation::firstExtra; ++i) {
+    if (focus >= Navigation::pageSize) {
+        const int start = focus - focus % Navigation::pageSize;
+        for (int i = 0; i < Navigation::pageSize && start + i < Navigation::toolCount; ++i) {
             const auto r = layout::remote[i];
-            const int index = Navigation::firstExtra + i;
+            const int index = start + i;
+            const auto name = Navigation::descriptor(index).title;
+            const auto ink = index == focus ? amber : white;
             tile(c, r, index == focus);
-            theme::drawIcon(c, r.x + 10, r.y + 15, index);
-            label(c, {r.x + 32, r.y, 72, r.h}, names[i], 2, index == focus ? amber : white);
+            if (index < Navigation::firstNative) {
+                theme::drawIcon(c, r.x + 10, r.y + 15, index);
+                label(c, {r.x + 32, r.y, 72, r.h}, name, 2, ink);
+            } else {
+                label(c, r, name, std::strlen(name) <= 8 ? 2 : 1.5f, ink);
+            }
         }
         return;
     }
     wolf(c, companion, focus == 3, "Wolfy");
-    constexpr const char* names[] = {"Remote", "Level", "Battery"};
     for (int i = 0; i < 3; ++i) {
         const auto r = layout::tools[i];
         tile(c, r, i == focus);
         theme::drawIcon(c, r.x + 10, r.y + 7, i);
-        label(c, {r.x + 36, r.y, int(std::strlen(names[i])) * 12, r.h}, names[i], 2,
+        const auto name = Navigation::descriptor(i).title;
+        label(c, {r.x + 36, r.y, int(std::strlen(name)) * 12, r.h}, name, 2,
               i == focus ? amber : white);
     }
 }
@@ -213,6 +220,18 @@ void renderScreen(Canvas& canvas, const Navigation& nav, const BatteryDisplay& b
     ui::header(canvas, nav, battery.percent, toolbox.stopping());
     switch (nav.screen()) {
     case Screen::Launcher: ui::launcher(canvas, nav.focus(), companion); break;
+    case Screen::Controls:
+        ui::label(canvas, layout::title, "Controls", 2);
+        for (int i = 0; i < Navigation::pageSize; ++i) {
+            const auto r = layout::remote[i];
+            ui::tile(canvas, r, i == nav.focus());
+            ui::label(canvas, r, Navigation::descriptor(Navigation::shortcuts[i]).title, 2);
+        }
+        break;
+    case Screen::Native:
+        ui::label(canvas, layout::title, NativeApps::descriptors[nav.nativeIndex()].title, 2);
+        toolbox.native.render(nav.nativeIndex(), canvas, nav.focus());
+        break;
     case Screen::Companion:
         ui::companionView(canvas, nav.focus(), companion, soundSaved, gyroReady);
         break;
