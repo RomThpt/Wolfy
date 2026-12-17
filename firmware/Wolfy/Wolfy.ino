@@ -84,7 +84,13 @@ void loop() {
     bool redraw = app.update(now, input, registers, motion, sender, devices, displayReady);
     const auto& settings = app.navigation.settings();
     feedback.update(registers, app.companion, buzzer, settings.volume,
-                    app.toolbox.radios.toneHz(millis()));
+                    app.toolbox.toneHz(millis()));
+    auto& music = app.toolbox.native.get<wolfy::MusicApp>();
+    if (music.active() && !feedback.soundOk()) {
+        music.audioFailed();
+        app.navigation.cancelActivation();
+        redraw = true;
+    }
     Preferences prefs;
     auto& life = app.companion.life();
     const bool failed = life.failed();

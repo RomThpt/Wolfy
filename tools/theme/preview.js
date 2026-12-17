@@ -9,6 +9,8 @@ const Preview = (() => {
   const three = [[170, 35, 66, 30], [170, 68, 66, 30], [170, 101, 66, 30]];
   const hid = [[4, 65, 113, 31], [123, 65, 113, 31]];
   const walkie = Array.from({ length: 8 }, (_, i) => [4 + 59 * (i % 4), i < 4 ? 75 : 105, 55, 27]);
+  const music = Array.from({ length: 8 }, (_, i) => [4 + 59 * (i % 4), i < 4 ? 34 : 67, 55, 29]);
+  const pitches = ["Rest", "C5", "D5", "E5", "F5", "G5", "A5", "B5", "C6"];
 
   // Default registration order. Only the original eight tools have WFY1 icons.
   const tools = [
@@ -33,7 +35,9 @@ const Preview = (() => {
     { name: "Walkie", buttons: walkie, labels: ["Demo", "Swap", "Phrase", "Send", "Prev", "Next", "Add A", "Del"] },
     { name: "Library", buttons: [[4, 56, 232, 23], [4, 81, 232, 23], [4, 106, 113, 26], [123, 106, 113, 26]],
       labels: ["A", "B", "USB", "Confirm"] },
-    { name: "Update", buttons: [[4, 91, 112, 40], [124, 91, 112, 40]], labels: ["Start USB", "Install"] }
+    { name: "Update", buttons: [[4, 91, 112, 40], [124, 91, 112, 40]], labels: ["Start USB", "Install"] },
+    { name: "Music", buttons: [...music, [4, 100, 57, 31], [65, 100, 42, 31], [194, 100, 42, 31]],
+      labels: ["Play", "-10", "+10"] }
   ];
   const pages = Math.ceil(tools.length / 4);
   const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ 0123456789.?!";
@@ -51,6 +55,8 @@ const Preview = (() => {
     focus = 0;
     active = -1;
     sound = false;
+    melody = Array(8).fill(0);
+    bpm = 120;
     state = {};
 
     get name() { return tools[this.tool].name; }
@@ -84,6 +90,9 @@ const Preview = (() => {
           break;
         case "Library": if (running) labels[2] = "Cancel"; break;
         case "Update": if (running) labels[0] = "Cancel"; break;
+        case "Music":
+          if (running) labels[0] = "Stop";
+          return [...this.melody.map(n => pitches[n]), ...labels];
       }
       return labels;
     }
@@ -105,7 +114,7 @@ const Preview = (() => {
       if (i !== -1) return this.open ? i : this.page * 4 + i;
     }
     press(key, origin = this.state) {
-      // A held Stop must not become a fresh LoRa start after a timeout.
+      // A held Stop must not restart a completed session.
       if (origin !== this.state) return;
       if (key === "next") {
         if (!this.open) this.tool = (this.tool + 1) % tools.length;
@@ -129,8 +138,21 @@ const Preview = (() => {
       }
     }
 
-    // One local sample per tick. Redrawing or editing a theme never advances time.
+    get tickMs() {
+      if (this.state.pulse) return pulseMs;
+      if (this.state.beat !== undefined) return 60000 / this.bpm;
+      return 0;
+    }
+
+    // One local sample or beat per tick. Redrawing never advances time.
     tick() {
+      if (this.state.beat !== undefined) {
+        if (++this.state.beat === this.melody.length) {
+          this.active = -1;
+          this.state = {};
+        }
+        return;
+      }
       const p = this.state.pulse;
       if (!p) return;
       if (p.count * pulseMs >= 60000) {
@@ -165,6 +187,16 @@ const Preview = (() => {
         case "Wolfy":
           if (i === 2) this.sound = !this.sound;
           else return i === 0 ? "Happy" : "Howl";
+          break;
+        case "Music":
+          if (i === 8 && this.melody.some(Boolean)) {
+            this.active = running ? -1 : i;
+            this.state = running ? {} : { beat: 0 };
+          } else if (!running) {
+            if (i < 8) this.melody[i] = (this.melody[i] + 1) % pitches.length;
+            if (i === 9 && this.bpm > 60) this.bpm -= 10;
+            if (i === 10 && this.bpm < 180) this.bpm += 10;
+          }
           break;
         case "Radios":
           this.active = i === this.active ? -1 : i;
@@ -328,6 +360,11 @@ const Preview = (() => {
         const offset = index >= 8 ? 0 : page ? 32 : 36;
         const width = page ? (index >= 8 ? w : 72) : tools[index].name.length * 12;
         label(tools[index].name, x + offset + width / 2, cy, tools[index].name.length > 8 ? 1.5 : 2, chosen ? accent : text, width);
+      } else if (name === "Music") {
+        const dim = i < 8 ? !device.melody[i] : i === 8 ? !device.melody.some(Boolean) :
+          running || device.bpm === (i === 9 ? 60 : 180);
+        label(labels[i], cx, cy, 1.5, i === s.beat ? accent : dim ? muted : text);
+        if (i === s.beat) rect(x + 9, y + 23, w - 18, 2, accent);
       } else if (tool === 4) {
         label(labels[i], cx, y + 14, 1.5);
         label(active === i ? "Checking..." : "Idle", cx, y + 32, 1, chosen ? accent : text);
@@ -344,6 +381,10 @@ const Preview = (() => {
       }
     });
     if (!open) return;
+    if (name === "Music") {
+      label(device.bpm + " BPM", 150, 108, 1.5);
+      label(device.sound ? "High" : "Muted", 150, 123, 1.25, device.sound ? muted : accent);
+    }
     if (tool === 3) wolf();
     if (tool === 1) label("Sensor unavailable", 85, 83, 1.5);
     if (tool === 2) {
@@ -489,7 +530,7 @@ const Preview = (() => {
       label(running ? "Demo: verified v2" : s.done ? "Simulation complete" : "Signed firmware only", 120, 70, 1.5, accent);
     }
   }
-  return { Device, render, pulseMs };
+  return { Device, render, pulseMs, toolCount: tools.length };
 })();
 
 if (typeof module !== "undefined") module.exports = Preview;

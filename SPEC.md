@@ -40,6 +40,7 @@ or computer. The proposed release outcomes are listed below.
 | Walkie | Try a local conversation | Send short texts between simulated peers A and B in memory |
 | Library | Manage themes and settings | Select a valid slot or back up and restore settings over USB |
 | Update | Install a signed build | Stage a newer version over USB and select it for boot only with local approval |
+| Music | Compose an eight-beat melody | Edit notes and rests, set a tempo and follow playback even when muted |
 
 Remote is the proposed headline tool. It needs one known appliance and a
 verified set of infrared commands. If no appliance is available, the first
@@ -67,7 +68,7 @@ left of Remote, Level and Battery on the first page. By default the next page ho
 Ports, Nearby, Radios and Themes. Each additional page holds up to four
 tools in a two-by-two grid. Page three starts with System, Focus, Motion
 and Games. Page four has Scope, Sensors, Air Mouse and Media. The fifth
-page has Walkie, Library and Update. Advancing again returns to page one.
+page has Walkie, Library, Update and Music. Advancing again returns to page one.
 The Evergreen theme uses mint highlights, ivory text and a dark pine background.
 An outline marks the selection.
 
@@ -254,6 +255,10 @@ radio compatibility and power use still need hardware checks.
 - [Update](docs/update.md) accepts signed packages for newer releases.
   Stage in the inactive application slot within two minutes. After
   verification, allow 30 seconds to select Install. Restart manually.
+- [Music](docs/music.md) keeps eight notes or rests and a tempo of
+  60–180 BPM in RAM. Play once at the saved volume, showing each beat
+  even when muted. Stop on request, exit, blanking or buzzer failure.
+  Keep the draft until restart. Studio simulates the beats silently.
 
 ## 5. Power and firmware design
 

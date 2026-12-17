@@ -350,6 +350,27 @@ static void systemView() {
     c.checkFocus(layout::remote[0]);
 }
 
+static void musicView() {
+    Canvas c;
+    MusicApp app;
+    int fake = 0;
+    auto draw = [&](int focus) {
+        c.fillScreen(0);
+        app.render(c, focus);
+        c.checkFocus(MusicApp::descriptor.controls[focus]);
+    };
+    for (int i = 0; i < MusicApp::descriptor.count; ++i) draw(i);
+    assert(c.has("Muted") && c.has("120 BPM") && c.has("Rest") && c.has("Play"));
+    app.setVolume(2);
+    app.update(0, 0, fake, "Off");
+    app.update(0, 8, fake, "Off");
+    draw(8);
+    assert(c.has("Medium") && c.has("C5") && c.has("Stop"));
+    app.audioFailed();
+    draw(0);
+    assert(c.has("No buzzer") && c.has("Play"));
+}
+
 static void arrange() {
     Canvas c;
     Navigation nav;
@@ -405,6 +426,7 @@ static void arrange() {
 }
 
 int main() {
+    musicView();
     arrange();
     systemView();
     customTheme();

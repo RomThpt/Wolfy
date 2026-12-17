@@ -12,8 +12,9 @@ const art = Array.from({ length: 24 }, (_, i) => i);
 
 const names = ["Remote", "Level", "Battery", "Wolfy", "Ports", "Nearby", "Radios", "Themes",
   "System", "Focus", "Motion", "Games", "Scope", "Sensors", "Air Mouse", "Media", "Walkie",
-  "Library", "Update"];
-const counts = [4, 2, 0, 3, 4, 2, 2, 3, 0, 5, 2, 3, 3, 3, 3, 4, 8, 4, 2];
+  "Library", "Update", "Music"];
+const counts = [4, 2, 0, 3, 4, 2, 2, 3, 0, 5, 2, 3, 3, 3, 3, 4, 8, 4, 2, 11];
+const pages = Math.ceil(names.length / 4);
 
 function render(device, selected = theme) {
   const labels = [], icons = [], outlines = [], bars = [], ears = [];
@@ -45,25 +46,27 @@ function render(device, selected = theme) {
   Preview.render(ctx, device, selected, 15, art);
   const target = device.rects[device.open ? device.focus : device.tool % 4];
   assert.deepEqual(outlines, target ? [target] : []);
-  assert.ok(device.open || labels.includes((device.page + 1) + "/5 >"));
+  assert.ok(device.open || labels.includes((device.page + 1) + "/" + pages + " >"));
   return { labels, icons, bars, ears };
 }
 
-test("all five pages use default order, preserve WFY1 art and ignore the empty cell", () => {
+test("all pages use default order, preserve WFY1 art and ignore empty cells", () => {
   const d = new Preview.Device();
-  for (let page = 0; page < 5; page++) {
+  assert.equal(Preview.toolCount, names.length);
+  for (let page = 0; page < pages; page++) {
     assert.equal(d.page, page);
     const { labels, icons } = render(d);
     const entries = names.slice(page * 4, page * 4 + 4);
     assert.deepEqual(labels.slice(-entries.length), entries);
-    assert.deepEqual(icons, [[16, 17, 18, 15, 19], [20, 21, 22, 23], [], [], []][page]);
+    assert.deepEqual(icons, [[16, 17, 18, 15, 19], [20, 21, 22, 23]][page] || []);
     assert.equal(d.rects.length, entries.length);
-    if (page === 4) {
-      for (const [x, y] of [[123, 85], [184, 110], [235, 130]]) {
+    for (let i = entries.length; i < 4; i++) {
+      const left = 4 + i % 2 * 119, top = i < 2 ? 35 : 85;
+      for (const [x, y] of [[left, top], [left + 112, top + 45]]) {
         assert.equal(d.hit(x, y), undefined);
         d.press(d.hit(x, y));
         assert.equal(d.open, false);
-        assert.equal(d.tool, 16);
+        assert.equal(d.tool, page * 4);
       }
     }
     d.press(d.hit(176, 26));
@@ -104,6 +107,47 @@ test("keys and touch reach every control, preserve focus and clear examples on e
     d.press("next");
   }
   assert.equal(d.tool, 0);
+});
+
+test("Music edits eight beats, keeps the draft on Back and stops after one pass", () => {
+  const d = new Preview.Device();
+  d.press(19);
+  assert.equal(d.name, "Music");
+  assert.ok(render(d).labels.includes("Muted"));
+  d.press(8);
+  assert.equal(d.tickMs, 0);
+  for (let i = 0; i < 8; i++) {
+    for (let j = 0; j <= i; j++) d.press(i);
+  }
+  assert.deepEqual(d.labels.slice(0, 8), ["C5", "D5", "E5", "F5", "G5", "A5", "B5", "C6"]);
+  d.press(7);
+  assert.equal(d.labels[7], "Rest");
+  for (let i = 0; i < 20; i++) d.press(10);
+  assert.ok(render(d).labels.includes("180 BPM"));
+  for (let i = 0; i < 20; i++) d.press(9);
+  d.press(d.hit(25, 115));
+  assert.equal(d.tickMs, 1000);
+  const held = d.state;
+  for (let i = 0; i < 8; i++) {
+    assert.equal(d.state.beat, i);
+    d.press(0);
+    d.press(10);
+    assert.equal(d.labels[0], "C5");
+    assert.ok(render(d).labels.includes("60 BPM"));
+    d.tick();
+  }
+  d.press(8, held);
+  assert.equal(d.tickMs, 0);
+  d.press(8);
+  assert.ok(render(d).labels.includes("Stop"));
+  d.press("select");
+  assert.equal(d.tickMs, 0);
+  d.press(8);
+  d.press("back");
+  assert.equal(d.tickMs, 0);
+  d.press("select");
+  assert.equal(d.labels[0], "C5");
+  assert.ok(render(d).labels.includes("60 BPM"));
 });
 
 test("Radio Pulse scrolls 50 samples and reacts to distinct peaks using the selected theme", () => {

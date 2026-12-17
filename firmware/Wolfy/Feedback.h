@@ -18,14 +18,15 @@ struct NessoBuzzer {
 class Feedback {
 public:
     bool quiet() const { return led_ == 0 && duty_ == 0; }
+    bool soundOk() const { return soundOk_; }
 
     // Service even when asleep to retry a failed switch-off. NessoDisplay
     // configures the active-low LED on bit 7 of the second PI4IOE5V6408.
     template<class Regs, class Buzzer>
     void update(Regs& regs, const Companion& companion, Buzzer& buzzer,
-                uint8_t volume, uint16_t pulseHz) {
-        const uint16_t hz = companion.beep() ? 1800 : pulseHz;
-        sound(buzzer, companion.sound() ? hz : 0, volume);
+                uint8_t volume, uint16_t toolHz) {
+        const uint16_t hz = companion.beep() ? 1800 : toolHz;
+        soundOk_ = sound(buzzer, companion.sound() ? hz : 0, volume);
 
         const bool light = companion.light();
         if (light == led_) return;
@@ -40,27 +41,29 @@ public:
 
 private:
     template<class Buzzer>
-    void sound(Buzzer& buzzer, uint16_t hz, uint8_t volume) {
+    bool sound(Buzzer& buzzer, uint16_t hz, uint8_t volume) {
         if (!hz || !volume) {
             if (duty_ != 0) duty_ = buzzer.write(0) ? 0 : -1;
-            return;
+            return duty_ == 0;
         }
 
         const int duty = volume == 1 ? 12 : volume == 2 ? 40 : 128;
-        if (hz == frequency_ && duty == duty_) return;
+        if (hz == frequency_ && duty == duty_) return true;
         if (!frequency_) {
-            if (!buzzer.attach(hz)) return;
+            if (!buzzer.attach(hz)) return false;
         } else if (hz != frequency_ && !buzzer.tune(hz)) {
             duty_ = buzzer.write(0) ? 0 : -1;
-            return;
+            return false;
         }
         frequency_ = hz;
         duty_ = buzzer.write(duty) ? duty : -1;
+        return duty_ == duty;
     }
 
     int led_ = -1;
     uint16_t frequency_ = 0;
     int duty_ = 0;
+    bool soundOk_ = true;
 };
 
 } // namespace wolfy

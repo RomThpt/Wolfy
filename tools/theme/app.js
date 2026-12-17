@@ -8,7 +8,7 @@ const undo = [], redo = [], art = [], timeline = [], swatches = [];
 const device = new Preview.Device();
 let draft, theme, initialColors, library = new Map(), dirty = false;
 let selected = 0, tool = "pencil", cursor = { x: 0, y: 0 }, stroke;
-let step = 0, timer, pulseTimer, transfer, storageAvailable = true;
+let step = 0, timer, deviceTimer, transfer, storageAvailable = true;
 
 function message(text, error = false) {
   byId("status").textContent = text;
@@ -83,18 +83,18 @@ function showStep() {
   screenCanvas.setAttribute("aria-label", "Wolfy preview · " + device.description);
 }
 
-function syncPulse() {
-  const active = timer && device.state.pulse;
-  if (!active && pulseTimer) {
-    clearInterval(pulseTimer);
-    pulseTimer = null;
-  } else if (active && !pulseTimer) {
-    pulseTimer = setInterval(() => {
+function syncDeviceTimer() {
+  const active = timer && device.tickMs;
+  if (!active && deviceTimer) {
+    clearInterval(deviceTimer);
+    deviceTimer = null;
+  } else if (active && !deviceTimer) {
+    deviceTimer = setInterval(() => {
       if (document.hidden || !theme) return;
       device.tick();
       showStep();
-      if (!device.state.pulse) syncPulse();
-    }, Preview.pulseMs);
+      if (!device.tickMs) syncDeviceTimer();
+    }, device.tickMs);
   }
 }
 
@@ -105,7 +105,7 @@ function play(active) {
     step = (step + 1) % 4;
     showStep();
   }, 300) : null;
-  syncPulse();
+  syncDeviceTimer();
   byId("play").textContent = active ? "Pause" : "Play";
 }
 
@@ -304,7 +304,7 @@ canvas.onkeydown = event => {
 function press(action, origin) {
   if (byId("workspace").disabled || !theme) return;
   const pose = device.press(action, origin);
-  syncPulse();
+  syncDeviceTimer();
   if (pose) {
     animation.value = pose;
     step = 0;
