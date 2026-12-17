@@ -20,7 +20,7 @@ device actions locally.
 
 | Tool | Hardware | How to use it |
 | --- | --- | --- |
-| Remote | IR transmitter | “No remote configured” appears until an appliance profile and driver are verified. Transmission is disabled. |
+| [Remote](docs/ir.md) | IR transmitter | Switch between TV and AC in the title. Both show “No remote configured” and keep transmission disabled in the default build. |
 | Level | BMI270 accelerometer | Place the board face up. Use **Zero** on a stable reference and **Reset** to clear it. |
 | Battery | Fuel gauge and charger | Read charge, voltage and charging state. A dash means unavailable. |
 | Wolfy | BMI270, LED and buzzer | Pet the wolf, make it howl, twist, shake or flip the board. |
@@ -206,5 +206,5 @@ backlight current. Verify that face-up acceleration is positive on Z, raising
 the right edge moves the bubble right and raising the bottom edge moves it
 down. These mounting assumptions need a bench check. Record the tested commit,
 board revision and observations in [#8](https://github.com/RomThpt/Wolfy/issues/8).
-W05 requires a verified appliance profile and a matching transmitter
-implementation under [#9](https://github.com/RomThpt/Wolfy/issues/9).
+W05 still requires an agreed appliance, verified commands and a physical test
+under [#9](https://github.com/RomThpt/Wolfy/issues/9).

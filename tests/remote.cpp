@@ -5,18 +5,40 @@
 using namespace wolfy;
 
 // Synthetic values for the fake transmitter only.
-constexpr RemoteProfile profile{"Test TV", "TEST", 100, 1, 2, 3, 4, true};
+constexpr NecTv profile{"Test TV", 100, 0, 2, 3, 255, true};
+constexpr IrPulse off[]{{3200, 1600}, {400, 400}, {400, 2000}};
+constexpr IrPulse fan[]{{3200, 1600}, {400, 1200}, {400, 2000}};
+constexpr IrPulse cool22[]{{3200, 1600}, {400, 400}, {400, 400}, {400, 2000}};
+constexpr IrPulse cool24[]{{3200, 1600}, {400, 400}, {400, 1200}, {400, 2000}};
+constexpr ClimateProfile ac{"Test AC", off, fan, cool22, cool24, true};
+static_assert(profile.ready() && ac.ready());
 
 struct FakeSender {
     bool success = true;
     int calls = 0;
     uint32_t last = 0;
+    IrFrame expectedAc{};
 
-    bool send(const char* protocol, uint32_t address, uint32_t command) {
-        assert(std::strcmp(protocol, profile.protocol) == 0);
-        assert(address == profile.address);
+    bool send(IrFrame frame) {
         ++calls;
-        last = command;
+        assert(frame.valid());
+        if (expectedAc.size()) {
+            assert(frame.size() == expectedAc.size());
+            for (size_t i = 0; i < frame.size(); ++i)
+                assert(frame[i].mark == expectedAc[i].mark && frame[i].space == expectedAc[i].space);
+        } else {
+            assert(frame.size() == 34 && frame[0].mark == 9000 && frame[0].space == 4500);
+            assert(frame[33].mark == 560 && frame[33].space == 32767);
+            uint8_t bytes[4]{};
+            for (int i = 0; i < 32; ++i) {
+                auto p = frame[1 + i];
+                assert(p.mark == 560 && (p.space == 560 || p.space == 1690));
+                if (p.space == 1690) bytes[i / 8] |= 1 << (i % 8);
+            }
+            assert(bytes[0] == profile.address && bytes[0] + bytes[1] == 255);
+            assert(bytes[2] + bytes[3] == 255);
+            last = bytes[2];
+        }
         return success;
     }
 };
@@ -37,15 +59,52 @@ static void checkDisabled(Remote remote) {
 
 static void disabledProfiles() {
     checkDisabled(Remote{});
-    RemoteProfile invalid = profile;
+    NecTv invalid = profile;
     invalid.verified = false;
     checkDisabled(Remote{invalid});
     invalid = profile;
     invalid.model = "";
     checkDisabled(Remote{invalid});
     invalid = profile;
-    invalid.protocol = nullptr;
+    invalid.address = 256;
     checkDisabled(Remote{invalid});
+    invalid = profile;
+    invalid.power = invalid.mute;
+    checkDisabled(Remote{invalid});
+    invalid = profile;
+    invalid.volumeDown = 256;
+    checkDisabled(Remote{invalid});
+}
+
+static void disabledClimate() {
+    auto check = [](ClimateProfile invalid) {
+        Remote remote{profile, invalid};
+        FakeSender sender;
+        remote.update(1, Action::NextProfile, sender);
+        assert(remote.climate() && !sender.calls);
+        checkDisabled(remote);
+    };
+    check({});
+    auto bad = ac;
+    bad.verified = false;
+    check(bad);
+    bad = ac;
+    bad.model = nullptr;
+    check(bad);
+    bad = ac;
+    bad.cool24 = {};
+    check(bad);
+    constexpr IrPulse duplicate[]{{3200, 1600}, {400, 400}, {400, 3000}};
+    constexpr IrPulse zero[]{{3000, 1500}, {0, 1000}};
+    constexpr IrPulse overflow[]{{3000, 1500}, {400, 32768}};
+    constexpr IrPulse longMark[]{{10001, 1500}, {400, 1000}};
+    constexpr IrPulse longFrame[]{{10000, 32000}, {10000, 32000}, {10000, 32000},
+                                  {10000, 32000}, {10000, 32000}, {10000, 32000}};
+    const IrFrame invalid[]{duplicate, zero, overflow, longMark, longFrame};
+    for (auto frame : invalid) {
+        bad.cool24 = frame;
+        check(bad);
+    }
 }
 
 static void feedback() {
@@ -129,6 +188,41 @@ static void touchAndWake() {
     assert(std::strcmp(rig.remote.status(), "") == 0);
 }
 
+static void switchProfiles() {
+    Rig rig;
+    rig.remote = Remote{profile, ac};
+    rig.sample({false, true});
+    rig.sample({});
+    rig.sample({true});
+    rig.sample({});
+    assert(rig.nav.focus() == 4);
+    rig.sample({false, true});
+    rig.sample({});
+    assert(rig.remote.climate() && rig.remote.configured() && !rig.sender.calls);
+    assert(!std::strcmp(rig.remote.model(), "Test AC"));
+    rig.sample(tap(layout::title));
+    rig.sample(tap(layout::remote[1]));
+    rig.sample({});
+    assert(rig.remote.climate() && !rig.sender.calls);
+    const IrFrame frames[]{off, fan, cool22, cool24};
+    for (int i = 0; i < 4; ++i) {
+        rig.sender.expectedAc = frames[i];
+        rig.sample(tap(layout::remote[i]));
+        rig.sample(tap(layout::remote[i]), 1500);
+        assert(rig.sender.calls == i);
+        rig.sample({});
+        assert(rig.sender.calls == i + 1 && !std::strcmp(rig.remote.status(), "Sent"));
+    }
+    rig.sample({}, 1000);
+    assert(rig.remote.climate() && !*rig.remote.status());
+    rig.sender.success = false;
+    rig.remote.update(rig.now, Action::VolumeUp, rig.sender);
+    assert(!std::strcmp(rig.remote.status(), "Send failed"));
+    rig.sample(tap(layout::title));
+    rig.sample({});
+    assert(!rig.remote.climate() && !*rig.remote.status() && rig.sender.calls == 5);
+}
+
 static void keysWithoutTouch() {
     Rig rig;
     constexpr Input down{false, true, false, 0, 0, false};
@@ -148,6 +242,8 @@ static void keysWithoutTouch() {
 
 int main() {
     disabledProfiles();
+    disabledClimate();
+    switchProfiles();
     feedback();
     touchAndWake();
     keysWithoutTouch();

@@ -101,6 +101,13 @@ static void launcherAndRemote() {
     assert(c.has("Back", layout::back) && c.has("No remote configured", layout::title));
     assert(!c.has("Sent"));
     c.checkFocus(layout::remote[3]);
+    assert(c.has("TV > AC", layout::title));
+    next(nav);
+    renderScreen(c, nav, {}, {}, "", false, "", {}, true, true, {}, true);
+    c.checkFocus(layout::title);
+    assert(c.has("AC > TV", layout::title) && c.has("No remote configured", layout::title));
+    assert(c.has("Off", layout::remote[0]) && c.has("Fan only", layout::remote[1]));
+    assert(c.has("Cool 22 C", layout::remote[2]) && c.has("Cool 24 C", layout::remote[3]));
     for (auto button : layout::remote) {
         next(nav);
         renderScreen(c, nav, {}, {}, "Test TV", true, "");

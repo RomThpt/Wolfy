@@ -9,7 +9,7 @@
 namespace wolfy {
 
 enum class Screen { Launcher, Remote, Level, Battery, Companion, Ports, Nearby, Radios, Themes, Native, Controls, Setup, Clock, Arrange, Sleep };
-enum class Action { None, Power, Mute, VolumeDown, VolumeUp, Zero, Reset, Pet, Howl, Sound, Activate, ReadClock, SetClock, Sleep };
+enum class Action { None, Power, Mute, VolumeDown, VolumeUp, NextProfile, Zero, Reset, Pet, Howl, Sound, Activate, ReadClock, SetClock, Sleep };
 
 // Debounced levels. Coordinates describe a live contact, never a release.
 struct Input {
@@ -201,8 +201,12 @@ private:
     static constexpr int miss = -1;
     static constexpr int back = -2;
     static constexpr int page = -3;
+    static constexpr Rect remoteControls[]{
+        layout::remote[0], layout::remote[1], layout::remote[2], layout::remote[3], layout::title
+    };
     AppDescriptor current() const {
         switch (screen_) {
+        case Screen::Remote: return {"Remote", remoteControls};
         case Screen::Controls: return {"Controls", layout::controls};
         case Screen::Setup:
         case Screen::Arrange: return {"Setup", layout::settings};
@@ -314,8 +318,9 @@ private:
             if (index == 2 && !cancelled_) settings_.sound ^= 1;
             return controls[index];
         } else if (screen_ == Screen::Remote) {
+            if (cancelled_) return Action::None;
             constexpr Action commands[]{
-                Action::Power, Action::Mute, Action::VolumeDown, Action::VolumeUp
+                Action::Power, Action::Mute, Action::VolumeDown, Action::VolumeUp, Action::NextProfile
             };
             control_ = index;
             return commands[index];

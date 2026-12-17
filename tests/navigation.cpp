@@ -50,6 +50,9 @@ static void keyNavigation() {
             assert(rig.nav.focus() == 3);
             rig.sample(key2);
             rig.sample({}, 699, Action::VolumeUp);
+            rig.press(key1);
+            assert(rig.nav.focus() == 4);
+            rig.press(key2, Action::NextProfile);
             for (auto action : commands) {
                 rig.sample(key1);
                 rig.sample(key1, 1200);

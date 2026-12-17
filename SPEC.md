@@ -10,7 +10,7 @@ The name, target board, multitool concept, interactive wolf, paginated
 launcher and custom themes are confirmed.
 The first release described below is a proposal for discussion. An English prototype has
 passed host tests and compiled for the Nesso N1. See the [build instructions](README.md).
-Remote has no appliance profile and cannot transmit. Physical validation
+Remote ships with both appliance profiles empty and cannot transmit by default. Physical validation
 and appliance testing are pending.
 
 ## 1. First release
@@ -140,8 +140,13 @@ Show the appliance name above four controls arranged in a two-by-two grid.
 The proposed commands are **Power**, **Mute**, **Vol −** and **Vol +**.
 Highlight **Vol +** initially to keep Power away from the default action.
 
-- Use one built-in profile containing a model identifier, protocol, address
-  and command values verified for that appliance.
+- The prototype adds a [profile selector](docs/ir.md) in the title, accessible
+  by touch or after Vol + in keyboard order. Start on TV each time Remote opens.
+  Switching profiles clears feedback and never sends a command.
+- Support one standard NEC TV and one air conditioner with four captured
+  presets. The proposed AC controls are Off, Fan only, Cool 22 C and Cool 24 C.
+  Each profile requires separate verification of the exact model and all
+  four commands before enabling transmission.
 - Send one logical command per completed action. Holding a control does not
   repeat it. Show brief local feedback after transmission.
 - Wolfy has no infrared acknowledgement channel. The display can say
@@ -275,7 +280,7 @@ so navigation can be tested without a board.
 - Require an initialized display and a completed action before starting
   a scan, transfer, pairing or other interactive session. Stop them on exit or blanking. Retry failed radio shutdowns
   even while blank and block new wireless sessions until shutdown succeeds.
-- Keep the initial remote profile in firmware and calibration in memory.
+- Keep the remote profiles in firmware and calibration in memory.
   Keep temporary Wi-Fi passwords out of storage. Paired HID hosts can
   retain BLE bonds across restarts.
 
