@@ -42,6 +42,10 @@ inline constexpr Rect sleep[]{
 inline constexpr Rect level[]{
     {170, 35, 66, 46}, {170, 85, 66, 46}
 };
+// Keep the two receiver actions first in KEY1 order.
+inline constexpr Rect radios[]{
+    {170, 35, 66, 30}, {170, 101, 66, 30}, {170, 68, 66, 30}, {4, 35, 162, 96}
+};
 inline constexpr Rect themes[]{
     {170, 35, 66, 30}, {170, 68, 66, 30}, {170, 101, 66, 30}
 };

@@ -129,7 +129,7 @@ static void secondPage() {
         tap(nav, layout::remote[i]);
         renderScreen(c, nav, {}, {}, "", false, "");
         assert(c.has(names[i], layout::title) && c.has(states[i]));
-        c.checkFocus(i == 0 ? layout::remote[0] : i == 3 ? layout::themes[0] : layout::level[0]);
+        c.checkFocus(Navigation::descriptor(i + Navigation::pageSize).controls[0]);
         tap(nav, layout::back);
         next(nav);
     }
@@ -222,9 +222,9 @@ static void radioPulse() {
         int bars = 0, ears = 0, ink = 0;
         void fillRect(int x, int y, int w, int h, uint16_t color) {
             Canvas::fillRect(x, y, w, h, color);
-            if (w == 2 && y + h == 111 && x >= 10 && x < 160) {
+            if (w == 2 && y + h == 104 && x >= 10 && x < 160) {
                 assert(y >= 80 && (x - 10) % 3 == 0);
-                assert(color == (h == 31 ? ui::amber : ui::mint));
+                assert(color == (h == 24 ? ui::amber : ui::mint));
                 ++bars;
             }
             if (!fits({x, y, w, h}, {119, 38, 40, 40})) return;
@@ -241,14 +241,37 @@ static void radioPulse() {
         receiver.dbm = i == 50 ? 0 : -128;
         assert(box.radios.update(i * 250, true, i ? -1 : 0, receiver));
         renderScreen(c, nav, {}, {}, "", false, "", {}, true, true, box);
-        c.checkFocus(layout::level[0]);
-        assert(c.has("LoRa 868 MHz", layout::title) && c.has("Stop", layout::level[0]));
-        assert(c.has("802.15.4", layout::level[1]) && c.has("Listening"));
+        c.checkFocus(layout::radios[0]);
+        assert(c.has("LoRa 868 MHz", layout::title) && c.has("Stop", layout::radios[0]));
+        assert(c.has("802.15.4", layout::radios[1]) && c.has("Listening"));
+        assert(c.has("Limit >", layout::radios[2]) && c.has("-80", layout::radios[2]));
+        assert(c.has("HIGH") == (i == 50));
         assert(c.has(i == 50 ? "0 dBm" : "-128 dBm", {10, 54, 105, 23}));
         assert(c.bars == (i == 50 ? 50 : i + 1));
         assert(c.ink && c.ears == (i == 50 ? 2 : 0));
-        assert(c.has("Peaks") && c.has(i == 50 ? "0" : "--", {52, 112, 36, 16}));
+        assert(c.has("Min") && c.has("Mean") && c.has("Max >"));
+        assert(c.has("-128", {10, 115, 50, 13}));
+        assert(c.has(i == 50 ? "-125" : "-128", {60, 115, 50, 13}));
+        assert(c.has(i == 50 ? "0" : "-128", {110, 115, 50, 13}));
     }
+    Canvas c;
+    auto press = [&](int control) {
+        tap(nav, layout::radios[control]);
+        assert(box.radios.update(12501, true, nav.focus(), receiver));
+        renderScreen(c, nav, {}, {}, "", false, "", {}, true, true, box);
+        c.checkFocus(layout::radios[control]);
+    };
+    press(3);
+    assert(c.has("Peaks >") && c.has("0", {52, 112, 36, 16}) && c.has("--"));
+    press(2);
+    assert(c.has("-75", layout::radios[2]));
+    press(0);
+    assert(c.has("LoRa history >") && c.has("Attach LoRa antenna"));
+    press(3);
+    assert(c.has("LoRa 1/1  51 samples >") && c.has("-125") && c.has("Attach LoRa antenna"));
+    press(1);
+    press(3);
+    assert(c.has("802.15.4 Ch 15  0 dBm") && c.has("-125") && c.has("Attach LoRa antenna"));
 }
 
 static void customTheme() {
