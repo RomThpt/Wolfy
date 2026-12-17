@@ -1,9 +1,25 @@
 # Wolfy
 
 Wolfy is an English-language multitool prototype for the Arduino Nesso N1.
-It includes an animated wolf, a spirit level and battery readings. Remote shows
-“No remote configured” and cannot transmit. Wi-Fi, Bluetooth and LoRa are
-unused.
+The launcher starts on Remote. Tap a tool to open it, or press KEY1 to
+move the highlight and release KEY2 after a short press to select it.
+Tap **More >** to open the second page and **< Home** to return. KEY1
+cycles through both pages, moving from Wolfy to Ports and from Radios
+back to Remote.
+
+Tap **Back** or hold KEY2 for 700 ms to return to the same selection.
+The display blanks after 30 seconds without touch or key input, except
+in Level. The first gesture only wakes the display.
+
+| Tool | Hardware | How to use it |
+| --- | --- | --- |
+| Remote | IR transmitter | “No remote configured” appears until an appliance profile and driver are verified. Transmission is disabled. |
+| Level | BMI270 accelerometer | Place the board face up. Use **Zero** on a stable reference and **Reset** to clear it. |
+| Battery | Fuel gauge and charger | Read charge, voltage and charging state. A dash means unavailable. |
+| Wolfy | Gyroscope, LED and buzzer | Pet the wolf, make it howl or twist the board. |
+| Ports | Qwiic, Grove, HAT, fuel gauge and USB | Check connected accessories and export readings. |
+| Nearby | Wi-Fi or Bluetooth LE | Share battery percentage with a nearby device. |
+| Radios | SX1262 and ESP32-C6 | Read channel power in dBm. Attach the LoRa antenna before choosing LoRa. |
 
 ## Meet Wolfy
 
@@ -15,15 +31,49 @@ flashes the LED. **Sound off** means muted, the initial setting. Tap it to
 enable a short beep on each reaction. Sound is saved locally when toggled.
 “Unsaved” means the change applies now but may be lost after a restart.
 
-Tap **Back** or hold KEY2 for 700 ms to return. The display blanks after
-30 seconds without touch or key input, except in Level. The first gesture
-only wakes the display.
+## Use the second page
+
+Opening a tool leaves its controls idle. Tap a control or select it with
+KEY1 and KEY2. Leaving or blanking stops scans, USB output and wireless
+activity. “Stopping” means shutdown is being retried. Wait for it to clear
+before starting another wireless session.
+
+### Ports
+
+- **Qwiic** probes I²C addresses, skipping known onboard devices. The first
+  responding address and count of additional replies appear after the scan.
+  Only connect accessories that support address probes.
+- **Grove** reads IO0 and IO1 as digital inputs without enabling pulls or
+  changing connector power. **HAT D2/D3** reads raw 12-bit ADC counts.
+  Unconnected pins may float. The mA value is signed battery current.
+- Open the board's USB CDC port in a serial monitor and toggle **USB stream**
+  to export Grove, HAT and current readings once per second. “Wait” means
+  the latest line could not be sent. USB CDC must be enabled.
+
+### Nearby
+
+Choose **Wi-Fi**, join the local **Wolfy** access point using the temporary
+password on screen and visit `http://192.168.4.1`. The page refreshes every
+five seconds. Alternatively, choose **BLE** and read the Battery Service
+on **Wolfy** with a BLE client. Nearby clients can read the charge percentage
+without pairing. A disconnect ends the BLE session. Both modes share only
+battery percentage and stop on a missing reading, **Stop** or after two minutes.
+
+### Radios
+
+With the LoRa antenna attached, choose **LoRa** for instantaneous received
+signal strength at 868 MHz. Choose **802.15.4** for energy detection on
+channel 15. Both measurements are receive-only. They neither decode packets
+nor run a Thread or Zigbee stack. Tap **Stop** or wait up to one minute.
+The 30-second idle timeout can end a session sooner.
 
 ## Host checks
 
 From the repository root, run `make check` with GNU Make and a C++17 compiler.
 This checks warnings and types before running the standalone tests, including
-simulated input, animation timing, I²C failures and sensor timeouts.
+simulated input, animation timing, I²C failures, sensor timeouts and wireless
+shutdown retries. Run `node --test tools/theme/theme.test.js` for the theme
+tools (tested with Node.js 26.14.0).
 
 ## Compile for the Nesso N1
 
@@ -45,12 +95,15 @@ binaries and private flash backups outside the repository.
 
 The prototype has passed host checks and target compilation. Hardware behavior
 is unmeasured. Before flashing, confirm the board and revision, obtain explicit
-permission and verify a private backup against the original flash.
+permission and verify a private backup against the original flash. The
+included partition table reserves 128 KiB from the end of FFat for theme
+storage. Back up any existing volume before changing the layout.
 
-Follow [W01–W11 in the specification](SPEC.md#6-acceptance-checks). In particular,
+Follow [W01–W16 in the specification](SPEC.md#6-acceptance-checks). In particular,
 check all four touch corners in landscape, key timing, wake gestures and the
 backlight current. Verify that face-up acceleration is positive on Z, raising
 the right edge moves the bubble right and raising the bottom edge moves it
 down. These mounting assumptions need a bench check. Record the tested commit,
-board revision and observations. W05 requires a verified appliance profile and
-a matching transmitter implementation.
+board revision and observations in [#8](https://github.com/RomThpt/Wolfy/issues/8).
+W05 requires a verified appliance profile and a matching transmitter
+implementation under [#9](https://github.com/RomThpt/Wolfy/issues/9).

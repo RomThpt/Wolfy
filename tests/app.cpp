@@ -6,6 +6,34 @@ using namespace wolfy;
 
 struct Fixture {
     Application app;
+    bool displayReady = true;
+    struct {
+        int probes = 0, lines = 0, samples = 0;
+        struct Pair { int d2, d3; };
+        uint8_t probe(uint8_t) { ++probes; return 2; }
+        std::optional<int> grove() { ++samples; return 1; }
+        Pair hat() { ++samples; return {23, 45}; }
+        bool read(uint8_t, uint8_t, uint8_t*, size_t) { return false; }
+        bool send(const char*, int) { ++lines; return true; }
+    } ports;
+    struct Device {
+        int starts = 0, stops = 0;
+        bool stopOk = true;
+        bool stop() { ++stops; return stopOk; }
+    };
+    struct Share : Device {
+        bool disconnected = false;
+        bool start(NearbyMode, int value, Nearby::Password&) {
+            assert(value == 83);
+            ++starts;
+            return true;
+        }
+        bool publish(int) { return !disconnected; }
+    } nearby;
+    struct Receiver : Device {
+        bool start(RadioMode) { ++starts; return true; }
+        bool read(int& value) { value = -83; return true; }
+    } radios;
     int reads = 0;
     int starts = 0;
     int stops = 0;
@@ -51,11 +79,11 @@ struct Fixture {
     }
 
     bool poll(uint32_t now, Input input = {}) {
-        return app.update(now, input, *this, *this, *this);
+        return app.update(now, input, *this, *this, *this, *this, displayReady);
     }
-    void tap(uint32_t release, int x, int y) {
+    void tap(uint32_t release, int x, int y, bool redraw = true) {
         poll(release - 5, {false, false, true, x, y});
-        assert(poll(release));
+        assert(poll(release) == redraw);
     }
 };
 
@@ -191,7 +219,138 @@ void motionLoss() {
     assert(wolf.pose() == Pose::Howl);
 }
 
+void portLifecycle() {
+    Fixture f;
+    f.tap(10, 125, 10);
+    f.tap(20, 50, 50);
+    assert(f.app.navigation.screen() == Screen::Ports);
+    f.poll(30, {false, false, true, 50, 50});
+    f.poll(40, {false, false, true, 150, 50}); // Cancel by dragging off.
+    f.poll(50);
+    f.displayReady = false;
+    f.tap(60, 50, 50, false);
+    f.tap(70, 150, 110, false);
+    assert(!f.ports.probes && !f.ports.samples && !f.ports.lines);
+    f.displayReady = true;
+    f.tap(80, 150, 110);
+    f.tap(90, 50, 50);
+    assert(f.ports.lines == 1 && f.ports.samples == 2 && f.ports.probes == 1);
+    f.poll(30090); // Stop scan and export before the next sample.
+    f.poll(30100, {false, false, true, 150, 110});
+    f.poll(30105);
+    f.poll(31200);
+    assert(f.ports.lines == 1 && f.ports.probes == 1);
+    f.tap(31210, 150, 110);
+    f.tap(31220, 10, 10);
+    f.poll(32220);
+    assert(f.ports.lines == 2 && f.app.navigation.more());
+    f.tap(32230, 125, 10);
+    assert(f.poll(32480) && f.app.companion.frame() == 1);
+    f.tap(32490, 125, 10);
+    f.poll(62490);
+    f.poll(62495, {false, false, true, 125, 10});
+    f.poll(62500); // Wake consumes Home.
+    assert(f.app.navigation.more());
+    f.tap(62510, 125, 10);
+    assert(f.poll(62760) && f.app.companion.frame() == 1);
+}
+
+void radioLifecycle() {
+    Fixture f;
+    f.percent = 83;
+    f.tap(10, 125, 10);
+    f.tap(20, 150, 50);
+    assert(f.app.navigation.screen() == Screen::Nearby && !f.nearby.starts);
+    f.displayReady = false;
+    f.tap(30, 190, 50, false);
+    f.displayReady = true;
+    f.poll(40, {false, true});
+    f.poll(45, {true, true}); // Chord cancels activation.
+    f.poll(50);
+    assert(!f.nearby.starts);
+    f.tap(60, 190, 50);
+    assert(f.nearby.starts == 1);
+    f.nearby.stopOk = false;
+    f.tap(70, 10, 10);
+    assert(f.nearby.stops == 1 && f.app.toolbox.stopping());
+    f.tap(80, 50, 110);
+    assert(f.app.navigation.screen() == Screen::Radios);
+    f.tap(90, 190, 50, false);
+    assert(!f.radios.starts);
+    f.poll(100, {false, true});
+    f.nearby.stopOk = true;
+    f.poll(110);
+    assert(!f.radios.starts && !f.app.toolbox.stopping());
+    f.tap(120, 190, 110);
+    assert(f.radios.starts == 1);
+    f.radios.stopOk = false;
+    f.poll(30120);
+    f.poll(30121);
+    assert(f.radios.stops == 2 && !f.app.navigation.awake());
+    f.poll(30135, {false, false, true, 190, 110});
+    f.poll(30140);
+    f.tap(30150, 10, 10);
+    f.tap(30160, 150, 50);
+    f.tap(30170, 190, 110, false);
+    assert(f.radios.starts == 1 && f.nearby.starts == 1);
+    f.radios.stopOk = true;
+    assert(f.poll(30175));
+    f.tap(30190, 190, 110);
+    assert(f.nearby.starts == 2);
+    f.poll(60190, {false, true}); // Blank and wake in the same poll.
+    f.poll(60200);
+    assert(f.app.toolbox.nearby.mode() == NearbyMode::Off && f.nearby.starts == 2);
+}
+
+void staleActivation() {
+    Fixture f;
+    f.percent = 83;
+    f.tap(10, 125, 10);
+    f.tap(20, 150, 50);
+    f.tap(30, 190, 110);
+    const Input stop{false, false, true, 190, 110};
+    f.poll(40, stop);
+    f.nearby.disconnected = true;
+    f.poll(50, stop);
+    f.poll(60);
+    assert(f.nearby.starts == 1 && f.nearby.stops == 1);
+
+    f.nearby.disconnected = false;
+    f.tap(70, 190, 110);
+    f.nearby.stopOk = false;
+    f.tap(80, 190, 110);
+    const Input key2{false, true};
+    f.poll(90, key2);
+    f.nearby.stopOk = true;
+    f.poll(100, key2);
+    f.poll(110);
+    assert(f.nearby.starts == 2 && !f.app.toolbox.stopping());
+
+    f.tap(120, 10, 10);
+    f.tap(130, 50, 110);
+    f.tap(140, 190, 50);
+    f.poll(20140);
+    f.poll(40140);
+    f.poll(60130, key2);
+    f.poll(60140, key2); // Timeout while holding Stop.
+    f.poll(60150);
+    assert(f.radios.starts == 1 && f.radios.stops == 1);
+    f.tap(60160, 190, 50);
+    f.radios.stopOk = false;
+    f.tap(60170, 190, 50);
+    f.poll(60180, key2);
+    f.poll(60880, key2);
+    f.poll(60900);
+    assert(f.app.navigation.more() && f.radios.starts == 2);
+    f.tap(60910, 150, 50);
+    f.tap(60920, 10, 10);
+    assert(f.app.navigation.more() && f.app.toolbox.stopping());
+}
+
 int main() {
+    staleActivation();
+    portLifecycle();
+    radioLifecycle();
     companion();
     motionLoss();
     chargeReactions();

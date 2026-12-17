@@ -51,6 +51,8 @@ public:
         if (ieee_) {
             if (esp_ieee802154_sleep() != ESP_OK) return false;
             const auto result = esp_ieee802154_disable();
+            // ESP-IDF 5.5.5 releases the shared modem clock and marks the
+            // radio disabled even on MAC deinit failure. Never disable twice.
             ieee_ = false;
             if (result != ESP_OK) return false;
         }
