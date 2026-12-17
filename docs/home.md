@@ -3,6 +3,7 @@
 Use the Nesso N1 as a USB control for one light and one sensor on a
 Home Assistant hub you operate. The Mac runs a foreground bridge. Wolfy
 does not join a network or store hub credentials.
+Use the [Zigbee profile](zigbee.md) for devices paired through ZHA.
 
 ## Set up the Mac
 
