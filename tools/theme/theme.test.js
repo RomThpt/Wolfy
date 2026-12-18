@@ -209,32 +209,11 @@ test("library restores exact bytes and rejects partial, damaged or duplicate arc
   assert.throws(() => Studio.restore(JSON.stringify(archive)), /Invalid/);
 });
 
-test("preview preserves launcher focus, ignores empty cells and clears simulated activity", () => {
+test("desktop mascot opens the sound and animation controls without playing a pose", () => {
   const device = new Preview.Device();
-  for (let i = 0; i < 50; i++) {
-    const tool = i % Preview.toolCount;
-    assert.equal(device.tool, tool);
-    const [x, y] = device.rects[tool % 4];
-    assert.equal(device.hit(x, y), tool);
-    device.press("select");
-    assert.ok(device.open);
-    assert.equal(device.active, -1);
-    device.press("select");
-    if (device.tool !== tool) {
-      device.press(device.hit(0, 0));
-      assert.ok(device.open && device.tool === tool);
-    }
-    device.press(device.hit(0, 0));
-    assert.ok(!device.open);
-    assert.equal(device.tool, tool);
-    assert.equal(device.active, -1);
-    device.press("next");
-  }
-  const pages = Math.ceil(Preview.toolCount / 4);
-  const next = (device.page + 1) % pages;
-  device.press(device.hit(101, 2));
-  assert.equal(device.page, next);
-  device.press(3);
+  assert.equal(device.press(device.hit(140, 54)), undefined);
+  assert.equal(device.name, "Wolfy");
+  assert.equal(device.active, -1);
   assert.equal(device.press("select"), "Happy");
   assert.equal(device.press(1), "Howl");
 });

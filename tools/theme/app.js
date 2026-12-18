@@ -78,7 +78,8 @@ function showStep() {
   const index = sequence()[step];
   timeline.forEach(({ button }, i) => button.classList.toggle("active", i === step));
   byId("info").textContent = "Step " + (step + 1) + " · Frame " + index;
-  if (theme) Preview.render(screenCanvas.getContext("2d"), device, theme, index, art);
+  screenCanvas.classList.toggle("dim", device.dim);
+  if (theme) Preview.render(screenCanvas.getContext("2d"), device, theme, index, art, step, animation.value);
   if (byId("view").textContent !== device.description) byId("view").textContent = device.description;
   screenCanvas.setAttribute("aria-label", "Wolfy preview · " + device.description);
 }
@@ -222,8 +223,7 @@ function load(value) {
   undo.length = redo.length = 0;
   animation.selectedIndex = selected = step = 0;
   key.value = "accent";
-  device.press("back");
-  device.tool = 0;
+  device.press("desktop");
   selectTool("pencil");
   render();
   play(!matchMedia("(prefers-reduced-motion: reduce)").matches);
@@ -251,7 +251,7 @@ function paint(to) {
 }
 
 canvas.onpointerdown = event => {
-  if (stroke || touch || event.button || byId("workspace").disabled) return;
+  if (stroke || controls.active || event.button || byId("workspace").disabled) return;
   const to = point(event, canvas);
   if (to.x < 0 || to.y < 0 || to.x >= side() || to.y >= side()) return;
   if (tool === "pick") return paint(to);
@@ -311,39 +311,11 @@ function press(action, origin) {
     showTimeline();
   } else showStep();
 }
-for (const id of ["next", "back"]) byId(id).onclick = () => press(id);
-let selectOrigin;
-byId("select").onpointerdown = () => { selectOrigin = device.state; };
-byId("select").onkeydown = event => {
-  if (event.key !== " " && event.key !== "Enter") return;
-  if (event.repeat) event.preventDefault();
-  else selectOrigin = device.state;
-};
-byId("select").onclick = () => {
-  press("select", selectOrigin);
-  selectOrigin = undefined;
-};
 
-function target(event) {
-  const { x, y } = point(event, screenCanvas);
-  return device.hit(x, y);
-}
-let touch;
-screenCanvas.onpointerdown = event => {
-  if (event.button || touch || byId("workspace").disabled) return;
-  screenCanvas.setPointerCapture(event.pointerId);
-  touch = { id: event.pointerId, action: target(event), origin: device.state };
-};
-screenCanvas.onpointermove = event => {
-  if (touch?.id === event.pointerId && target(event) !== touch.action) touch = null;
-};
-screenCanvas.onpointerup = event => {
-  if (touch?.id !== event.pointerId) return;
-  const { action, origin } = touch;
-  touch = null;
-  if (action !== undefined && action === target(event)) press(action, origin);
-};
-screenCanvas.onlostpointercapture = screenCanvas.onpointercancel = () => { touch = null; };
+const controls = Preview.bindControls(device, press, {
+  next: byId("next"), select: byId("select"), back: byId("back"),
+  workspace: byId("workspace"), screen: screenCanvas, point: event => point(event, screenCanvas), events: window
+});
 
 function thumbnail(parent, title, size, click) {
   const button = document.createElement("button"), image = document.createElement("canvas");
