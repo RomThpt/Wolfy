@@ -51,7 +51,8 @@ const Preview = (() => {
     { name: "Radio Settings", buttons: [[4, 66, 75, 30], [83, 66, 74, 30], [161, 66, 75, 30],
       [4, 100, 113, 31], [123, 100, 113, 31]], labels: ["Region Off", "LoRa SF7", "FSK 50 k", "Confirm ant", "Enable TX"] },
     { name: "Radio Pair", buttons: [[4, 94, 76, 37], [84, 94, 74, 37], [162, 94, 74, 37]],
-      labels: ["USB", "Remove", "Confirm"] }
+      labels: ["USB", "Remove", "Confirm"] },
+    { name: "Meshtastic", buttons: walkie, labels: ["Listen", "More", "Phrase", "Send", "Prev", "Next", "Add A", "Del"] }
   ];
   const pages = Math.ceil(tools.length / 4);
   const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ 0123456789.?!";
@@ -125,6 +126,10 @@ const Preview = (() => {
           if (running) labels[0] = "Stop";
           if (s.enabled) labels[1] = this.name === "Media" ? "Play/Pause" : "Left";
           break;
+        case "Meshtastic":
+          if (running) labels[0] = "Stop";
+          labels[6] = alphabet[s.letter] === " " ? "Space" : "Add " + alphabet[s.letter || 0];
+          break;
         case "LoRa Chat": case "Walkie":
           if (running) labels[0] = "Stop";
           if (running && this.name === "LoRa Chat") labels[1] = "Swap";
@@ -194,7 +199,7 @@ const Preview = (() => {
     }
 
     get tickMs() {
-      if (this.name === "Mesh" && this.active >= 0) return 1000;
+      if (["Mesh", "Meshtastic"].includes(this.name) && this.active >= 0) return 1000;
       if (this.name === "Home" && (this.active >= 0 || this.state.lamp)) return 500;
       if (this.state.share || this.state.chatRemaining) return 1000;
       if (this.state.pulse || this.state.energy) return pulseMs;
@@ -208,6 +213,16 @@ const Preview = (() => {
         if (this.active >= 0 && ++this.state.seconds >= 60) {
           this.active = -1;
           this.state = { timedOut: true };
+        }
+        return;
+      }
+      if (this.name === "Meshtastic" && this.active >= 0) {
+        if (++this.state.seconds === 4) {
+          this.state.inbox = "Bonjour from another LongFast node. Meet by the main gate.";
+          this.state.status = "Demo received";
+        } else if (this.state.seconds >= 60) {
+          this.active = -1;
+          this.state = { status: "Timed out" };
         }
         return;
       }
@@ -309,6 +324,25 @@ const Preview = (() => {
             this.state = { seconds: 0, phrase: 0 };
           } else if (running && i === 2) s.phrase = (s.phrase + 1) % phrases.length;
           else if (running && i === 3) s.inbox = phrases[s.phrase];
+          break;
+        case "Meshtastic":
+          if (i === 0) {
+            this.active = running ? -1 : 0;
+            this.state = running ? { status: "Stopped" } :
+              { seconds: 0, phrase: 0, letter: 0, draft: "", offset: 0, status: "Demo listening" };
+          } else if (running) {
+            if (i === 1) s.offset = s.offset + 32 < (s.inbox?.length || 0) ? s.offset + 32 : 0;
+            else if (i === 2) {
+              s.draft = phrases[s.phrase];
+              s.phrase = (s.phrase + 1) % phrases.length;
+            } else if (i === 3) s.status = s.draft.trim() ? "Demo sent" : "Check text";
+            else if (i === 4 || i === 5) {
+              s.letter = (s.letter + (i === 4 ? -1 : 1) + alphabet.length) % alphabet.length;
+            } else if (i === 6) {
+              if (s.draft.length < 32) s.draft += alphabet[s.letter];
+              else s.status = "Draft full";
+            } else if (i === 7) s.draft = s.draft.slice(0, -1);
+          }
           break;
         case "Remote": if (i === 4) s.climate = !s.climate; break;
         case "Home":
@@ -578,13 +612,14 @@ const Preview = (() => {
           (name === "Home" && i > 0 && !s.lamp) ||
           (name === "Mesh" && (i === 1 ? running : i > 1 && !running)) ||
           (name === "Radio Pair" && (i === 1 ? running : i === 2 && !running)) ||
+          (name === "Meshtastic" && (i > 0 && !running || i === 1 && !(s.inbox?.length > 32))) ||
           (name === "LoRaWAN" && i > 0 && active !== i - 1) ||
           (name === "FSK" && (i >= 4 || (i === 3 ? !running : i > 0 && running))) ||
           ((name === "Media" || name === "Air Mouse") && i > 0 && !(s.enabled || (running && i === 1))) ||
           (name === "Walkie" && i > 0 && !running) || (name === "LoRa Chat" && i > 1 && !running) ||
           (name === "Update" && i === 1 && !running) ||
           (name === "Library" && (i < 2 ? running : i === 3 && !running));
-        const size = name === "Radio Settings" && i < 3 || name === "Library" && i < 2 || (name === "Walkie" || name === "LoRa Chat") && value.length > 5 ? 1 :
+        const size = name === "Meshtastic" || name === "Radio Settings" && i < 3 || name === "Library" && i < 2 || (name === "Walkie" || name === "LoRa Chat") && value.length > 5 ? 1 :
           value === "802.15.4" ? 1.25 : value === "Beacon" || tool >= 7 ? 1.5 : 2;
         label(value, cx, cy, size, disabled ? muted : tool === 3 && chosen ? accent : text, w - 8);
       }
@@ -788,6 +823,18 @@ const Preview = (() => {
       } else {
         label(chat ? s.chatStatus || "Attach LoRa antenna" : "LoRa TX locked", 120, 43, 1.5, accent);
         label(chat ? "LoRa TX locked" : "Local demo only", 120, 63, 1.5);
+      }
+    }
+    if (name === "Meshtastic") {
+      if (running) {
+        label("Public LongFast  " + s.status, 120, 39, 1, accent);
+        label("In", 17, 52, 1, muted);
+        label(s.inbox?.slice(s.offset, s.offset + 32) || "-", 133, 52, 1);
+        label("Out", 17, 66, 1, muted);
+        label(s.draft || "-", 133, 66, 1);
+      } else {
+        label("Public text  EU868 LongFast", 120, 43, 1, accent);
+        label(s.status || "Open Radio Settings", 120, 63, 1.5);
       }
     }
     if (name === "LoRaWAN") {

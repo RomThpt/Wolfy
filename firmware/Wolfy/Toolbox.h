@@ -24,7 +24,8 @@ class Toolbox {
                                native.get<HomeApp>().ready(), native.get<LoRaWanApp>().state(),
                                native.get<ChatApp>().active(), native.get<ChatApp>().antenna(),
                                native.get<MeshApp>().role(), native.get<MeshApp>().active(),
-                               native.get<PairApp>().mode());
+                               native.get<PairApp>().mode(),
+                               native.get<MeshtasticApp>().active(), native.get<MeshtasticApp>().sending());
     }
 
 public:
@@ -60,6 +61,7 @@ public:
         if (native.get<LoRaWanApp>().active()) return "LoRaWAN";
         if (native.get<ChatApp>().live()) return "Chat";
         if (native.get<MeshApp>().live()) return "Mesh";
+        if (native.get<MeshtasticApp>().active()) return "Meshtastic";
         return "Off";
     }
 
@@ -67,7 +69,8 @@ public:
         return nearby.stopping() || radios.stopping() || themes.stopping() ||
                native.get<AirMouseApp>().stopping() || native.get<MediaApp>().stopping() ||
                native.get<FskApp>().stopping() || native.get<LoRaWanApp>().stopping() ||
-               native.get<ChatApp>().stopping() || native.get<MeshApp>().stopping();
+               native.get<ChatApp>().stopping() || native.get<MeshApp>().stopping() ||
+               native.get<MeshtasticApp>().stopping();
     }
 
     template<class Devices>
@@ -90,6 +93,7 @@ public:
         native.get<LoRaWanApp>().retry(devices.wan);
         native.get<ChatApp>().retry(devices.chat);
         native.get<MeshApp>().retry(devices.mesh);
+        native.get<MeshtasticApp>().retry(devices.meshtastic);
         const auto previousShare = nearby.mode();
         const auto previousRadio = radios.mode();
         const auto previousTheme = themes.mode();

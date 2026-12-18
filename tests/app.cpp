@@ -162,6 +162,14 @@ struct Fixture {
         bool remove() { ++removals; return true; }
         void cancel() { ++cancels; state = PairState::Receiving; }
     } pair;
+    struct Meshtastic : Device {
+        bool eligible = false, tx = false;
+        bool canListen() const { return eligible; }
+        bool canSend() const { return tx; }
+        bool start() { ++starts; return true; }
+        MeshtasticEvent poll(MeshtasticText&) { return MeshtasticEvent::Idle; }
+        MeshtasticSend send(const char*) { assert(false); return MeshtasticSend::Error; }
+    } meshtastic;
     WalkieDevice walkie;
     DailyMotionSample dailyMotion;
     int reads = 0;
@@ -1322,7 +1330,29 @@ static void pairLifecycle() {
     assert(app.mode() == PairMode::Idle && f.pair.cancels == 4 && f.pair.installs == 1);
 }
 
+void meshtasticLifecycle() {
+    Fixture f;
+    auto& app = f.open<MeshtasticApp>(100);
+    assert(f.app.navigation.nativeIndex() + Navigation::firstNative == 27);
+    assert(!app.active() && !f.meshtastic.starts);
+    f.tap(110, 20, 80);
+    assert(!f.meshtastic.starts);
+    f.meshtastic.eligible = true;
+    f.tap(120, 20, 80);
+    assert(app.active() && !std::strcmp(f.app.toolbox.radioStatus(), "Meshtastic"));
+    f.meshtastic.stopOk = false;
+    f.poll(30140);
+    assert(!app.active() && f.app.toolbox.stopping() && f.meshtastic.stops == 1);
+    f.poll(30150);
+    assert(f.meshtastic.stops == 2);
+    f.meshtastic.stopOk = true;
+    f.poll(30160, {false, false, true, 20, 80});
+    f.poll(30170);
+    assert(!f.app.toolbox.stopping() && f.meshtastic.starts == 1);
+}
+
 int main() {
+    meshtasticLifecycle();
     pairLifecycle();
     radioSettingsFlow();
     meshLifecycle();

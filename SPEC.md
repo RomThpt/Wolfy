@@ -48,6 +48,7 @@ or computer. The proposed release outcomes are listed below.
 | Mesh | Relay a message between owned boards | Demonstrate a three-node hop in memory or forward encrypted phrases through authorized relays |
 | Radio Settings | Configure live packet radios in France | Choose Off or France, set bounded presets, confirm antenna, authorize TX and view airtime |
 | Radio Pair | Pair owned Chat and Mesh boards | Generate fresh keys locally over USB, confirm on each board and remove the local pairing on request |
+| Meshtastic | Exchange public text with a nearby Meshtastic radio | Receive and explicitly send broadcast text on EU868 LongFast |
 
 Remote is the proposed headline tool. It needs one known appliance and a
 verified set of infrared commands. If no appliance is available, the first
@@ -76,7 +77,8 @@ Ports, Nearby, Radios and Themes. Each additional page holds up to four
 tools in a two-by-two grid. Page three starts with System, Focus, Motion
 and Games. Page four has Scope, Sensors, Air Mouse and Media. The fifth
 page has Walkie, Library, Update and Music. Page six has FSK, Home, LoRaWAN
-and LoRa Chat. Page seven has Mesh, Radio Settings and Radio Pair.
+and LoRa Chat. Page seven has Mesh, Radio Settings, Radio Pair
+and Meshtastic.
 Advancing again returns to page one.
 The Evergreen theme uses mint highlights, ivory text and a dark pine background.
 An outline marks the selection.
@@ -326,6 +328,13 @@ radio compatibility and power use still need hardware checks.
   Generate new credentials for the entire group with each run. Keep
   keys out of displays, logs and settings backups. Remove local Chat
   and Mesh credentials only after on-board confirmation.
+- [Meshtastic](docs/meshtastic.md) uses the stock public LongFast channel
+  on 869.525 MHz. Start listening only on request with France and antenna
+  confirmed. Require the shared transmit opt-in and airtime budget for
+  each explicit send. Keep the latest incoming text and a 32-character
+  outgoing draft in memory. Transmit broadcast text with zero hops.
+  Clear the inbox and draft on stop, exit, blanking, failure or after
+  60 seconds. Studio simulates the session locally.
 
 ## 5. Power and firmware design
 
@@ -394,7 +403,7 @@ observed results when testing.
 | W25 | Track steps and play by tilt, then interrupt readings | No stale steps or moves. Games still accept buttons. Exit stops sampling |
 | W26 | Compare Scope with Ports, disconnect a temperature sensor and blank the screen | Trace gaps and failed readings are explicit. Acquisition stops on blanking |
 | W27 | Pair with an authorized host, enable each HID tool and interrupt the link. Try Nearby during shutdown | No input before Enable. Check pointer orientation, click release and media response. No overlapping radio activity |
-| W28 | Exchange local texts in Walkie and LoRa Chat and swap peers. Run the three-node Mesh demo. Restart each demo | Local delivery with radios off. Empty inboxes and a Ready draft after restart |
+| W28 | Exchange local texts in Walkie and LoRa Chat and swap peers. Run the three-node Mesh demo and verify the Meshtastic wire fixture. Restart each mode | Local demos deliver with radios off and restart with an empty inbox and a Ready draft. The public wire fixture matches and the Meshtastic draft resets |
 | W29 | Switch slots, restore reordered favorites and stage a signed newer build. Cancel each USB review before repeating with confirmation | Cancellations preserve preferences and boot selection. Confirmed changes survive restart. Held input cannot confirm |
 
 Before any firmware replacement, confirm the connected board, obtain
