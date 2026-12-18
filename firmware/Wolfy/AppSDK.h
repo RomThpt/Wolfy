@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <tuple>
+#include <type_traits>
 #include "Layout.h"
 
 namespace wolfy {
@@ -47,6 +48,14 @@ class NativeRegistry {
 public:
     static constexpr int count = sizeof...(Apps);
     static constexpr AppDescriptor descriptors[]{Apps::descriptor...};
+
+    template<class App>
+    static constexpr int indexOf() {
+        constexpr bool matches[]{std::is_same_v<App, Apps>...};
+        for (int i = 0; i < count; ++i)
+            if (matches[i]) return i;
+        return -1;
+    }
 
     template<class App>
     App& get() { return std::get<App>(apps_); }

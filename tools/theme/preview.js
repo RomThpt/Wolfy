@@ -9,6 +9,8 @@ const Preview = (() => {
   const three = [[170, 35, 66, 30], [170, 68, 66, 30], [170, 101, 66, 30]];
   const hid = [[4, 65, 113, 31], [123, 65, 113, 31]];
   const walkie = Array.from({ length: 8 }, (_, i) => [4 + 59 * (i % 4), i < 4 ? 75 : 105, 55, 27]);
+  const walkieShortcuts = [[4, 53, 113, 37], [123, 53, 113, 37], [4, 94, 113, 37], [123, 94, 113, 37]];
+  const walkieDestinations = ["Meshtastic", "LoRa Chat", "Radio Settings"];
   const music = Array.from({ length: 8 }, (_, i) => [4 + 59 * (i % 4), i < 4 ? 34 : 67, 55, 29]);
   const pitches = ["Rest", "C5", "D5", "E5", "F5", "G5", "A5", "B5", "C6"];
 
@@ -77,6 +79,7 @@ const Preview = (() => {
     open = false;
     focus = 0;
     active = -1;
+    shortcutParent = null;
     sound = false;
     threshold = -80;
     history = [];
@@ -131,6 +134,7 @@ const Preview = (() => {
           labels[6] = alphabet[s.letter] === " " ? "Space" : "Add " + alphabet[s.letter || 0];
           break;
         case "LoRa Chat": case "Walkie":
+          if (this.name === "Walkie" && !running) return ["Meshtastic", "Private Chat", "Radio Settings", "Local Demo"];
           if (running) labels[0] = "Stop";
           if (running && this.name === "LoRa Chat") labels[1] = "Swap";
           labels[6] = alphabet[s.letter] === " " ? "Space" : "Add " + alphabet[s.letter || 0];
@@ -151,7 +155,7 @@ const Preview = (() => {
 
     get page() { return Math.floor(this.tool / 4); }
     get rects() {
-      if (this.open) return tools[this.tool].buttons;
+      if (this.open) return this.name === "Walkie" && this.active < 0 ? walkieShortcuts : tools[this.tool].buttons;
       if (!this.page) return [...rows, [4, 33, 92, 98]];
       return grid.slice(0, tools.length - this.page * 4);
     }
@@ -173,7 +177,12 @@ const Preview = (() => {
         else if (this.rects.length) this.focus = (this.focus + 1) % this.rects.length;
       } else if (key === "back") {
         this.archivePulse();
-        this.open = false;
+        this.open = Boolean(this.shortcutParent);
+        if (this.shortcutParent) {
+          this.tool = this.shortcutParent.tool;
+          this.focus = this.shortcutParent.focus;
+          this.shortcutParent = null;
+        }
         this.active = -1;
         this.state = {};
       } else if (key === "page" && !this.open) {
@@ -238,6 +247,7 @@ const Preview = (() => {
         if (--this.state.chatRemaining === 0) {
           this.active = -1;
           this.state = { chatStatus: "Timed out" };
+          if (this.name === "Walkie") this.focus = 3;
         }
         return;
       }
@@ -457,11 +467,20 @@ const Preview = (() => {
             this.state = { chatStatus: "Pair unavailable" };
             break;
           }
-          if (i === 0) {
+          if (!chat && !running && i < walkieDestinations.length) {
+            const tool = tools.findIndex(({ name }) => name === walkieDestinations[i]);
+            if (tool < 0) break;
+            this.shortcutParent = { tool: this.tool, focus: this.focus };
+            this.tool = tool;
+            this.focus = 0;
+            this.state = {};
+            break;
+          }
+          if (i === 0 || !chat && !running && i === 3) {
             this.active = running ? -1 : 0;
-            this.state = running ? {} : { side: 0, inbox: [], draft: phrases[0], letter: 0, phrase: 0 };
-            if (chat && !running) this.state.chatRemaining = 60;
-            if (chat && running) this.state.chatStatus = "Stopped";
+            this.state = running ? { chatStatus: "Stopped" } :
+              { side: 0, inbox: [], draft: phrases[0], letter: 0, phrase: 0, chatRemaining: 60 };
+            if (!chat) this.focus = running ? 3 : 0;
           } else if (running) {
             if (!chat) s.sent = false;
             if (i === 1) {
@@ -616,10 +635,13 @@ const Preview = (() => {
           (name === "LoRaWAN" && i > 0 && active !== i - 1) ||
           (name === "FSK" && (i >= 4 || (i === 3 ? !running : i > 0 && running))) ||
           ((name === "Media" || name === "Air Mouse") && i > 0 && !(s.enabled || (running && i === 1))) ||
-          (name === "Walkie" && i > 0 && !running) || (name === "LoRa Chat" && i > 1 && !running) ||
+          (name === "LoRa Chat" && i > 1 && !running) ||
           (name === "Update" && i === 1 && !running) ||
           (name === "Library" && (i < 2 ? running : i === 3 && !running));
-        const size = name === "Meshtastic" || name === "Radio Settings" && i < 3 || name === "Library" && i < 2 || (name === "Walkie" || name === "LoRa Chat") && value.length > 5 ? 1 :
+        const small = (name === "Walkie" && !running && i === 2) ||
+          ((name === "Walkie" && running || name === "LoRa Chat") && value.length > 5) ||
+          name === "Meshtastic" || (name === "Radio Settings" && i < 3) || (name === "Library" && i < 2);
+        const size = small ? 1 :
           value === "802.15.4" ? 1.25 : value === "Beacon" || tool >= 7 ? 1.5 : 2;
         label(value, cx, cy, size, disabled ? muted : tool === 3 && chosen ? accent : text, w - 8);
       }
@@ -820,10 +842,10 @@ const Preview = (() => {
         label(s.inbox[s.side] || "-", 133, 52, chat ? 1 : 1.5);
         label("Out", 17, 66, 1, muted);
         label(s.draft || "-", 133, 66, chat ? 1 : 1.5);
-      } else {
-        label(chat ? s.chatStatus || "Attach LoRa antenna" : "LoRa TX locked", 120, 43, 1.5, accent);
-        label(chat ? "LoRa TX locked" : "Local demo only", 120, 63, 1.5);
-      }
+      } else if (chat) {
+        label(s.chatStatus || "Attach LoRa antenna", 120, 43, 1.5, accent);
+        label("LoRa TX locked", 120, 63, 1.5);
+      } else if (s.chatStatus) label(s.chatStatus, 120, 42, 1.5, accent);
     }
     if (name === "Meshtastic") {
       if (running) {

@@ -1099,7 +1099,7 @@ void idleApps() {
     assert(!scope.active() && !scope.size() && f.ports.samples == 1);
     f.tap(30090, 10, 10);
     auto& walkie = f.open<WalkieApp>(30150);
-    f.tap(30160, 10, 80);
+    f.tap(30160, 140, 110);
     assert(walkie.active() && !std::strcmp(f.app.toolbox.radioStatus(), "Off"));
     f.poll(50160, {true});
     f.poll(50170);
@@ -1110,6 +1110,7 @@ void idleApps() {
     f.poll(90160, stop);
     f.poll(90170);
     assert(!walkie.active() && !f.radios.starts && !f.hid.starts && !f.nearby.starts);
+    assert(f.app.navigation.nativeIndex() == NativeApps::indexOf<WalkieApp>());
 }
 
 void librarySession() {
@@ -1261,6 +1262,54 @@ void meshLifecycle() {
     assert(!f.app.toolbox.stopping() && f.mesh.starts == 1);
 }
 
+void walkieShortcuts() {
+    Fixture f;
+    auto& nav = f.app.navigation;
+    constexpr int walkie = NativeApps::indexOf<WalkieApp>();
+    constexpr int meshtastic = NativeApps::indexOf<MeshtasticApp>();
+    constexpr int chat = NativeApps::indexOf<ChatApp>();
+    constexpr int setup = NativeApps::indexOf<RadioSettingsApp>();
+    Settings reordered;
+    std::swap(reordered.order[walkie + Navigation::firstNative - 4], reordered.order[1]);
+    std::swap(reordered.order[chat + Navigation::firstNative - 4], reordered.order[2]);
+    std::swap(reordered.order[setup + Navigation::firstNative - 4], reordered.order[3]);
+    std::swap(reordered.order[meshtastic + Navigation::firstNative - 4], reordered.order[4]);
+    assert(nav.applySettings(reordered));
+    f.open<WalkieApp>(100);
+    assert(nav.nativeIndex() == walkie && nav.focus() == 0);
+
+    f.poll(30100);
+    assert(!nav.awake());
+    f.poll(30110, {false, false, true, 150, 70});
+    f.poll(30120);
+    assert(nav.awake() && nav.nativeIndex() == walkie && !f.chat.starts);
+    f.tap(30130, 150, 70);
+    assert(nav.nativeIndex() == chat && nav.focus() == 0 && !f.chat.starts);
+    f.tap(30140, 10, 10);
+    assert(nav.nativeIndex() == walkie && nav.focus() == 1);
+
+    f.poll(30150, {true});
+    f.poll(30160);
+    assert(nav.focus() == 2);
+    f.poll(30170, {false, true});
+    f.poll(30180);
+    assert(nav.nativeIndex() == setup && !f.radioSetup.config.france);
+    f.poll(30190, {false, true});
+    f.poll(30890, {false, true});
+    f.poll(30900);
+    assert(nav.screen() == Screen::Launcher && nav.focus() == 5);
+
+    f.meshtastic.eligible = true;
+    f.open<WalkieApp>(30920);
+    f.poll(30930, {false, true});
+    f.poll(30940);
+    assert(nav.nativeIndex() == meshtastic && nav.focus() == 0 && !f.meshtastic.starts);
+    f.tap(30950, 10, 10);
+    assert(nav.nativeIndex() == walkie && nav.focus() == 0 && !f.meshtastic.starts);
+    assert(!std::memcmp(&nav.settings(), &reordered, sizeof reordered));
+    assert(!f.chat.starts && !f.radios.starts && !std::strcmp(f.app.toolbox.radioStatus(), "Off"));
+}
+
 void radioSettingsFlow() {
     Fixture f;
     f.open<RadioSettingsApp>(100);
@@ -1352,6 +1401,7 @@ void meshtasticLifecycle() {
 }
 
 int main() {
+    walkieShortcuts();
     meshtasticLifecycle();
     pairLifecycle();
     radioSettingsFlow();

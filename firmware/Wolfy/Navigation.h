@@ -67,7 +67,26 @@ public:
     int focus() const { return screen_ == Screen::Launcher ? tool_ : control_; }
     int pageIndex() const { return tool_ / pageSize; }
     bool more() const { return screen_ == Screen::Launcher && pageIndex() != 0; }
-    int nativeIndex() const { return screen_ == Screen::Native ? settings_.tool(tool_) - firstNative : -1; }
+    int nativeIndex() const {
+        if (screen_ != Screen::Native) return -1;
+        return shortcut_ >= 0 ? shortcut_ : settings_.tool(tool_) - firstNative;
+    }
+
+    bool openNativeShortcut(int index) {
+        if (screen_ != Screen::Native || shortcut_ >= 0 || index < 0 || index >= NativeApps::count)
+            return false;
+        shortcutFocus_ = control_;
+        show(Screen::Native);
+        shortcut_ = index;
+        return true;
+    }
+
+    void setWalkieDemo(bool active) {
+        if (walkieDemo_ == active) return;
+        walkieDemo_ = active;
+        if (nativeIndex() == NativeApps::indexOf<WalkieApp>())
+            control_ = active ? 0 : WalkieApp::demoControl;
+    }
     bool awake() const { return awake_; }
     bool woke() const { return woke_; }
 
@@ -171,7 +190,7 @@ public:
         case Gesture::Key2:
             // Also handle a release sampled just after the threshold.
             if (now - keyDown_ >= 700) {
-                screen_ = Screen::Launcher;
+                show(Screen::Launcher);
                 gesture_ = pressed ? Gesture::Consumed : Gesture::Idle;
             } else if (!pressed) {
                 gesture_ = Gesture::Idle;
@@ -212,12 +231,17 @@ private:
         case Screen::Arrange: return {"Setup", layout::settings};
         case Screen::Clock: return {"Clock", layout::remote};
         case Screen::Sleep: return {"Sleep", layout::sleep};
+        case Screen::Native:
+            if (walkieDemo_ && nativeIndex() == NativeApps::indexOf<WalkieApp>())
+                return WalkieApp::demoDescriptor;
+            return NativeApps::descriptors[nativeIndex()];
         default: return descriptor(settings_.tool(tool_));
         }
     }
 
     void show(Screen screen, int focus = 0) {
         screen_ = screen;
+        shortcut_ = -1;
         control_ = focus;
         message = "";
     }
@@ -298,7 +322,8 @@ private:
             if (screen_ == Screen::Setup) openControls();
             else if (screen_ == Screen::Clock || screen_ == Screen::Arrange || screen_ == Screen::Sleep)
                 show(Screen::Setup);
-            else screen_ = Screen::Launcher;
+            else if (shortcut_ >= 0) show(Screen::Native, shortcutFocus_);
+            else show(Screen::Launcher);
         } else if (index == page) {
             tool_ = ((pageIndex() + 1) % pageCount) * pageSize;
         } else if (screen_ == Screen::Launcher || screen_ == Screen::Controls) {
@@ -341,6 +366,8 @@ private:
     Screen screen_ = Screen::Launcher;
     int tool_ = 0;
     int control_ = 0;
+    int shortcut_ = -1, shortcutFocus_ = 0;
+    bool walkieDemo_ = false;
     Gesture gesture_ = Gesture::Idle;
     int target_ = miss;
     int previousTool_ = 0;

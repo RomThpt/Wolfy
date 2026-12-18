@@ -12,7 +12,8 @@ as one warnings-as-errors syntax pass, then builds and runs each
 `tests/*.cpp` as a standalone host test in a temporary directory.
 Run `node --test tools/theme/*.test.js tools/update/*.test.js` for Studio
 and the signed updater. Run `python3 -B -m unittest discover -s tools/home`
-for the USB bridge and private Home profiles.
+for the USB bridge and private Home profiles. Run
+`python3 -B -m unittest discover -s tools/pair` for local USB radio pairing.
 Cross-compile the sketch with
 `arduino-cli compile -b esp32:esp32:arduino_nesso_n1 firmware/Wolfy`.
 See [README.md](README.md) for the tested versions. Keep board validation

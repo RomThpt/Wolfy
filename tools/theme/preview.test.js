@@ -13,7 +13,7 @@ const art = Array.from({ length: 24 }, (_, i) => i);
 const names = ["Remote", "Level", "Battery", "Wolfy", "Ports", "Nearby", "Radios", "Themes",
   "System", "Focus", "Motion", "Games", "Scope", "Sensors", "Air Mouse", "Media", "Walkie",
   "Library", "Update", "Music", "FSK", "Home", "LoRaWAN", "LoRa Chat", "Mesh", "Radio Settings", "Radio Pair", "Meshtastic"];
-const counts = [5, 2, 0, 3, 4, 3, 4, 3, 0, 5, 2, 3, 3, 3, 3, 4, 8, 4, 2, 11, 6, 3, 3, 8, 4, 5, 3, 8];
+const counts = [5, 2, 0, 3, 4, 3, 4, 3, 0, 5, 2, 3, 3, 3, 3, 4, 4, 4, 2, 11, 6, 3, 3, 8, 4, 5, 3, 8];
 const pages = Math.ceil(names.length / 4);
 
 function render(device, selected = theme) {
@@ -97,7 +97,8 @@ test("keys and touch reach every control, preserve focus and clear examples on e
       assert.equal(d.hit(a + width - 1, b + height - 1), i);
       assert.notEqual(d.hit(a + width, b + height), i);
       d.press(d.hit(a, b));
-      assert.equal(d.focus, i);
+      if (name === "Walkie" && d.name !== name) d.press("back");
+      assert.equal(d.focus, name === "Walkie" && i === 3 ? 0 : i);
       render(d);
     });
     d.press(d.hit(47, 31));
@@ -448,13 +449,13 @@ test("representative examples use the firmware control positions and local state
     tap(45, 80, "Pair your computer");
   }
   open("Walkie");
-  tap(10, 78, "Ready");
+  tap(140, 110, "Ready");
   tap(135, 80, "On my way");
   tap(190, 80, "A > B  Sent locally  RF locked");
   tap(70, 80, "On my way");
   tap(70, 110, "Add B");
   tap(130, 110, "ReadyB");
-  tap(10, 78, "LoRa TX locked");
+  tap(10, 78, "Local Demo");
   open("LoRaWAN");
   tap(190, 110, "Confirm antenna");
   tap(190, 50, "Antenna OK");
@@ -577,4 +578,45 @@ test("Meshtastic preview composes and exchanges public text locally", () => {
   for (let i = 4; i < 60; i++) d.tick();
   assert.deepEqual(d.state, { status: "Timed out" });
   assert.equal(d.active, -1);
+});
+
+test("Walkie opens destinations idle, returns to its selection and keeps the demo available", () => {
+  const d = new Preview.Device();
+  d.press(names.indexOf("Walkie"));
+  assert.deepEqual(d.labels, ["Meshtastic", "Private Chat", "Radio Settings", "Local Demo"]);
+  d.press("select");
+  assert.equal(d.name, "Meshtastic");
+  assert.equal(d.active, -1);
+  assert.equal(d.tickMs, 0);
+  d.press("back");
+  assert.equal(d.name, "Walkie");
+  assert.equal(d.focus, 0);
+  d.press("next");
+  d.press("select");
+  assert.equal(d.name, "LoRa Chat");
+  assert.equal(d.tickMs, 0);
+  d.press("back");
+  assert.equal(d.name, "Walkie");
+  assert.equal(d.focus, 1);
+  d.press(d.hit(25, 115));
+  assert.equal(d.name, "Radio Settings");
+  assert.equal(d.tickMs, 0);
+  assert.ok(!d.radio.france && !d.radio.tx);
+  d.press("back");
+  d.press("next");
+  d.press("select");
+  assert.equal(d.name, "Walkie");
+  assert.equal(d.focus, 0);
+  assert.equal(d.rects.length, 8);
+  assert.ok(render(d).labels.includes("Ready"));
+  const held = d.state;
+  for (let i = 0; i < 60; ++i) d.tick();
+  assert.equal(d.focus, 3);
+  d.press("select", held);
+  assert.equal(d.tickMs, 0);
+  assert.ok(render(d).labels.includes("Timed out"));
+  d.press("select");
+  assert.ok(render(d).labels.includes("Ready"));
+  d.press("back");
+  assert.ok(!d.open && d.name === "Walkie");
 });

@@ -1,12 +1,22 @@
 # Walkie
 
-Walkie simulates two owned boards, A and B, in the same device's RAM.
-**LoRa TX locked** means there is no wireless transmission. The demo never
-opens a receiver or accesses the SX1262. No message is saved to flash.
+Open **Walkie** to choose how to send a message.
+
+- **Meshtastic** opens the [public-channel text tool](meshtastic.md). Use it for text that
+  anyone monitoring that channel may read.
+- **Private Chat** opens [LoRa Chat](chat.md#owned-pair) for a pair of
+  owned boards. Use [Radio Pair](pair.md) to provision the pair before listening.
+- **Radio Settings** opens the [France EU868 controls](radio-settings.md)
+  for region, antenna confirmation and transmission permission.
+- **Local Demo** simulates boards A and B in the same device's RAM.
+
+Each shortcut opens its destination at rest. Select the destination's
+own controls when ready to start. Tap **Back** to return to Walkie or hold
+KEY2 to return to the launcher. Studio simulates the screens offline.
 
 ## Try a conversation
 
-1. Select **Demo**. A sends to B first. Both inboxes start empty and
+1. Select **Local Demo**. The SX1262 stays off and messages stay in RAM. A sends to B first. Both inboxes start empty and
    the outgoing draft reads **Ready**.
 2. Select **Phrase** to cycle through five drafts. **Del** removes the final
    character. Use **Prev** and **Next** to choose a letter, digit, space or
@@ -19,8 +29,7 @@ opens a receiver or accesses the SX1262. No message is saved to flash.
    both inboxes and the draft.
 
 Tap each target or use KEY1 to move the highlight and release KEY2 to
-activate. Holding KEY2 returns to the launcher. Opening Walkie starts
-nothing.
+activate. Holding KEY2 returns to the launcher.
 
 ## Packet format
 
@@ -60,8 +69,6 @@ must fail with the transmission lock message.
 c++ -std=c++17 -Ifirmware/Wolfy -DWOLFY_WALKIE_TX=1 -fsyntax-only tests/walkie.cpp
 ```
 
-A physical two-board transport remains pending. Before introducing one,
-confirm the region, permitted radio parameters, antenna and board behavior.
-It will also require exclusive wireless ownership through shutdown retries,
-a fresh session identity and explicit pairing. Keep transmission disabled
-until those checks are complete.
+The shortcut checks also exercise reordered launcher slots, key and touch
+input and release after wake. Physical buttons, touch and RF behavior remain
+board checks under [#8](https://github.com/RomThpt/Wolfy/issues/8).
