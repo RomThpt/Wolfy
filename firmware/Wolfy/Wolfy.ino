@@ -12,6 +12,7 @@
 #include "FskDevice.h"
 #include "LoRaWanDevice.h"
 #include "MeshDevice.h"
+#include "PairDevice.h"
 #include "UpdateDevice.h"
 #include "NearbyDevice.h"
 #include "PortDevice.h"
@@ -41,6 +42,7 @@ struct Devices {
     wolfy::LoRaWanDevice wan;
     wolfy::ChatDevice chat;
     wolfy::MeshDevice mesh;
+    wolfy::PairDevice pair;
     wolfy::ConfigDevice<wolfy::Navigation> config{app.navigation};
     wolfy::UpdateDevice updates;
 } devices;

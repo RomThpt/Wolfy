@@ -45,27 +45,11 @@ from its configured peer, so delayed older messages are discarded.
 
 ## Private provisioning
 
-Use the owner's trusted provisioning process to write one 56-byte NVS
-blob `pair1` in the `wolfy-chat` namespace. There is no on-device pairing
-UI. Provision matching records on the two boards with local and remote
-IDs reversed. The IDs are distinct and nonzero. Generate a fresh random
-32-byte key for each new pair.
-
-| Offset | Bytes | Contents |
-| --- | --- | --- |
-| 0 | 4 | Local ID, little-endian |
-| 4 | 4 | Remote ID, little-endian |
-| 8 | 32 | Shared pair key |
-| 40 | 8 | Last reserved transmit sequence, little-endian |
-| 48 | 8 | Last accepted receive sequence, little-endian |
-
-Set both sequences to zero only when provisioning a new key. Wolfy saves
-and reads back the transmit sequence before encryption and the receive
-sequence before showing text. An unexpected storage change or failure
-ends the operation. Whole-flash rollback cannot be detected. If either
-board loses state, provision a new key on both. Never clone or restore a
-record under an existing key. Protect the board, NVS and any flash dumps.
-Wolfy does not enable flash encryption or include keys in settings backups.
+Use [Radio Pair](pair.md) to create a fresh pair on your two boards.
+Wolfy saves and reads back the transmit sequence before encryption and
+the receive sequence before showing text. An unexpected storage change
+or failure ends the operation. If either board loses state, pair both
+boards again before using live Chat.
 
 ## Verification
 

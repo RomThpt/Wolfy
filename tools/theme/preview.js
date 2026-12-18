@@ -49,7 +49,9 @@ const Preview = (() => {
     { name: "Mesh", buttons: Array.from({ length: 4 }, (_, i) => [4 + 59 * i, 97, 55, 34]),
       labels: ["Ant OK", "Demo", "Phrase", "Send"] },
     { name: "Radio Settings", buttons: [[4, 66, 75, 30], [83, 66, 74, 30], [161, 66, 75, 30],
-      [4, 100, 113, 31], [123, 100, 113, 31]], labels: ["Region Off", "LoRa SF7", "FSK 50 k", "Confirm ant", "Enable TX"] }
+      [4, 100, 113, 31], [123, 100, 113, 31]], labels: ["Region Off", "LoRa SF7", "FSK 50 k", "Confirm ant", "Enable TX"] },
+    { name: "Radio Pair", buttons: [[4, 94, 76, 37], [84, 94, 74, 37], [162, 94, 74, 37]],
+      labels: ["USB", "Remove", "Confirm"] }
   ];
   const pages = Math.ceil(tools.length / 4);
   const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ 0123456789.?!";
@@ -93,6 +95,7 @@ const Preview = (() => {
         case "Remote": if (s.climate) return ["Off", "Fan only", "Cool 22 C", "Cool 24 C", "AC > TV"]; break;
         case "Wolfy": labels[2] += this.sound ? " on" : " off"; break;
         case "Mesh": if (running) labels[0] = "Stop"; break;
+        case "Radio Pair": if (running) labels[0] = "Cancel"; break;
         case "LoRaWAN": if (running) labels[0] = "Cancel"; break;
         case "Home": if (running) labels[0] = "Cancel"; break;
         case "Radios":
@@ -288,6 +291,15 @@ const Preview = (() => {
           if (i < 4) radio.tx = false;
           break;
         }
+        case "Radio Pair":
+          if (i === 0 || (i === 1 && !running)) {
+            this.active = running ? -1 : i;
+            this.state = { status: running ? "Cancelled" : i === 0 ? "Demo: pair Chat board A?" : "Remove Chat and Mesh?" };
+          } else if (i === 2 && running) {
+            this.state = { status: this.active === 0 ? "Simulated pairing" : "Simulated removal" };
+            this.active = -1;
+          }
+          break;
         case "Mesh":
           if (i === 0) {
             this.active = -1;
@@ -565,6 +577,7 @@ const Preview = (() => {
           (name === "Radio Settings" && (i === 3 && !device.radio.france || i === 4 && !device.radio.antenna)) ||
           (name === "Home" && i > 0 && !s.lamp) ||
           (name === "Mesh" && (i === 1 ? running : i > 1 && !running)) ||
+          (name === "Radio Pair" && (i === 1 ? running : i === 2 && !running)) ||
           (name === "LoRaWAN" && i > 0 && active !== i - 1) ||
           (name === "FSK" && (i >= 4 || (i === 3 ? !running : i > 0 && running))) ||
           ((name === "Media" || name === "Air Mouse") && i > 0 && !(s.enabled || (running && i === 1))) ||
@@ -783,6 +796,10 @@ const Preview = (() => {
         s.sent ? "Demo sent" : "Confirm antenna", 85, 70, 1.5, accent);
       label("Battery 78%", 85, 96, 1.5);
       label("Private network", 85, 118, 1, muted);
+    }
+    if (name === "Radio Pair") {
+      label(s.status || "Chat and Mesh", 120, 45, 1.5, accent);
+      label("Pair two owned boards via Mac", 120, 70, 1, muted);
     }
     if (name === "Mesh") {
       const status = s.inbox ? "Demo: A > relay > B" : running ? "Demo ready" :

@@ -151,6 +151,17 @@ struct Fixture {
         void confirmAntenna() { consent.confirm(config.france); }
         void toggleTransmit() { consent.arm(); }
     } radioSetup;
+    struct Pair {
+        PairState state = PairState::Receiving;
+        int starts = 0, cancels = 0, installs = 0, removals = 0;
+        bool start() { ++starts; return true; }
+        PairState poll() const { return state; }
+        PairRole role() const { return PairRole::MeshA; }
+        bool confirm() { state = PairState::Confirmed; return true; }
+        bool install() { ++installs; return true; }
+        bool remove() { ++removals; return true; }
+        void cancel() { ++cancels; state = PairState::Receiving; }
+    } pair;
     WalkieDevice walkie;
     DailyMotionSample dailyMotion;
     int reads = 0;
@@ -1263,7 +1274,56 @@ void radioSettingsFlow() {
     assert(!std::strcmp(f.app.toolbox.radioStatus(), "Off"));
 }
 
+static void pairLifecycle() {
+    Fixture f;
+    auto& app = f.open<PairApp>(100);
+    assert(f.app.navigation.nativeIndex() + Navigation::firstNative == 26);
+    assert(app.mode() == PairMode::Idle && !f.pair.starts && !f.pair.removals);
+    f.tap(110, 200, 110);
+    assert(!f.pair.installs && !f.pair.removals);
+    f.tap(120, 25, 110);
+    assert(app.mode() == PairMode::Usb && f.pair.starts == 1);
+    assert(!std::strcmp(f.app.toolbox.radioStatus(), "Off"));
+
+    // A held Confirm begun before the USB package arrived cannot approve it.
+    f.poll(125, {false, false, true, 200, 110});
+    f.pair.state = PairState::Review;
+    f.poll(130, {false, false, true, 200, 110});
+    f.poll(135);
+    assert(app.mode() == PairMode::Review && !f.pair.installs);
+    f.tap(140, 200, 110);
+    assert(app.mode() == PairMode::Confirmed && !f.pair.installs);
+    f.displayReady = false;
+    f.poll(150);
+    assert(app.mode() == PairMode::Idle && f.pair.cancels == 1 && !f.pair.installs);
+
+    f.displayReady = true;
+    f.poll(160);
+    f.tap(190, 25, 110);
+    f.pair.state = PairState::Review;
+    f.poll(200);
+    f.tap(210, 200, 110);
+    f.pair.state = PairState::Approved;
+    f.poll(220);
+    assert(app.mode() == PairMode::Idle && f.pair.installs == 1);
+    f.tap(230, 120, 110);
+    assert(app.mode() == PairMode::Remove && !f.pair.removals);
+    f.tap(240, 200, 110);
+    assert(app.mode() == PairMode::Idle && f.pair.removals == 1);
+
+    f.tap(250, 25, 110);
+    f.pair.state = PairState::Review;
+    f.poll(260);
+    f.tap(270, 200, 110);
+    f.poll(90250);
+    assert(app.mode() == PairMode::Idle && f.pair.installs == 1);
+    f.tap(90260, 25, 110);
+    f.tap(90270, 10, 10);
+    assert(app.mode() == PairMode::Idle && f.pair.cancels == 4 && f.pair.installs == 1);
+}
+
 int main() {
+    pairLifecycle();
     radioSettingsFlow();
     meshLifecycle();
     chatLifecycle();
