@@ -251,7 +251,7 @@ function paint(to) {
 }
 
 canvas.onpointerdown = event => {
-  if (stroke || touch || event.button || byId("workspace").disabled) return;
+  if (stroke || controls.active || event.button || byId("workspace").disabled) return;
   const to = point(event, canvas);
   if (to.x < 0 || to.y < 0 || to.x >= side() || to.y >= side()) return;
   if (tool === "pick") return paint(to);
@@ -311,30 +311,11 @@ function press(action, origin) {
     showTimeline();
   } else showStep();
 }
-byId("back").onclick = () => press("back");
-let touch;
-for (const [id, hold] of [["next", "favorites"], ["select", "desktop"]]) {
-  const button = byId(id);
-  Preview.bindKey(button, device, id, hold, press);
-}
 
-screenCanvas.onpointerdown = event => {
-  if (event.button || byId("workspace").disabled) return;
-  if (touch) { touch = null; return; }
-  screenCanvas.setPointerCapture(event.pointerId);
-  touch = new Preview.Touch(device, point(event, screenCanvas));
-  touch.id = event.pointerId;
-};
-screenCanvas.onpointermove = event => {
-  if (touch?.id === event.pointerId) touch.move(point(event, screenCanvas));
-};
-screenCanvas.onpointerup = event => {
-  if (touch?.id !== event.pointerId) return;
-  const action = touch.release(point(event, screenCanvas)), origin = touch.origin;
-  touch = null;
-  if (action !== undefined) press(action, origin);
-};
-screenCanvas.onlostpointercapture = screenCanvas.onpointercancel = () => { touch = null; };
+const controls = Preview.bindControls(device, press, {
+  next: byId("next"), select: byId("select"), back: byId("back"),
+  workspace: byId("workspace"), screen: screenCanvas, point: event => point(event, screenCanvas), events: window
+});
 
 function thumbnail(parent, title, size, click) {
   const button = document.createElement("button"), image = document.createElement("canvas");

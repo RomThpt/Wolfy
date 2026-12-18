@@ -214,16 +214,39 @@ test("touch gestures consume their release, clamp, cancel on reversal and respec
   assert.equal(d.description, "Desktop · Wolfy");
 });
 
+test("a partial or reversed Back swipe inside a large control cannot become a tap", () => {
+  const d = new Preview.Device();
+  openTool(d, "Remote");
+  for (const path of [[[65, 52]], [[65, 52], [10, 52]], [[35, 52]], [[10, 77]], [[85, 52], [51, 52]]]) {
+    gesture(d, [10, 52], ...path);
+    assert.equal(d.focus, 3);
+    assert.equal(d.active, -1);
+  }
+  gesture(d, [10, 52], [34, 52]);
+  assert.equal(d.focus, 0);
+  gesture(d, [10, 52], [70, 52]);
+  assert.equal(d.description, "Control · Remote");
+});
+
+function controls(d) {
+  function element() { return { setPointerCapture() {} }; }
+  const events = { addEventListener(name, fn) { this[name] = fn; } };
+  const ui = { next: element(), select: element(), back: element(), screen: element(),
+    point: ({ x, y }) => ({ x, y }), workspace: {}, events };
+  ui.input = Preview.bindControls(d, d.press.bind(d), ui);
+  return ui;
+}
+
 test("pointer and keyboard holds consume the following release and click", t => {
   t.mock.timers.enable({ apis: ["setTimeout"] });
-  const d = new Preview.Device(), next = {}, select = {};
-  Preview.bindKey(next, d, "next", "favorites", d.press.bind(d));
-  Preview.bindKey(select, d, "select", "desktop", d.press.bind(d));
+  const d = new Preview.Device();
+  const { next, select, events } = controls(d);
+  const pointer = { button: 0, pointerId: 1 };
   function tap(button, duration) {
-    button.onpointerdown({ button: 0 });
+    button.onpointerdown(pointer);
     t.mock.timers.tick(duration);
-    button.onpointerup();
-    button.onpointerleave();
+    button.onpointerup(pointer);
+    button.onlostpointercapture(pointer);
     button.onclick({ detail: 1 });
   }
   tap(next, 700);
@@ -235,14 +258,53 @@ test("pointer and keyboard holds consume the following release and click", t => 
   const event = { key: "Enter", preventDefault() {} };
   select.onkeydown(event);
   t.mock.timers.tick(700);
-  select.onkeyup(event);
+  events.keyup(event);
   assert.equal(d.description, "Desktop · Menu");
-  next.onpointerdown({ button: 0 });
-  next.onpointercancel();
+  next.onpointerdown(pointer);
+  next.onpointercancel(pointer);
   t.mock.timers.tick(700);
   assert.equal(d.description, "Desktop · Menu");
   select.onclick({ detail: 0 });
   assert.equal(d.description, "Menu · Messages");
+});
+
+test("overlapping inputs cancel both actions and all holds until the last release", t => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const d = new Preview.Device();
+  d.press("favorites");
+  d.press(4);
+  const ui = controls(d);
+  const key = { key: "Enter", preventDefault() {} };
+  const first = { button: 0, pointerId: 1, x: 50, y: 51 };
+  const second = { ...first, pointerId: 2, x: 151 };
+  for (const [a, b] of [["select", "next"], ["next", "select"], ["select", "screen"],
+    ["screen", "next"], ["screen", "screen"]]) {
+    for (const reverse of [false, true]) for (const duration of [0, 800]) {
+      ui[a].onpointerdown(first);
+      ui[b].onpointerdown(second);
+      t.mock.timers.tick(duration);
+      ui[reverse ? b : a].onpointerup(reverse ? second : first);
+      assert.ok(ui.input.active);
+      ui.select.onkeydown(key);
+      ui.events.keyup(key);
+      ui[reverse ? a : b].onpointerup(reverse ? first : second);
+      assert.equal(ui.input.active, false);
+      assert.equal(d.description, "Setup · Muted");
+      assert.ok(!d.sound && !d.dim);
+    }
+  }
+  ui.select.onkeydown(key);
+  ui.screen.onpointerdown(first);
+  ui.select.onblur();
+  ui.screen.onpointercancel(first);
+  ui.screen.onpointerdown(second);
+  ui.events.keyup(key);
+  ui.screen.onpointerup(second);
+  assert.equal(d.description, "Setup · Muted");
+  assert.ok(!d.sound && !d.dim);
+  ui.screen.onpointerdown(first);
+  ui.screen.onpointerup(first);
+  assert.ok(d.sound);
 });
 
 test("Favorites, setup, clock, pinning and sorting stay local to the preview", () => {

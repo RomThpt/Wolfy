@@ -108,7 +108,7 @@ const Preview = (() => {
       this.minY = Math.min(this.minY, y);
       this.maxY = Math.max(this.maxY, y);
       this.maxX = Math.max(this.maxX, x);
-      if (this.device.hit(x, y) !== this.target || this.maxX - this.x >= 60 || this.maxY - this.minY >= 32)
+      if (this.device.hit(x, y) !== this.target || Math.abs(x - this.x) > 24 || Math.abs(y - this.y) > 24)
         this.target = undefined;
     }
     release(point) {
@@ -123,45 +123,84 @@ const Preview = (() => {
     }
   }
 
-  function bindKey(button, device, id, hold, press) {
-    let held, delay;
-    function start() {
+  // The keys and display share one gesture. After a chord or long press,
+  // keep every input down until its own release, without accepting a new tap.
+  function bindControls(device, press, { next, select, back, screen, point, events, workspace }) {
+    const down = new Set();
+    let owner, delay;
+    function cancel() {
       clearTimeout(delay);
-      held = { origin: device.state };
-      delay = setTimeout(() => {
-        held.consumed = true;
-        press(hold, held.origin);
+      owner = null;
+    }
+    function start(source, action, hold, touch) {
+      const neutral = down.size === 0;
+      down.add(source);
+      if (!neutral) return cancel();
+      const origin = device.state;
+      owner = { source, action, origin, touch };
+      if (hold) delay = setTimeout(() => {
+        cancel();
+        press(hold, origin);
       }, 700);
     }
-    function finish() {
-      clearTimeout(delay);
-      if (held && !held.consumed) press(id, held.origin);
-      held = null;
+    function finish(source, event, aborted = false) {
+      down.delete(source);
+      if (owner?.source !== source) return;
+      const { action, touch, origin } = owner;
+      cancel();
+      if (aborted) return;
+      const target = touch ? touch.release(point(event)) : action;
+      if (target !== undefined) press(target, origin);
     }
-    button.onpointerdown = event => {
-      if (!event.button) start();
-    };
-    button.onpointerup = finish;
-    button.onpointerleave = button.onpointercancel = button.onblur = () => {
-      clearTimeout(delay);
-      held = null;
-    };
-    button.oncontextmenu = event => event.preventDefault();
-    button.onkeydown = event => {
-      if (event.key !== " " && event.key !== "Enter") return;
+    function bindPointer(element, action, hold) {
+      element.onpointerdown = event => {
+        if (event.button || workspace.disabled) return;
+        element.setPointerCapture(event.pointerId);
+        start(event.pointerId, action, hold, element === screen ? new Touch(device, point(event)) : null);
+      };
+      element.onpointermove = event => {
+        if (owner?.source !== event.pointerId) return;
+        if (owner.touch) owner.touch.move(point(event));
+        else {
+          const bounds = element.getBoundingClientRect();
+          if (event.clientX < bounds.left || event.clientX >= bounds.right ||
+              event.clientY < bounds.top || event.clientY >= bounds.bottom) cancel();
+        }
+      };
+      element.onpointerup = event => finish(event.pointerId, event);
+      element.onlostpointercapture = element.onpointercancel = event => finish(event.pointerId, event, true);
+    }
+    bindPointer(screen);
+    for (const [button, action, hold] of [[next, "next", "favorites"], [select, "select", "desktop"], [back, "back"]]) {
+      bindPointer(button, action, hold);
+      button.oncontextmenu = event => event.preventDefault();
+      button.onkeydown = event => {
+        if (event.key !== " " && event.key !== "Enter") return;
+        event.preventDefault();
+        if (!event.repeat) start(event.code || event.key, action, hold);
+      };
+      button.onblur = () => {
+        if (owner?.action === action && typeof owner.source === "string") cancel();
+      };
+      // Assistive clicks have no preceding pointer or keyboard events.
+      button.onclick = event => {
+        if (event.detail !== 0) return;
+        if (down.size) cancel();
+        else press(action);
+      };
+    }
+    // A second contact can move focus before the physical key comes up.
+    events.addEventListener("keyup", event => {
+      const source = event.code || event.key;
+      if (!down.has(source)) return;
       event.preventDefault();
-      if (!event.repeat) start();
-    };
-    button.onkeyup = event => {
-      if (event.key !== " " && event.key !== "Enter") return;
-      event.preventDefault();
-      if (held) finish();
-    };
-    // Pointer releases already ran above. Keep synthetic keyboard and
-    // assistive clicks, even without a preceding pointer or key event.
-    button.onclick = event => {
-      if (event.detail === 0) press(id);
-    };
+      finish(source, event);
+    });
+    events.addEventListener("blur", () => {
+      down.clear();
+      cancel();
+    });
+    return { get active() { return down.size > 0; } };
   }
 
   class Device {
@@ -1210,7 +1249,7 @@ const Preview = (() => {
       label(running ? "Demo: verified v2" : s.done ? "Simulation complete" : "Signed firmware only", 120, 70, 1.5, accent);
     }
   }
-  return { Device, Touch, bindKey, render, pulseMs, toolCount: tools.length };
+  return { Device, Touch, bindControls, render, pulseMs, toolCount: tools.length };
 })();
 
 if (typeof module !== "undefined") module.exports = Preview;
