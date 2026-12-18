@@ -46,6 +46,7 @@ struct Canvas {
     std::string labels;
     std::vector<Rect> bounds;
     int selected = -1;
+    bool active = false;
     void setTextSize(float s) { size = s; }
     void setTextColor(uint16_t) {}
     void drawString(const char* label, int x, int y) {
@@ -61,7 +62,7 @@ struct Canvas {
     void fillRoundRect(int x, int y, int w, int h, int radius, uint16_t color) {
         assert(x >= 0 && x + w <= 240 && y >= 32 && y + h <= 135);
         if (radius != 8 || color != ui::amber) return;
-        auto d = WalkieApp::descriptor;
+        const auto d = active ? WalkieApp::demoDescriptor : WalkieApp::descriptor;
         for (int i = 0; i < d.count; ++i)
             if (d.controls[i].contains(x, y)) selected = i;
     }
@@ -76,17 +77,20 @@ static void demo() {
         return registry.update(0, now, control, devices, status);
     };
     auto shows = [&](const char* text) {
-        for (int focus = 0; focus < WalkieApp::descriptor.count; ++focus) {
+        const auto desc = app.active() ? WalkieApp::demoDescriptor : WalkieApp::descriptor;
+        for (int focus = 0; focus < desc.count; ++focus) {
             Canvas c;
+            c.active = app.active();
             registry.render(0, c, focus);
             assert(c.selected == focus && c.labels.find(text) != std::string::npos);
         }
     };
     assert(!devices.walkie.send(false, "X", 1));
-    assert(tick(0) && !app.active() && !tick(3)); // Entry consumes a held gesture.
-    shows("LoRa TX locked");
-    assert(tick(0, "Stopping") && !app.active());
-    assert(tick(0) && app.active() && !tick(-1));
+    const int start = WalkieApp::demoControl;
+    assert(tick(start) && !app.active() && !tick(0)); // Entry consumes a held gesture.
+    shows("Meshtastic|Private Chat|Radio Settings|Local Demo");
+    assert(tick(start, "Stopping") && !app.active());
+    assert(tick(start) && app.active() && !tick(-1));
     shows("A > B");
     assert(tick(2) && !*devices.walkie.inbox(true));
     assert(tick(3));
@@ -108,13 +112,13 @@ static void demo() {
     assert(tick(3) && !app.active());
     shows("Timed out");
     assert(!*devices.walkie.inbox(true) && !*devices.walkie.inbox(false));
-    assert(tick(0) && tick(3) && tick(0) && !app.active());
+    assert(tick(start) && tick(3) && tick(0) && !app.active());
     shows("Stopped");
     for (int cycle = 0; cycle < 50; ++cycle) {
-        assert(tick(0) && tick(3) && app.active());
+        assert(tick(start) && tick(3) && app.active());
         assert(registry.update(-1, now, 3, devices, "Off"));
         assert(!*devices.walkie.inbox(true) && !app.active());
-        assert(tick(0) && !app.active());
+        assert(tick(start) && !app.active());
     }
 }
 

@@ -37,7 +37,7 @@ or computer. The proposed release outcomes are listed below.
 | Sensors | Read a Qwiic temperature module | Check identity before showing a fresh TMP116 or TMP117 reading |
 | Air Mouse | Move a computer pointer | Pair, enable and use rotation and click controls |
 | Media | Control a media player | Pair, enable and send playback or volume commands |
-| Walkie | Try a local conversation | Send short texts between simulated peers A and B in memory |
+| Walkie | Choose a messaging tool | Open Meshtastic, private LoRa Chat or Radio Settings, or send text between simulated peers in memory |
 | Library | Manage themes and settings | Select a valid slot or back up and restore settings over USB |
 | Update | Install a signed build | Stage a newer version over USB and select it for boot only with local approval |
 | Music | Compose an eight-beat melody | Edit notes and rests, set a tempo and follow playback even when muted |
@@ -271,8 +271,10 @@ radio compatibility and power use still need hardware checks.
 - [Air Mouse and Media](docs/hid.md) require Pair and a separate Enable
   after the peer appears. Stop on idle blanking, link loss, exit or the
   two-minute limit. Stop pointing if fresh gyro data stops for 250 ms.
-- [Walkie](docs/walkie.md) simulates two peers locally. Keep LoRa TX
-  disabled. Clear both inboxes on exit, blanking or after 60 seconds.
+- [Walkie](docs/walkie.md) opens Meshtastic, private LoRa Chat or Radio
+  Settings without activating a radio. Preserve the Walkie launcher slot
+  and return to Walkie on Back. The Local Demo simulates two peers with
+  RF off and clears both inboxes on exit, blanking or after 60 seconds.
 - [Library](docs/library.md) selects one of two validated theme slots.
   Export settings or review a restore over USB for up to 30 seconds.
   Applying a restore requires a fresh confirmation on the device.
@@ -377,7 +379,7 @@ observed results when testing.
 | ID | Test | Expected result |
 | --- | --- | --- |
 | W01 | Start on battery with USB disconnected | Launcher accepts input within 3 seconds of power-on |
-| W02 | Open and exit every tool using keys only, then touch only | Both paths work and the previous selection is preserved |
+| W02 | Open and exit every tool using keys only, then touch only. Open Walkie shortcuts with reordered tools | Both paths work and the previous selection is preserved. Shortcuts open the intended idle screens |
 | W03 | Hold KEY2 inside Remote, then release it | Launcher appears and no IR command is sent |
 | W04 | Let the display blank, then tap Power | The screen wakes and the appliance stays unchanged |
 | W05 | Exercise each command on the agreed appliance from 1 m away | Each action produces the expected response exactly once |

@@ -36,7 +36,7 @@ device actions locally.
 | [Sensors](docs/lab.md#sensors) | Qwiic | Select the address of a TMP116 or TMP117 module and choose **Read**. |
 | [Air Mouse](docs/hid.md) | Bluetooth LE and BMI270 | Pair with your computer, check the peer, then choose **Enable** to point and click. |
 | [Media](docs/hid.md) | Bluetooth LE | Pair and enable playback and volume controls on your computer. |
-| [Walkie](docs/walkie.md) | Memory only | Send a message between simulated peers and swap sides. LoRa transmission is locked. |
+| [Walkie](docs/walkie.md) | Launcher and memory | Open Meshtastic, private LoRa Chat or Radio Settings. The local demo sends text between simulated peers. |
 | [Library](docs/library.md) | Flash and USB | Switch between two stored themes or back up and restore settings. |
 | [Update](docs/update.md) | USB and flash | Verify a signed package, confirm installation on Wolfy and restart manually. |
 | [Music](docs/music.md) | Buzzer | Set eight notes or rests, adjust the tempo and play once. Enable sound in Setup to hear the melody. |

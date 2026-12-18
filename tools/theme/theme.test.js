@@ -220,7 +220,12 @@ test("preview preserves launcher focus, ignores empty cells and clears simulated
     assert.ok(device.open);
     assert.equal(device.active, -1);
     device.press("select");
+    if (device.tool !== tool) {
+      device.press(device.hit(0, 0));
+      assert.ok(device.open && device.tool === tool);
+    }
     device.press(device.hit(0, 0));
+    assert.ok(!device.open);
     assert.equal(device.tool, tool);
     assert.equal(device.active, -1);
     device.press("next");
