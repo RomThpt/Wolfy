@@ -45,7 +45,9 @@ const Preview = (() => {
     { name: "Home", buttons: [[4, 94, 76, 37], [84, 94, 74, 37], [162, 94, 74, 37]],
       labels: ["Read", "On", "Off"] },
     { name: "LoRaWAN", buttons: three, labels: ["Ant OK", "Join", "Send"] },
-    { name: "LoRa Chat", buttons: walkie, labels: ["Demo", "Listen", "Phrase", "Send", "Prev", "Next", "Add A", "Del"] }
+    { name: "LoRa Chat", buttons: walkie, labels: ["Demo", "Listen", "Phrase", "Send", "Prev", "Next", "Add A", "Del"] },
+    { name: "Mesh", buttons: Array.from({ length: 4 }, (_, i) => [4 + 59 * i, 97, 55, 34]),
+      labels: ["Ant OK", "Demo", "Phrase", "Send"] }
   ];
   const pages = Math.ceil(tools.length / 4);
   const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ 0123456789.?!";
@@ -84,6 +86,7 @@ const Preview = (() => {
       switch (this.name) {
         case "Remote": if (s.climate) return ["Off", "Fan only", "Cool 22 C", "Cool 24 C", "AC > TV"]; break;
         case "Wolfy": labels[2] += this.sound ? " on" : " off"; break;
+        case "Mesh": if (running) labels[0] = "Stop"; break;
         case "LoRaWAN": if (running) labels[0] = "Cancel"; break;
         case "Home": if (running) labels[0] = "Cancel"; break;
         case "Radios":
@@ -182,6 +185,7 @@ const Preview = (() => {
     }
 
     get tickMs() {
+      if (this.name === "Mesh" && this.active >= 0) return 1000;
       if (this.name === "Home" && (this.active >= 0 || this.state.lamp)) return 500;
       if (this.state.share || this.state.chatRemaining) return 1000;
       if (this.state.pulse || this.state.energy) return pulseMs;
@@ -191,6 +195,13 @@ const Preview = (() => {
 
     // One local sample or beat per tick. Redrawing never advances time.
     tick() {
+      if (this.name === "Mesh") {
+        if (this.active >= 0 && ++this.state.seconds >= 60) {
+          this.active = -1;
+          this.state = { timedOut: true };
+        }
+        return;
+      }
       if (this.name === "Home") {
         if (this.active >= 0) {
           this.state = { lamp: this.active === 1 ? "ON" : this.active === 2 ? "OFF" : this.state.last || "OFF",
@@ -260,6 +271,16 @@ const Preview = (() => {
     activate(i) {
       const s = this.state, running = this.active >= 0;
       switch (this.name) {
+        case "Mesh":
+          if (i === 0) {
+            this.active = -1;
+            this.state = { status: running ? "Stopped" : "Mesh locked" };
+          } else if (i === 1 && !running) {
+            this.active = i;
+            this.state = { seconds: 0, phrase: 0 };
+          } else if (running && i === 2) s.phrase = (s.phrase + 1) % phrases.length;
+          else if (running && i === 3) s.inbox = phrases[s.phrase];
+          break;
         case "Remote": if (i === 4) s.climate = !s.climate; break;
         case "Home":
           if (running && i === 0) {
@@ -524,6 +545,7 @@ const Preview = (() => {
         if (name === "Library" && i < 2) value += "  " + (i ? "Night" : theme.name);
         const disabled = tool === 0 || value === "-" ||
           (name === "Home" && i > 0 && !s.lamp) ||
+          (name === "Mesh" && (i === 1 ? running : i > 1 && !running)) ||
           (name === "LoRaWAN" && i > 0 && active !== i - 1) ||
           (name === "FSK" && (i >= 4 || (i === 3 ? !running : i > 0 && running))) ||
           ((name === "Media" || name === "Air Mouse") && i > 0 && !(s.enabled || (running && i === 1))) ||
@@ -738,6 +760,13 @@ const Preview = (() => {
         s.sent ? "Demo sent" : "Confirm antenna", 85, 70, 1.5, accent);
       label("Battery 78%", 85, 96, 1.5);
       label("Private network", 85, 118, 1, muted);
+    }
+    if (name === "Mesh") {
+      const status = s.inbox ? "Demo: A > relay > B" : running ? "Demo ready" :
+        s.timedOut ? "Timed out" : s.status || "Confirm antenna";
+      label(status, 120, 43, 1.5, accent);
+      label(running ? s.inbox || "Radio off" : "Owned nodes only", 120, 63, 1, muted);
+      label(running ? phrases[s.phrase] : "2 relays max", 120, 84, 1.5);
     }
     if (name === "FSK") {
       label(running ? "Demo RX  TX locked" : "Attach antenna  TX locked", 120, 41, 1, accent);

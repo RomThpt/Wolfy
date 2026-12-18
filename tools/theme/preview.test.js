@@ -12,8 +12,8 @@ const art = Array.from({ length: 24 }, (_, i) => i);
 
 const names = ["Remote", "Level", "Battery", "Wolfy", "Ports", "Nearby", "Radios", "Themes",
   "System", "Focus", "Motion", "Games", "Scope", "Sensors", "Air Mouse", "Media", "Walkie",
-  "Library", "Update", "Music", "FSK", "Home", "LoRaWAN", "LoRa Chat"];
-const counts = [5, 2, 0, 3, 4, 3, 4, 3, 0, 5, 2, 3, 3, 3, 3, 4, 8, 4, 2, 11, 6, 3, 3, 8];
+  "Library", "Update", "Music", "FSK", "Home", "LoRaWAN", "LoRa Chat", "Mesh"];
+const counts = [5, 2, 0, 3, 4, 3, 4, 3, 0, 5, 2, 3, 3, 3, 3, 4, 8, 4, 2, 11, 6, 3, 3, 8, 4];
 const pages = Math.ceil(names.length / 4);
 
 function render(device, selected = theme) {
@@ -133,6 +133,29 @@ test("Home requires a fresh simulated reading, supports Cancel and clears on Bac
   d.press(0);
   d.press("back");
   assert.equal(d.tickMs, 0);
+});
+
+test("Mesh simulates a three-node hop, keeps live mode locked and clears on timeout", () => {
+  const d = new Preview.Device();
+  d.press(24);
+  assert.equal(d.name, "Mesh");
+  d.press(0);
+  assert.ok(render(d).labels.includes("Mesh locked"));
+  d.press(3);
+  assert.equal(d.tickMs, 0);
+  d.press(1);
+  assert.ok(render(d).labels.includes("Radio off"));
+  d.press(2);
+  d.press(3);
+  assert.ok(render(d).labels.includes("Demo: A > relay > B"));
+  assert.equal(d.state.inbox, "On my way");
+  for (let i = 0; i < 60; i++) d.tick();
+  assert.ok(render(d).labels.includes("Timed out"));
+  assert.equal(d.state.inbox, undefined);
+  d.press(1);
+  d.press("back");
+  assert.equal(d.tickMs, 0);
+  assert.deepEqual(d.state, {});
 });
 
 test("Music edits eight beats, keeps the draft on Back and stops after one pass", () => {

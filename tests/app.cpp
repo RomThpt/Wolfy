@@ -129,6 +129,17 @@ struct Fixture {
         }
         bool send(const char*, bool) { assert(false); return false; }
     } chat;
+    struct Mesh : Device {
+        int reads = 0;
+        MeshRole arm() const { return MeshRole::Relay; }
+        bool start() { ++starts; return true; }
+        MeshResult receive(ChatText&) { ++reads; return MeshResult::Idle; }
+        bool demo(const char* text, ChatText& recipient) {
+            std::strcpy(recipient, text);
+            return true;
+        }
+        bool send(const char*) { assert(false); return false; }
+    } mesh;
     WalkieDevice walkie;
     DailyMotionSample dailyMotion;
     int reads = 0;
@@ -1150,17 +1161,20 @@ void fskLifecycle() {
     f.poll(30105);
     assert(!app.active() && f.fsk.starts == 1);
     f.tap(30120, 10, 10);
-    for (int i = 0; i < Navigation::pageCount && f.app.navigation.pageIndex() != 1; ++i)
-        f.tap(30130 + i * 10, 125, 10);
-    f.tap(30150, 50, 110);
+    uint32_t nextTap = 30130;
+    for (int i = 0; i < Navigation::pageCount && f.app.navigation.pageIndex() != 1; ++i) {
+        f.tap(nextTap, 125, 10);
+        nextTap += 10;
+    }
+    f.tap(nextTap, 50, 110);
     assert(f.app.navigation.screen() == Screen::Radios);
     const Input start{false, false, true, 190, 50};
-    f.poll(30160, start);
+    f.poll(nextTap + 10, start);
     f.fsk.stopOk = true;
-    f.poll(30165, start);
-    f.poll(30170);
+    f.poll(nextTap + 15, start);
+    f.poll(nextTap + 20);
     assert(!f.app.toolbox.stopping() && !f.radios.starts);
-    f.tap(30180, 190, 50);
+    f.tap(nextTap + 30, 190, 50);
     assert(f.radios.starts == 1);
 }
 
@@ -1192,7 +1206,33 @@ void chatLifecycle() {
     assert(!f.app.toolbox.stopping() && f.chat.starts == 2);
 }
 
+void meshLifecycle() {
+    Fixture f;
+    auto& app = f.open<MeshApp>(100);
+    assert(f.app.navigation.nativeIndex() + Navigation::firstNative == 24);
+    assert(!app.active() && !f.mesh.starts && !f.mesh.reads);
+    f.tap(110, 75, 110);
+    assert(app.active() && !app.live() && !std::strcmp(f.app.toolbox.radioStatus(), "Off"));
+    f.tap(120, 200, 110);
+    f.tap(130, 25, 110);
+    assert(!app.active() && !f.mesh.starts);
+    f.tap(140, 25, 110);
+    assert(app.role() == MeshRole::Relay && !f.mesh.starts);
+    f.tap(150, 75, 110);
+    assert(app.active() && f.mesh.starts == 1 && !std::strcmp(f.app.toolbox.radioStatus(), "Mesh"));
+    f.mesh.stopOk = false;
+    f.poll(30180);
+    assert(!app.active() && app.role() == MeshRole::Locked && f.app.toolbox.stopping());
+    f.poll(30190);
+    assert(f.mesh.stops == 2 && f.mesh.starts == 1);
+    f.mesh.stopOk = true;
+    f.poll(30200, {false, false, true, 75, 110});
+    f.poll(30210);
+    assert(!f.app.toolbox.stopping() && f.mesh.starts == 1);
+}
+
 int main() {
+    meshLifecycle();
     chatLifecycle();
     wanLifecycle();
     fskLifecycle();

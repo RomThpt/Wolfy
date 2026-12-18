@@ -14,7 +14,7 @@ Tap **Back** to go up one screen or hold KEY2 for 700 ms to return to the launch
 By default the display blanks after 30 seconds without touch or key input, except
 in Level or while Focus, Motion, Games, Themes or Update has an active session.
 The first gesture only wakes the display. The table follows the default order
-across six pages. Try all 23 tools in the offline
+across seven pages. Try all 25 tools in the offline
 [Wolfy Studio preview](tools/theme/index.html). Its controls simulate
 device actions locally.
 
@@ -44,6 +44,7 @@ device actions locally.
 | [Home](docs/home.md) | USB and Mac | Read a configured light and sensor through a private bridge. Switch the light and check the hub's reported state. The [Zigbee profile](docs/zigbee.md) uses an owned ZHA coordinator. |
 | [LoRaWAN](docs/lorawan.md) | SX1262 and battery | Join an owner-provisioned EU868 network, then send one battery reading. Transmission is locked by default. |
 | [LoRa Chat](docs/chat.md) | Memory or SX1262 | Try the local demo or exchange authenticated messages with an owned peer. Transmission is locked by default. |
+| [Mesh](docs/mesh.md) | Memory or SX1262 | Send through a simulated three-node link or relay encrypted phrases between provisioned endpoints. Transmission is locked by default. |
 
 The [Thread profile](docs/thread.md) extends Home to one CoAP endpoint
 through an owner-configured Thread Border Router.

@@ -22,7 +22,8 @@ class Toolbox {
                                native.get<MusicApp>().active(), native.get<FskApp>().active(),
                                native.get<FskApp>().antenna(), native.get<HomeApp>().active(),
                                native.get<HomeApp>().ready(), native.get<LoRaWanApp>().state(),
-                               native.get<ChatApp>().active(), native.get<ChatApp>().antenna());
+                               native.get<ChatApp>().active(), native.get<ChatApp>().antenna(),
+                               native.get<MeshApp>().role(), native.get<MeshApp>().active());
     }
 
 public:
@@ -57,6 +58,7 @@ public:
         if (native.get<FskApp>().active()) return "FSK";
         if (native.get<LoRaWanApp>().active()) return "LoRaWAN";
         if (native.get<ChatApp>().live()) return "Chat";
+        if (native.get<MeshApp>().live()) return "Mesh";
         return "Off";
     }
 
@@ -64,7 +66,7 @@ public:
         return nearby.stopping() || radios.stopping() || themes.stopping() ||
                native.get<AirMouseApp>().stopping() || native.get<MediaApp>().stopping() ||
                native.get<FskApp>().stopping() || native.get<LoRaWanApp>().stopping() ||
-               native.get<ChatApp>().stopping();
+               native.get<ChatApp>().stopping() || native.get<MeshApp>().stopping();
     }
 
     template<class Devices>
@@ -86,6 +88,7 @@ public:
         native.get<FskApp>().retry(devices.fsk);
         native.get<LoRaWanApp>().retry(devices.wan);
         native.get<ChatApp>().retry(devices.chat);
+        native.get<MeshApp>().retry(devices.mesh);
         const auto previousShare = nearby.mode();
         const auto previousRadio = radios.mode();
         const auto previousTheme = themes.mode();

@@ -45,6 +45,7 @@ or computer. The proposed release outcomes are listed below.
 | Home | Check a light and sensor | Read an owner-configured hub over USB and verify the light state after On or Off |
 | LoRaWAN | Share battery status with a private network | Join by OTAA, then request one battery uplink on port 10 |
 | LoRa Chat | Message a second owned board | Exchange authenticated short text over a provisioned link or try a local demo |
+| Mesh | Relay a message between owned boards | Demonstrate a three-node hop in memory or forward encrypted phrases through authorized relays |
 
 Remote is the proposed headline tool. It needs one known appliance and a
 verified set of infrared commands. If no appliance is available, the first
@@ -72,8 +73,8 @@ left of Remote, Level and Battery on the first page. By default the next page ho
 Ports, Nearby, Radios and Themes. Each additional page holds up to four
 tools in a two-by-two grid. Page three starts with System, Focus, Motion
 and Games. Page four has Scope, Sensors, Air Mouse and Media. The fifth
-page has Walkie, Library, Update and Music. Page six has FSK, Home, LoRaWAN and LoRa Chat.
-Advancing again returns to page one.
+page has Walkie, Library, Update and Music. Page six has FSK, Home, LoRaWAN
+and LoRa Chat. Page seven has Mesh. Advancing again returns to page one.
 The Evergreen theme uses mint highlights, ivory text and a dark pine background.
 An outline marks the selection.
 
@@ -304,6 +305,14 @@ radio compatibility and power use still need hardware checks.
   exchanges text with the radio off. Live transmission requires a reviewed
   EU868 build and a separate antenna confirmation. Stop on request, exit,
   blanking, failure or after 60 seconds.
+- [Mesh](docs/mesh.md) demonstrates three-node delivery in memory. Live
+  operation requires private endpoint and relay provisioning, a reviewed
+  EU868 build and antenna confirmation followed by Start or Relay. Bind
+  each forwarding envelope to its packet and remaining hop count with
+  a Mesh key, and protect the message with the endpoint pair key. Persist
+  sequence checks and forward through up to two relays. Limit the session
+  to 60 seconds from antenna confirmation and stop on request, exit,
+  blanking or failure.
 
 ## 5. Power and firmware design
 
@@ -371,7 +380,7 @@ observed results when testing.
 | W25 | Track steps and play by tilt, then interrupt readings | No stale steps or moves. Games still accept buttons. Exit stops sampling |
 | W26 | Compare Scope with Ports, disconnect a temperature sensor and blank the screen | Trace gaps and failed readings are explicit. Acquisition stops on blanking |
 | W27 | Pair with an authorized host, enable each HID tool and interrupt the link. Try Nearby during shutdown | No input before Enable. Check pointer orientation, click release and media response. No overlapping radio activity |
-| W28 | Exchange local texts in Walkie and LoRa Chat, swap peers and restart each demo | Only local delivery. Empty inboxes and a Ready draft after restart |
+| W28 | Exchange local texts in Walkie and LoRa Chat and swap peers. Run the three-node Mesh demo. Restart each demo | Local delivery with radios off. Empty inboxes and a Ready draft after restart |
 | W29 | Switch slots, restore reordered favorites and stage a signed newer build. Cancel each USB review before repeating with confirmation | Cancellations preserve preferences and boot selection. Confirmed changes survive restart. Held input cannot confirm |
 
 Before any firmware replacement, confirm the connected board, obtain
