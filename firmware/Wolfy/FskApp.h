@@ -16,8 +16,6 @@ class FskApp {
 
 public:
     static constexpr AppDescriptor descriptor{"FSK", controls};
-    FskApp() = default;
-    explicit FskApp(FskPolicy policy) : policy_(policy) {}
     bool active() const { return active_; }
     bool stopping() const { return stopping_; }
     bool antenna() const { return antenna_; }
@@ -33,6 +31,7 @@ public:
     bool update(uint32_t now, int pressed, Devices& devices, const char* radioStatus) {
         auto& link = devices.fsk;
         if (stopping_) return false;
+        txEnabled_ = link.transmitEnabled();
         if (!active_) {
             if (pressed == 1) sideB_ = !sideB_;
             else if (pressed == 2) pair_ = pair_ % 16 + 1;
@@ -64,8 +63,8 @@ public:
         }
 
         if (pressed == 3) ++outbox_;
-        else if (pressed == 4 && policy_.permits(true)) antenna_ = !antenna_;
-        else if (pressed == 5 && policy_.permits(antenna_)) {
+        else if (pressed == 4 && txEnabled_) antenna_ = !antenna_;
+        else if (pressed == 5 && (txEnabled_ && antenna_)) {
             // Reserve the interval before sending, including on partial failure.
             if (sent_ && now - lastTx_ < 60000) status_ = "Wait 60 s";
             else if (sent_ == UINT16_MAX) status_ = "Limit";
@@ -89,7 +88,7 @@ public:
     void render(Canvas& c, int focus) const {
         char status[40], data[40], pair[12], inbox[8] = "-";
         std::snprintf(status, sizeof status, "%s  %s", stopping_ ? "Stopping" : status_,
-                      policy_.permits(antenna_) ? "EU868" : "TX locked");
+                      (txEnabled_ && antenna_) ? "EU868" : "TX locked");
         std::snprintf(pair, sizeof pair, "Pair %u", unsigned(pair_));
         if (received_) std::snprintf(inbox, sizeof inbox, "%u", unsigned(inbox_));
         std::snprintf(data, sizeof data, "In %s    Out %u", inbox, unsigned(outbox_));
@@ -97,8 +96,8 @@ public:
         ui::label(c, {4, 49, 232, 19}, data, 1.5f);
         const char* labels[]{active_ ? "Stop" : "Listen", sideB_ ? "B > A" : "A > B", pair,
                              "Byte +", antenna_ ? "Ant OK" : "Ant?", "Send"};
-        const bool enabled[]{true, !active_, !active_, active_, active_ && policy_.permits(true),
-                             active_ && policy_.permits(antenna_)};
+        const bool enabled[]{true, !active_, !active_, active_, active_ && txEnabled_,
+                             active_ && (txEnabled_ && antenna_)};
         for (int i = 0; i < 6; ++i) {
             ui::tile(c, controls[i], focus == i);
             ui::label(c, controls[i], labels[i], 1.5f,
@@ -116,7 +115,7 @@ private:
         return true;
     }
 
-    FskPolicy policy_ = fskPolicy;
+    bool txEnabled_ = false;
     bool active_ = false, stopping_ = false, antenna_ = false, sideB_ = false;
     uint8_t pair_ = 1, inbox_ = 0, outbox_ = 0;
     uint16_t received_ = 0, sent_ = 0;

@@ -19,8 +19,6 @@ class ChatApp {
 
 public:
     static constexpr AppDescriptor descriptor{"LoRa Chat", controls};
-    ChatApp() = default;
-    explicit ChatApp(ChatPolicy policy) : policy_(policy) {}
     bool active() const { return active_; }
     bool live() const { return active_ && !demo_; }
     bool stopping() const { return stopping_; }
@@ -36,6 +34,7 @@ public:
     bool update(uint32_t now, int pressed, Devices& devices, const char* radioStatus) {
         auto& link = devices.chat;
         if (stopping_) return false;
+        txEnabled_ = link.transmitEnabled();
         if (!active_) {
             if (pressed != 0 && pressed != 1) return false;
             if (std::strcmp(radioStatus, "Off")) {
@@ -58,7 +57,7 @@ public:
         const size_t count = std::strlen(text_);
         switch (pressed) {
         case 0:
-            if (policy_.permits(true)) antenna_ = !antenna_;
+            if (txEnabled_) antenna_ = !antenna_;
             break;
         case 1:
             side_ = !side_;
@@ -73,7 +72,7 @@ public:
             else if (demo_) {
                 if (!link.local(side_, text_, messages_[!side_])) return stop(link, "Demo failed");
                 status_ = "Sent locally";
-            } else if (!policy_.permits(antenna_)) status_ = policy_.permits(true) ? "Confirm antenna" : "Listening";
+            } else if (!(txEnabled_ && antenna_)) status_ = txEnabled_ ? "Confirm antenna" : "Listening";
             else if (sent_ && now - lastTx_ < 60000) status_ = "Wait 60 s";
             else {
                 sent_ = true;
@@ -107,7 +106,7 @@ public:
         char title[40], add[8];
         if (active_) {
             const char* mode = demo_ ? (side_ ? "Demo B > A" : "Demo A > B") :
-                               policy_.permits(antenna_) ? "EU868" : "TX locked";
+                               (txEnabled_ && antenna_) ? "EU868" : "TX locked";
             std::snprintf(title, sizeof title, "%s  %s", mode, status_);
             ui::label(c, {4, 33, 232, 12}, title, 1, ui::amber);
             ui::label(c, {4, 46, 26, 13}, "In", 1, ui::muted);
@@ -116,7 +115,7 @@ public:
             ui::label(c, {30, 60, 206, 13}, *text_ ? text_ : "-", 1);
         } else {
             ui::label(c, {4, 33, 232, 20}, stopping_ ? "Stopping..." : status_, 1.5f, ui::amber);
-            ui::label(c, {4, 53, 232, 20}, policy_.permits(true) ? "EU868" : "LoRa TX locked", 1.5f);
+            ui::label(c, {4, 53, 232, 20}, txEnabled_ ? "EU868" : "LoRa TX locked", 1.5f);
         }
         std::snprintf(add, sizeof add, "Add %c", alphabet[letter_]);
         const char* names[]{!active_ ? "Demo" : demo_ ? "Stop" : antenna_ ? "Ant OK" : "Ant?",
@@ -124,7 +123,7 @@ public:
                             "Prev", "Next", alphabet[letter_] == ' ' ? "Space" : add, "Del"};
         for (int i = 0; i < descriptor.count; ++i) {
             const bool enabled = !stopping_ && (active_ || i < 2) &&
-                (!live() || ((i != 0 || policy_.permits(true)) && (i != 3 || policy_.permits(antenna_))));
+                (!live() || ((i != 0 || txEnabled_) && (i != 3 || (txEnabled_ && antenna_))));
             ui::tile(c, controls[i], focus == i);
             ui::label(c, controls[i], names[i], std::strlen(names[i]) > 5 ? 1 : 1.5f,
                       enabled ? ui::white : ui::muted);
@@ -149,7 +148,7 @@ private:
         std::snprintf(text_, sizeof text_, "%s", phrases[0]);
     }
 
-    ChatPolicy policy_ = chatPolicy;
+    bool txEnabled_ = false;
     bool active_ = false, demo_ = false, stopping_ = false, antenna_ = false;
     bool side_ = false, sent_ = false;
     uint32_t started_ = 0, lastTx_ = 0;

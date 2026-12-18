@@ -24,7 +24,7 @@ struct AppDescriptor {
         for (; title[length]; ++length) {
             if (title[length] < 32 || title[length] > 126) return false;
         }
-        if (!length || length > 10) return false;
+        if (!length || length > 14) return false;
         for (int i = 0; i < count; ++i) {
             const Rect a = controls[i];
             if (a.x < 0 || a.y < layout::header.h || a.w <= 0 || a.h <= 0 ||

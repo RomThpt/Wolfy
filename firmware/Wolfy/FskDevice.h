@@ -7,16 +7,19 @@ namespace wolfy {
 
 class FskDevice {
 public:
+    bool transmitEnabled() const { return radioSettings.permits(); }
+
     bool start() {
-        if (!link_.prepare()) return false;
+        const auto settings = radioSettings.state();
+        if (!settings.available || !settings.config.france || !settings.antenna || !link_.prepare()) return false;
         auto& radio = link_.radio;
         ConfigFSK_t config;
-        config.frequency = 868.3f;
-        config.bitRate = 50;
-        config.frequencyDeviation = 25;
+        config.frequency = RadioConfig::frequency;
+        config.bitRate = settings.config.bitRate();
+        config.frequencyDeviation = settings.config.deviation();
         config.receiverBandwidth = 156.2f;
         config.preambleLength = 32;
-        config.power = 0;
+        config.power = RadioConfig::power;
         uint8_t sync[]{0x57, 0x46, 0x53, 0x4b};
         listening_ = radio.beginFSK(config) == RADIOLIB_ERR_NONE && link_.ready() &&
                      radio.setDataShaping(RADIOLIB_SHAPING_0_5) == RADIOLIB_ERR_NONE &&
@@ -43,7 +46,7 @@ public:
     }
 
     bool send(const FskPacket& packet, bool antenna) {
-        if (!listening_ || !fskPolicy.permits(antenna)) return false;
+        if (!listening_ || !antenna || !radioSettings.permits()) return false;
         return link_.radio.transmit(packet.bytes, sizeof packet.bytes) == RADIOLIB_ERR_NONE &&
                link_.radio.startReceive() == RADIOLIB_ERR_NONE;
     }

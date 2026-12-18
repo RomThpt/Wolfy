@@ -21,8 +21,9 @@ Level. Avoid the battery initialization helper when reading charge status
 because it changes charger settings. Poll radio shutdown retries even while
 the display is blank. Keep wireless modes mutually exclusive through teardown.
 LoRa Chat and Mesh share endpoint nonce and replay state. Keep Mesh relay
-keys separate from endpoint pair keys. The live Mesh build flag is separate
-from the LoRa Chat flag.
+keys separate from endpoint pair keys. Before any SX1262 packet TX, require
+Radio Settings authorization and a durable shared airtime reservation. Keep
+receive-only measurements and local demos free of transmit commands.
 
 Append new apps to the [registry](firmware/Wolfy/NativeApps.h). Their order
 defines persistent IDs for settings, favorites and backups. Follow the

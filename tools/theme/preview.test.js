@@ -12,8 +12,8 @@ const art = Array.from({ length: 24 }, (_, i) => i);
 
 const names = ["Remote", "Level", "Battery", "Wolfy", "Ports", "Nearby", "Radios", "Themes",
   "System", "Focus", "Motion", "Games", "Scope", "Sensors", "Air Mouse", "Media", "Walkie",
-  "Library", "Update", "Music", "FSK", "Home", "LoRaWAN", "LoRa Chat", "Mesh"];
-const counts = [5, 2, 0, 3, 4, 3, 4, 3, 0, 5, 2, 3, 3, 3, 3, 4, 8, 4, 2, 11, 6, 3, 3, 8, 4];
+  "Library", "Update", "Music", "FSK", "Home", "LoRaWAN", "LoRa Chat", "Mesh", "Radio Settings"];
+const counts = [5, 2, 0, 3, 4, 3, 4, 3, 0, 5, 2, 3, 3, 3, 3, 4, 8, 4, 2, 11, 6, 3, 3, 8, 4, 5];
 const pages = Math.ceil(names.length / 4);
 
 function render(device, selected = theme) {
@@ -508,4 +508,30 @@ test("LoRa Chat simulates a two-way demo and expires without starting a radio", 
   assert.equal(d.state.draft, "Ready");
   d.press("back");
   assert.deepEqual(d.state, {});
+});
+
+
+test("Radio Settings requires region, antenna and explicit TX enable in order", () => {
+  const d = new Preview.Device();
+  d.press(names.indexOf("Radio Settings"));
+  assert.ok(render(d).labels.includes("TX left 36000 / 36000 ms"));
+  d.press(4);
+  d.press(3);
+  assert.ok(!d.radio.antenna && !d.radio.tx);
+  d.press(0);
+  d.press(4);
+  assert.ok(!d.radio.tx);
+  d.press(3);
+  assert.ok(!d.radio.tx);
+  d.press(4);
+  assert.ok(d.radio.tx);
+  d.press("back");
+  d.press("select");
+  assert.ok(render(d).labels.includes("TX enabled"));
+  d.press(1);
+  assert.ok(render(d).labels.includes("LoRa SF8"));
+  d.press(2);
+  assert.ok(render(d).labels.includes("FSK 25 k"));
+  assert.ok(!d.radio.antenna && !d.radio.tx);
+  assert.equal(d.tickMs, 0);
 });

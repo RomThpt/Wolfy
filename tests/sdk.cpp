@@ -7,7 +7,7 @@ constexpr Rect overlapping[]{{0, 32, 60, 32}, {0, 50, 60, 32}};
 constexpr Rect onHeader[]{{0, 31, 230, 32}};
 static_assert(!AppDescriptor{"Bad", overlapping}.valid());
 static_assert(!AppDescriptor{"Bad", onHeader}.valid());
-static_assert(!AppDescriptor{"Longer Name"}.valid());
+static_assert(!AppDescriptor{"A Longer Title!"}.valid());
 
 struct Counter {
     static constexpr AppDescriptor descriptor{"Counter", layout::level};

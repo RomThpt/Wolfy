@@ -138,16 +138,12 @@ static void packets() {
 }
 
 static void sessions() {
-    constexpr ChatPolicy verified{ChatRegion::EU868, true, true};
-    static_assert(!chatPolicy.permits(true) && !verified.permits(false));
-    static_assert(!ChatPolicy{ChatRegion::None, true, true}.permits(true));
-    static_assert(!ChatPolicy{ChatRegion::EU868, false, true}.permits(true));
-    static_assert(!ChatPolicy{ChatRegion::EU868, true, false}.permits(true));
     struct {
         struct {
             int starts = 0, stops = 0, sends = 0;
             const char* error = nullptr;
             ChatRead result = ChatRead::Idle;
+            bool transmitEnabled() const { return true; }
             const char* start(bool) { ++starts; return error; }
             bool stop() { ++stops; return true; }
             ChatRead receive(ChatText&) { return result; }
@@ -160,7 +156,7 @@ static void sessions() {
         } chat;
     } devices;
     auto& link = devices.chat;
-    ChatApp app(verified);
+    ChatApp app;
     uint32_t now = UINT32_MAX - 100;
     auto press = [&](int i) { app.update(now, i, devices, app.live() ? "Chat" : "Off"); };
     app.update(now, 1, devices, "Stopping");

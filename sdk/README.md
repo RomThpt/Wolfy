@@ -65,7 +65,7 @@ default order and control rectangles in the
 
 ## Lifecycle
 
-- Use a short printable ASCII title (1–10 characters). Omit the rectangle
+- Use a short printable ASCII title (1–14 characters). Omit the rectangle
   array for read-only apps. Otherwise choose `layout::level` for two
   controls, `layout::themes` for three, `layout::remote` for four, or provide
   a static constexpr array of non-overlapping rectangles below the 32-pixel

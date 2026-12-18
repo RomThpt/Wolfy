@@ -16,6 +16,7 @@
 #include "NearbyDevice.h"
 #include "PortDevice.h"
 #include "RadioDevice.h"
+#include "RadioSettings.h"
 #include "ThemeDevice.h"
 #include "SystemDevice.h"
 #include <Preferences.h>
@@ -35,6 +36,7 @@ struct Devices {
     wolfy::HidDevice hid;
     wolfy::HomeDevice home;
     wolfy::WalkieDevice walkie;
+    wolfy::RadioSettings& radioSetup = wolfy::radioSettings;
     wolfy::FskDevice fsk;
     wolfy::LoRaWanDevice wan;
     wolfy::ChatDevice chat;
@@ -71,6 +73,7 @@ wolfy::IrDevice sender;
 void setup() {
     if (esp_sleep_get_wakeup_cause() == ESP_SLEEP_WAKEUP_TIMER) controls.waitForNeutral();
     devices.themes.begin();
+    devices.radioSetup.begin();
     Preferences prefs;
     app.companion.life().load(prefs);
     lastAttempt = settingsStore.load(prefs, wolfy::Navigation::toolCount);

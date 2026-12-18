@@ -18,10 +18,9 @@ controls and delivery result.
 
 ## Set up an owned network
 
-Use the reviewed EU868 configuration and confirmed Nesso N1 hardware
-with suitable antennas. Enable `WOLFY_MESH_EU868_VERIFIED=1` in the
-reviewed firmware build. Mesh and direct LoRa Chat have separate build
-flags. Mesh uses the [same radio settings as LoRa Chat](chat.md#owned-pair)
+Use confirmed Nesso N1 hardware with suitable antennas. Select France,
+confirm the antenna and enable TX in [Radio Settings](radio-settings.md)
+on every participant. Mesh uses the [same radio settings as LoRa Chat](chat.md#owned-pair)
 with a fixed 82-byte frame.
 
 Provision the two endpoints with the same pair key and counter records

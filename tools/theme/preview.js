@@ -47,7 +47,9 @@ const Preview = (() => {
     { name: "LoRaWAN", buttons: three, labels: ["Ant OK", "Join", "Send"] },
     { name: "LoRa Chat", buttons: walkie, labels: ["Demo", "Listen", "Phrase", "Send", "Prev", "Next", "Add A", "Del"] },
     { name: "Mesh", buttons: Array.from({ length: 4 }, (_, i) => [4 + 59 * i, 97, 55, 34]),
-      labels: ["Ant OK", "Demo", "Phrase", "Send"] }
+      labels: ["Ant OK", "Demo", "Phrase", "Send"] },
+    { name: "Radio Settings", buttons: [[4, 66, 75, 30], [83, 66, 74, 30], [161, 66, 75, 30],
+      [4, 100, 113, 31], [123, 100, 113, 31]], labels: ["Region Off", "LoRa SF7", "FSK 50 k", "Confirm ant", "Enable TX"] }
   ];
   const pages = Math.ceil(tools.length / 4);
   const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ 0123456789.?!";
@@ -78,12 +80,16 @@ const Preview = (() => {
     melody = Array(8).fill(0);
     bpm = 120;
     state = {};
+    radio = { france: false, sf: 7, slow: false, antenna: false, tx: false };
 
     get name() { return tools[this.tool].name; }
     get labels() {
       const labels = tools[this.tool].labels.slice();
       const s = this.state, running = this.active >= 0;
       switch (this.name) {
+        case "Radio Settings": return [this.radio.france ? "France" : "Region Off", "LoRa SF" + this.radio.sf,
+          this.radio.slow ? "FSK 25 k" : "FSK 50 k", this.radio.antenna ? "Antenna OK" : "Confirm ant",
+          this.radio.tx ? "TX enabled" : "Enable TX"];
         case "Remote": if (s.climate) return ["Off", "Fan only", "Cool 22 C", "Cool 24 C", "AC > TV"]; break;
         case "Wolfy": labels[2] += this.sound ? " on" : " off"; break;
         case "Mesh": if (running) labels[0] = "Stop"; break;
@@ -271,6 +277,17 @@ const Preview = (() => {
     activate(i) {
       const s = this.state, running = this.active >= 0;
       switch (this.name) {
+        case "Radio Settings": {
+          const radio = this.radio;
+          if (i === 0) radio.france = !radio.france;
+          else if (i === 1) radio.sf = radio.sf === 9 ? 7 : radio.sf + 1;
+          else if (i === 2) radio.slow = !radio.slow;
+          else if (i === 3) radio.antenna = radio.france && !radio.antenna;
+          else if (i === 4) radio.tx = radio.antenna && !radio.tx;
+          if (i < 3) radio.antenna = false;
+          if (i < 4) radio.tx = false;
+          break;
+        }
         case "Mesh":
           if (i === 0) {
             this.active = -1;
@@ -508,7 +525,7 @@ const Preview = (() => {
         label("Happy  3/9 badges", 116, 24, 1, muted);
       } else if (s.pulse) label("LoRa 868 MHz", 116, 16, 1.5);
       else if (s.energy) label("2.4 GHz", 116, 16, 2);
-      else if (tool !== 0) label(name, 116, 16, 2);
+      else if (tool !== 0) label(name, 116, 16, name.length > 10 ? 1.5 : 2);
     }
     device.rects.forEach(([x, y, w, h], i) => {
       const index = page * 4 + i;
@@ -523,7 +540,8 @@ const Preview = (() => {
         if (index < 8) ctx.drawImage(art[16 + index], x + 10, cy - 8);
         const offset = index >= 8 ? 0 : page ? 32 : 36;
         const width = page ? (index >= 8 ? w : 72) : tools[index].name.length * 12;
-        label(tools[index].name, x + offset + width / 2, cy, tools[index].name.length > 8 ? 1.5 : 2, chosen ? accent : text, width);
+        label(tools[index].name, x + offset + width / 2, cy, tools[index].name.length > 12 ? 1 : tools[index].name.length > 8 ? 1.5 : 2,
+          chosen ? accent : text, width);
       } else if (name === "Remote" && i === 4) {
         label(labels[i], cx, 8, 1, accent);
         label("No remote configured", cx, 24);
@@ -544,6 +562,7 @@ const Preview = (() => {
         let value = labels[i];
         if (name === "Library" && i < 2) value += "  " + (i ? "Night" : theme.name);
         const disabled = tool === 0 || value === "-" ||
+          (name === "Radio Settings" && (i === 3 && !device.radio.france || i === 4 && !device.radio.antenna)) ||
           (name === "Home" && i > 0 && !s.lamp) ||
           (name === "Mesh" && (i === 1 ? running : i > 1 && !running)) ||
           (name === "LoRaWAN" && i > 0 && active !== i - 1) ||
@@ -552,12 +571,16 @@ const Preview = (() => {
           (name === "Walkie" && i > 0 && !running) || (name === "LoRa Chat" && i > 1 && !running) ||
           (name === "Update" && i === 1 && !running) ||
           (name === "Library" && (i < 2 ? running : i === 3 && !running));
-        const size = name === "Library" && i < 2 || (name === "Walkie" || name === "LoRa Chat") && value.length > 5 ? 1 :
+        const size = name === "Radio Settings" && i < 3 || name === "Library" && i < 2 || (name === "Walkie" || name === "LoRa Chat") && value.length > 5 ? 1 :
           value === "802.15.4" ? 1.25 : value === "Beacon" || tool >= 7 ? 1.5 : 2;
         label(value, cx, cy, size, disabled ? muted : tool === 3 && chosen ? accent : text, w - 8);
       }
     });
     if (!open) return;
+    if (name === "Radio Settings") {
+      label("TX left 36000 / 36000 ms", 120, 41, 1, accent);
+      label("Private link 868.3 MHz  0 dBm", 120, 56, 1, muted);
+    }
     if (name === "Home") {
       if (s.lamp) {
         label("Home   Light " + s.lamp, 120, 43, 2, good);

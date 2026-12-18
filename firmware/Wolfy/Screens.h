@@ -108,7 +108,8 @@ void launcher(Canvas& c, const Navigation& nav, const Companion& companion) {
                 theme::drawIcon(c, r.x + 10, r.y + 15, index);
                 label(c, {r.x + 32, r.y, 72, r.h}, name, 2, ink);
             } else {
-                label(c, r, name, std::strlen(name) <= 8 ? 2 : 1.5f, ink);
+                const auto length = std::strlen(name);
+                label(c, r, name, length <= 8 ? 2 : length <= 12 ? 1.5f : 1, ink);
             }
         }
         return;
@@ -234,7 +235,8 @@ void renderScreen(Canvas& canvas, const Navigation& nav, const BatteryDisplay& b
         ui::settingsView(canvas, nav, soundSaved);
         break;
     case Screen::Native:
-        ui::label(canvas, layout::title, NativeApps::descriptors[nav.nativeIndex()].title, 2);
+        ui::label(canvas, layout::title, NativeApps::descriptors[nav.nativeIndex()].title,
+                  std::strlen(NativeApps::descriptors[nav.nativeIndex()].title) > 10 ? 1.5f : 2);
         toolbox.native.render(nav.nativeIndex(), canvas, nav.focus());
         break;
     case Screen::Companion:

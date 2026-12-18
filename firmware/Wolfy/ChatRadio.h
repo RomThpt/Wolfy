@@ -8,18 +8,17 @@ namespace wolfy {
 template<size_t PacketSize = sizeof(ChatPacket::bytes)>
 class ChatRadio {
 public:
-    explicit ChatRadio(ChatPolicy policy = chatPolicy) : policy_(policy) {}
-
     bool start() {
-        if (!link_.prepare()) return false;
+        const auto settings = radioSettings.state();
+        if (!settings.available || !settings.config.france || !settings.antenna || !link_.prepare()) return false;
         ConfigLoRa_t config;
-        config.frequency = 868.3f;
+        config.frequency = RadioConfig::frequency;
         config.bandwidth = 125;
-        config.spreadingFactor = 7;
+        config.spreadingFactor = settings.config.spreadingFactor;
         config.codingRate = 5;
         config.syncWord = 0x12;
         config.preambleLength = 8;
-        config.power = 0;
+        config.power = RadioConfig::power;
         listening_ = link_.radio.begin(config) == RADIOLIB_ERR_NONE && link_.ready() &&
                      link_.radio.startReceive() == RADIOLIB_ERR_NONE;
         return listening_;
@@ -41,7 +40,7 @@ public:
     }
 
     bool send(const uint8_t (&bytes)[PacketSize], bool antenna) {
-        if (!listening_ || !policy_.permits(antenna)) return false;
+        if (!listening_ || !antenna || !radioSettings.permits()) return false;
         return link_.radio.transmit(bytes, PacketSize) == RADIOLIB_ERR_NONE &&
                link_.radio.startReceive() == RADIOLIB_ERR_NONE;
     }
@@ -52,7 +51,6 @@ public:
     }
 
 private:
-    ChatPolicy policy_;
     PacketRadio link_;
     bool listening_ = false;
 };

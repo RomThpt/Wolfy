@@ -6,20 +6,6 @@
 
 namespace wolfy {
 
-enum class ChatRegion { None, EU868 };
-struct ChatPolicy {
-    ChatRegion region = ChatRegion::None;
-    bool boardVerified = false;
-    bool allowTransmit = false;
-    constexpr bool permits(bool antenna) const {
-        return region == ChatRegion::EU868 && boardVerified && allowTransmit && antenna;
-    }
-};
-#if defined(WOLFY_CHAT_EU868_VERIFIED) && WOLFY_CHAT_EU868_VERIFIED == 1
-inline constexpr ChatPolicy chatPolicy{ChatRegion::EU868, true, true};
-#else
-inline constexpr ChatPolicy chatPolicy{};
-#endif
 enum class ChatRead { Idle, Received, Error };
 
 struct ChatPeer {

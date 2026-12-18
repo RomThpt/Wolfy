@@ -7,6 +7,31 @@
 
 namespace wolfy {
 
+class WanModem : public PacketModem {
+public:
+    using PacketModem::PacketModem;
+
+    void allowOnce(const std::atomic<bool>& cancelled) { attempt_ = &cancelled; }
+
+    int16_t setOutputPower(int8_t power) override {
+        return SX1262::setOutputPower(power > RadioConfig::power ? RadioConfig::power : power);
+    }
+
+protected:
+    bool allowTransmit() override {
+        if (!attempt_ || *attempt_) return false;
+        attempt_ = nullptr;
+        // Downlinks may use other channels. Keep all uplinks in the three
+        // mandatory EU868 channels and reject network-assigned alternatives.
+        return (freqMHz == 868.1f || freqMHz == 868.3f || freqMHz == 868.5f) &&
+               getPacketType() == RADIOLIB_SX126X_PACKET_TYPE_LORA &&
+               bandwidth == RADIOLIB_SX126X_LORA_BW_125_0;
+    }
+
+private:
+    const std::atomic<bool>* attempt_ = nullptr;
+};
+
 // RadioLib increments DevNonce *after* transmitting. Restore the already
 // reserved value before joining so a lost power cycle cannot reuse it.
 class WanNode : public LoRaWANNode {
@@ -19,6 +44,7 @@ public:
         devNonce = counters.next();
         joinNonce = counters.lastJoin();
         setDutyCycle(true);
+        setADR(false);
         return true;
     }
 
@@ -45,7 +71,8 @@ private:
 class LoRaWanDevice {
 public:
     bool enabled() const {
-#if defined(WOLFY_LORAWAN_EU868_VERIFIED) && WOLFY_LORAWAN_EU868_VERIFIED == 1 && !RADIOLIB_DEBUG
+#if !RADIOLIB_DEBUG
+        if (!radioSettings.permits()) return false;
         Preferences store;
         WanProfile profile;
         WanCounters counters;
@@ -70,7 +97,7 @@ public:
     }
 
     bool ready() {
-        return !busy_ && prepared_ && result_ == WanResult::Joined &&
+        return !busy_ && radioSettings.permits() && prepared_ && result_ == WanResult::Joined &&
                node_.isActivated() && !node_.timeUntilUplink();
     }
 
@@ -103,6 +130,7 @@ private:
     bool launch(bool join) {
         joining_ = join;
         cancelled_ = false;
+        link_.radio.allowOnce(cancelled_);
         busy_ = true;
         if (xTaskCreate(run, "wan", 8192, this, 1, nullptr) == pdPASS) return true;
         busy_ = false;
@@ -121,9 +149,9 @@ private:
     WanResult activate() {
         ConfigLoRa_t config;
         config.frequency = 868.1f;
-        config.power = 10;
+        config.power = RadioConfig::power;
         if (cancelled_ || link_.radio.begin(config) != RADIOLIB_ERR_NONE || !link_.ready() ||
-            node_.setDatarate(5) != RADIOLIB_ERR_NONE || node_.setTxPower(10) != RADIOLIB_ERR_NONE ||
+            node_.setDatarate(5) != RADIOLIB_ERR_NONE || node_.setTxPower(RadioConfig::power) != RADIOLIB_ERR_NONE ||
             cancelled_) return WanResult::Failed;
 
         LoRaWANJoinEvent_t event{};
@@ -141,7 +169,7 @@ private:
         return rc >= RADIOLIB_ERR_NONE ? WanResult::Sent : WanResult::Failed;
     }
 
-    PacketRadio link_;
+    PacketRadioLink<WanModem> link_;
     WanNode node_{&link_.radio, &EU868};
     WanCounters counters_;
     WanPayload payload_;
