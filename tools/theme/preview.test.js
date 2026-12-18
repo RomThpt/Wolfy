@@ -12,8 +12,8 @@ const art = Array.from({ length: 24 }, (_, i) => i);
 
 const names = ["Remote", "Level", "Battery", "Wolfy", "Ports", "Nearby", "Radios", "Themes",
   "System", "Focus", "Motion", "Games", "Scope", "Sensors", "Air Mouse", "Media", "Walkie",
-  "Library", "Update", "Music", "FSK", "Home", "LoRaWAN", "LoRa Chat", "Mesh", "Radio Settings"];
-const counts = [5, 2, 0, 3, 4, 3, 4, 3, 0, 5, 2, 3, 3, 3, 3, 4, 8, 4, 2, 11, 6, 3, 3, 8, 4, 5];
+  "Library", "Update", "Music", "FSK", "Home", "LoRaWAN", "LoRa Chat", "Mesh", "Radio Settings", "Radio Pair"];
+const counts = [5, 2, 0, 3, 4, 3, 4, 3, 0, 5, 2, 3, 3, 3, 3, 4, 8, 4, 2, 11, 6, 3, 3, 8, 4, 5, 3];
 const pages = Math.ceil(names.length / 4);
 
 function render(device, selected = theme) {
@@ -534,4 +534,22 @@ test("Radio Settings requires region, antenna and explicit TX enable in order", 
   assert.ok(render(d).labels.includes("FSK 25 k"));
   assert.ok(!d.radio.antenna && !d.radio.tx);
   assert.equal(d.tickMs, 0);
+});
+
+test("Radio Pair simulates review, cancellation and removal without USB", () => {
+  const d = new Preview.Device();
+  d.press(names.indexOf("Radio Pair"));
+  d.press(2);
+  assert.ok(render(d).labels.includes("Pair two owned boards via Mac"));
+  d.press(0);
+  assert.ok(render(d).labels.includes("Demo: pair Chat board A?"));
+  d.press(0);
+  assert.ok(render(d).labels.includes("Cancelled"));
+  d.press(1);
+  assert.ok(render(d).labels.includes("Remove Chat and Mesh?"));
+  d.press(2);
+  assert.ok(render(d).labels.includes("Simulated removal"));
+  d.press("back");
+  d.press("select");
+  assert.ok(render(d).labels.includes("Chat and Mesh"));
 });

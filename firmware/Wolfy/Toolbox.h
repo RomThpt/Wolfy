@@ -23,7 +23,8 @@ class Toolbox {
                                native.get<FskApp>().antenna(), native.get<HomeApp>().active(),
                                native.get<HomeApp>().ready(), native.get<LoRaWanApp>().state(),
                                native.get<ChatApp>().active(), native.get<ChatApp>().antenna(),
-                               native.get<MeshApp>().role(), native.get<MeshApp>().active());
+                               native.get<MeshApp>().role(), native.get<MeshApp>().active(),
+                               native.get<PairApp>().mode());
     }
 
 public:
@@ -45,7 +46,7 @@ public:
 
     bool keepAwake() const {
         return themes.active() || dailyMotionActive() || native.get<FocusApp>().active() ||
-               native.get<UpdateApp>().active();
+               native.get<UpdateApp>().active() || native.get<PairApp>().usbActive();
     }
 
     const char* radioStatus() const {

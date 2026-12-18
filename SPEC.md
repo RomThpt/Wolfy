@@ -47,6 +47,7 @@ or computer. The proposed release outcomes are listed below.
 | LoRa Chat | Message a second owned board | Exchange authenticated short text over a provisioned link or try a local demo |
 | Mesh | Relay a message between owned boards | Demonstrate a three-node hop in memory or forward encrypted phrases through authorized relays |
 | Radio Settings | Configure live packet radios in France | Choose Off or France, set bounded presets, confirm antenna, authorize TX and view airtime |
+| Radio Pair | Pair owned Chat and Mesh boards | Generate fresh keys locally over USB, confirm on each board and remove the local pairing on request |
 
 Remote is the proposed headline tool. It needs one known appliance and a
 verified set of infrared commands. If no appliance is available, the first
@@ -75,7 +76,8 @@ Ports, Nearby, Radios and Themes. Each additional page holds up to four
 tools in a two-by-two grid. Page three starts with System, Focus, Motion
 and Games. Page four has Scope, Sensors, Air Mouse and Media. The fifth
 page has Walkie, Library, Update and Music. Page six has FSK, Home, LoRaWAN
-and LoRa Chat. Page seven has Mesh and Radio Settings. Advancing again returns to page one.
+and LoRa Chat. Page seven has Mesh, Radio Settings and Radio Pair.
+Advancing again returns to page one.
 The Evergreen theme uses mint highlights, ivory text and a dark pine background.
 An outline marks the selection.
 
@@ -318,14 +320,21 @@ radio compatibility and power use still need hardware checks.
   and bounded presets. Antenna and TX consent expire at reboot. All SX1262
   packet attempts share a 36-second rolling-hour budget, with a durable
   reservation before TX and conservative aging after reset.
+- [Radio Pair](docs/pair.md) provisions two endpoints and up to two Mesh
+  relays over owner-controlled USB. Each board reviews its role and
+  requires local confirmation. Apply only after all boards confirm.
+  Generate new credentials for the entire group with each run. Keep
+  keys out of displays, logs and settings backups. Remove local Chat
+  and Mesh credentials only after on-board confirmation.
 
 ## 5. Power and firmware design
 
 Switch off the backlight after 30 seconds without input. Saver shortens
 that interval to 15 seconds outside Themes. Keep it on while
 Level is open, Focus is running, Motion is tracking, a game is underway
-or Themes or Update has an active transfer or installation review. Start
-a fresh idle interval on completion, always 30 seconds for Themes. The first
+or Themes or Update has an active transfer or installation review. Keep it
+on during a Radio Pair USB session. Start a fresh idle interval on
+completion, always 30 seconds for Themes. The first
 touch or key press after blanking wakes the screen and consumes the entire
 gesture. Measure current draw with the display on and off before setting a
 runtime target. Never enter deep sleep on idle. Require a second action

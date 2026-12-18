@@ -12,9 +12,9 @@ Themes and System. Opening a shortcut starts no radio or transfer.
 
 Tap **Back** to go up one screen or hold KEY2 for 700 ms to return to the launcher.
 By default the display blanks after 30 seconds without touch or key input, except
-in Level or while Focus, Motion, Games, Themes or Update has an active session.
+in Level or while Focus, Motion, Games, Themes, Update or Radio Pair has an active session.
 The first gesture only wakes the display. The table follows the default order
-across seven pages. Try all 26 tools in the offline
+across seven pages. Try all 27 tools in the offline
 [Wolfy Studio preview](tools/theme/index.html). Its controls simulate
 device actions locally.
 
@@ -46,6 +46,7 @@ device actions locally.
 | [LoRa Chat](docs/chat.md) | Memory or SX1262 | Try the local demo or exchange authenticated messages with an owned peer. Transmission is locked by default. |
 | [Mesh](docs/mesh.md) | Memory or SX1262 | Send through a simulated three-node link or relay encrypted phrases between provisioned endpoints. Transmission is locked by default. |
 | [Radio Settings](docs/radio-settings.md) | SX1262 and flash | Select the France EU868 profile, confirm the antenna, configure bounded presets and review shared airtime. |
+| [Radio Pair](docs/pair.md) | USB and Mac | Pair two owned Chat or Mesh endpoints and optional Mesh relays. Confirm on each board or remove pairing from one board. |
 
 The [Thread profile](docs/thread.md) extends Home to one CoAP endpoint
 through an owner-configured Thread Border Router.
@@ -189,6 +190,8 @@ simulated input, animation timing, I²C failures, sensor timeouts, wireless
 shutdown retries, theme transfers and recovery from interrupted writes.
 Run `node --test tools/theme/*.test.js tools/update/*.test.js` for Studio
 and the firmware tools (tested with Node.js 26.14.0).
+Run `python3 -B -m unittest discover -s tools/pair` for the local radio
+pairing tool and simulated USB peers.
 
 ## Compile for the Nesso N1
 

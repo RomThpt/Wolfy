@@ -23,30 +23,11 @@ confirm the antenna and enable TX in [Radio Settings](radio-settings.md)
 on every participant. Mesh uses the [same radio settings as LoRa Chat](chat.md#owned-pair)
 with a fixed 82-byte frame.
 
-Provision the two endpoints with the same pair key and counter records
-described in [LoRa Chat provisioning](chat.md#private-provisioning).
-Mesh and direct Chat share the `wolfy-chat` endpoint counters. Keep the
-pair key on the two endpoints and provision a different, fresh random
-32-byte Mesh key on the endpoints and authorized relays.
-
-Use the owner's private provisioning process to write a 41-byte
-`route` blob in the `wolfy-mesh` NVS namespace on every node. Encode
-the same two endpoint IDs in the same order on every node.
-
-| Offset | Bytes | Contents |
-| --- | --- | --- |
-| 0 | 1 | Role, 1 for endpoint or 2 for relay |
-| 1 | 4 | First endpoint ID, little-endian |
-| 5 | 4 | Second endpoint ID, little-endian |
-| 9 | 32 | Shared Mesh key |
-
-On each relay, provision a 24-byte `seen` blob in the same namespace.
-Its first eight bytes contain the two endpoint IDs in the route order.
-The next two eight-byte little-endian fields hold the last forwarded
-sequence in each direction, first to second and second to first.
-Initialize those fields to zero when provisioning a new pair and
-new keys. If a node loses its state, provision fresh keys and state
-for the group. Keep keys, NVS and device backups private.
+Use [Radio Pair](pair.md) to provision both endpoints and the authorized
+relays in one USB session. Chat and Mesh share the endpoint counters.
+The two endpoints receive the pair key and the separate Mesh group key.
+Relays receive only the group key. Pair the whole group again with fresh
+keys if any node loses state or if you change the membership.
 
 ## Start a session
 
