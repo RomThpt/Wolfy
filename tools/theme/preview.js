@@ -9,8 +9,6 @@ const Preview = (() => {
   const three = [[170, 35, 66, 30], [170, 68, 66, 30], [170, 101, 66, 30]];
   const hid = [[4, 65, 113, 31], [123, 65, 113, 31]];
   const walkie = Array.from({ length: 8 }, (_, i) => [4 + 59 * (i % 4), i < 4 ? 75 : 105, 55, 27]);
-  const walkieShortcuts = [[4, 53, 113, 37], [123, 53, 113, 37], [4, 94, 113, 37], [123, 94, 113, 37]];
-  const walkieDestinations = ["Meshtastic", "LoRa Chat", "Radio Settings"];
   const music = Array.from({ length: 8 }, (_, i) => [4 + 59 * (i % 4), i < 4 ? 34 : 67, 55, 29]);
   const pitches = ["Rest", "C5", "D5", "E5", "F5", "G5", "A5", "B5", "C6"];
 
@@ -56,7 +54,24 @@ const Preview = (() => {
       labels: ["USB", "Remove", "Confirm"] },
     { name: "Meshtastic", buttons: walkie, labels: ["Listen", "More", "Phrase", "Send", "Prev", "Next", "Add A", "Del"] }
   ];
-  const pages = Math.ceil(tools.length / 4);
+  const desktopRects = [[4, 101, 92, 32], [100, 101, 136, 32], [104, 16, 80, 80], [184, 0, 56, 32]];
+  const listRows = [[4, 33, 224, 32], [4, 67, 224, 32], [4, 101, 224, 32]];
+  const demoNames = ["Walkie", "LoRa Chat", "Mesh"];
+  const desktop = ["Menu", "Favorites", "Wolfy", "Battery"];
+  const groups = {
+    Messages: ["Meshtastic", "LoRa Chat", "Mesh"],
+    Radio: ["Radios", "Nearby", "FSK", "LoRaWAN"],
+    Control: ["Remote", "Home", "Media", "Air Mouse"],
+    Tools: ["Level", "Ports", "Sensors", "Scope", "Motion", "Focus"],
+    Play: ["Music", "Games"],
+    Settings: ["Device setup", "Battery", "Wolfy", "Themes", "System", "Library", "Update",
+      "Radio Settings", "Radio Pair", "Developer"]
+  };
+  const setup = Array.from({ length: 6 }, (_, i) => [4 + 119 * (i % 2), 33 + 34 * Math.floor(i / 2), 113, 30]);
+  const favorites = [...grid, [110, 0, 70, 32]];
+  const title = id => tools[id].name === "Walkie" ? "Messages" : tools[id].name;
+  const time = utc => utc < 0 ? "--:--" :
+    [Math.floor(utc / 60), utc % 60].map(n => String(n).padStart(2, "0")).join(":");
   const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ 0123456789.?!";
   const phrases = ["Ready", "On my way", "Wait here", "Meet at base", "OK"];
   const pulseMs = 250, traceWidth = 50;
@@ -74,12 +89,94 @@ const Preview = (() => {
     stats.mean = -Math.round(-stats.sum / stats.count);
   }
 
+  // Track the full path. Crossing another target, reversing or dragging far
+  // enough to swipe cancels the tap, even if the pointer ends where it began.
+  class Touch {
+    constructor(device, { x, y }) {
+      this.device = device;
+      this.origin = device.state;
+      this.target = device.hit(x, y);
+      this.x = this.maxX = x;
+      this.y = this.minY = this.maxY = y;
+      this.horizontal = device.name !== "Desktop" && x < 16;
+      this.vertical = y < 32 || device.list;
+    }
+    move({ x, y }) {
+      if (Math.abs(x - this.x) > 24 || (this.maxY > this.y + 12 && y < this.maxY - 12) ||
+          (this.minY < this.y - 12 && y > this.minY + 12)) this.vertical = false;
+      if (Math.abs(y - this.y) > 24 || x < this.maxX - 12) this.horizontal = false;
+      this.minY = Math.min(this.minY, y);
+      this.maxY = Math.max(this.maxY, y);
+      this.maxX = Math.max(this.maxX, x);
+      if (this.device.hit(x, y) !== this.target || this.maxX - this.x >= 60 || this.maxY - this.minY >= 32)
+        this.target = undefined;
+    }
+    release(point) {
+      this.move(point);
+      if (this.horizontal && this.maxX - this.x >= 60) return "back";
+      if (this.vertical && this.y < 32 && this.maxY - this.y >= 45) return "favorites";
+      if (this.vertical && this.y >= 32) {
+        if (this.y - this.minY >= 32) return "down";
+        if (this.maxY - this.y >= 32) return "up";
+      }
+      return this.target;
+    }
+  }
+
+  function bindKey(button, device, id, hold, press) {
+    let held, delay;
+    function start() {
+      clearTimeout(delay);
+      held = { origin: device.state };
+      delay = setTimeout(() => {
+        held.consumed = true;
+        press(hold, held.origin);
+      }, 700);
+    }
+    function finish() {
+      clearTimeout(delay);
+      if (held && !held.consumed) press(id, held.origin);
+      held = null;
+    }
+    button.onpointerdown = event => {
+      if (!event.button) start();
+    };
+    button.onpointerup = finish;
+    button.onpointerleave = button.onpointercancel = button.onblur = () => {
+      clearTimeout(delay);
+      held = null;
+    };
+    button.oncontextmenu = event => event.preventDefault();
+    button.onkeydown = event => {
+      if (event.key !== " " && event.key !== "Enter") return;
+      event.preventDefault();
+      if (!event.repeat) start();
+    };
+    button.onkeyup = event => {
+      if (event.key !== " " && event.key !== "Enter") return;
+      event.preventDefault();
+      if (held) finish();
+    };
+    // Pointer releases already ran above. Keep synthetic keyboard and
+    // assistive clicks, even without a preceding pointer or key event.
+    button.onclick = event => {
+      if (event.detail === 0) press(id);
+    };
+  }
+
   class Device {
-    tool = 0;
-    open = false;
+    name = "Desktop";
+    parents = [];
+    groups = structuredClone(groups);
     focus = 0;
     active = -1;
-    shortcutParent = null;
+    lastTool = 0;
+    favorites = [2, 6, 7, 8];
+    order = tools.map((_, i) => i);
+    volume = 3;
+    dim = false;
+    saver = false;
+    utc = -1;
     sound = false;
     threshold = -80;
     history = [];
@@ -88,8 +185,31 @@ const Preview = (() => {
     state = {};
     radio = { france: false, sf: 7, slow: false, antenna: false, tx: false };
 
-    get name() { return tools[this.tool].name; }
+    get tool() { return tools.findIndex(tool => tool.name === this.name); }
+    get open() { return this.tool >= 0; }
+    get list() { return this.name === "Menu" || this.name === "Developer" || Object.hasOwn(groups, this.name); }
+    get demo() { return this.parents.at(-1)?.name === "Developer"; }
     get labels() {
+      if (this.name === "Menu") return Object.keys(groups);
+      if (this.name === "Developer") return demoNames.map(name => name + " demo");
+      if (this.list) return this.groups[this.name];
+      if (demoNames.includes(this.name) && this.active < 0)
+        return [this.demo ? "Start demo" : this.name === "Mesh" ? "Ant OK" : "Listen"];
+      switch (this.name) {
+        case "Desktop": return desktop;
+        case "Favorites": return [...this.favorites.map(title), "Setup"];
+        case "Setup": return [this.sound ? ["", "Vol low", "Vol mid", "Vol high"][this.volume] : "Muted",
+          this.dim ? "Dim colors" : "Full colors", this.saver ? "Saver 15s" : "Normal 30s",
+          "Set UTC", "Arrange", "Deep sleep"];
+        case "Arrange": {
+          const { favorite } = this.state;
+          const fixed = !this.neighbor(-1) && !this.neighbor(1);
+          return ["< Tool", "Tool >", fixed ? "Fixed" : "Earlier", fixed ? "Fixed" : "Later",
+            (favorite + 1) + ": " + title(this.favorites[favorite]), "Pin here"];
+        }
+        case "Clock": return ["Hour +", "Minute +", "Cancel", "Set"];
+        case "Sleep": return ["Cancel", "Sleep 60s"];
+      }
       const labels = tools[this.tool].labels.slice();
       const s = this.state, running = this.active >= 0;
       switch (this.name) {
@@ -134,7 +254,6 @@ const Preview = (() => {
           labels[6] = alphabet[s.letter] === " " ? "Space" : "Add " + alphabet[s.letter || 0];
           break;
         case "LoRa Chat": case "Walkie":
-          if (this.name === "Walkie" && !running) return ["Meshtastic", "Private Chat", "Radio Settings", "Local Demo"];
           if (running) labels[0] = "Stop";
           if (running && this.name === "LoRa Chat") labels[1] = "Swap";
           labels[6] = alphabet[s.letter] === " " ? "Space" : "Add " + alphabet[s.letter || 0];
@@ -153,51 +272,128 @@ const Preview = (() => {
       return labels;
     }
 
-    get page() { return Math.floor(this.tool / 4); }
+    get first() {
+      return this.list ? Math.max(0, Math.min(this.focus - 1, this.labels.length - listRows.length)) : 0;
+    }
     get rects() {
-      if (this.open) return this.name === "Walkie" && this.active < 0 ? walkieShortcuts : tools[this.tool].buttons;
-      if (!this.page) return [...rows, [4, 33, 92, 98]];
-      return grid.slice(0, tools.length - this.page * 4);
+      if (this.list) return listRows.slice(0, this.labels.length - this.first);
+      switch (this.name) {
+        case "Desktop": return desktopRects;
+        case "Favorites": return favorites;
+        case "Setup": case "Arrange": return setup;
+        case "Clock": return grid;
+        case "Sleep": return grid.slice(2);
+        case "Walkie": case "Mesh": case "LoRa Chat": if (this.active < 0) return [[4, 85, 232, 46]];
+      }
+      return tools[this.tool].buttons;
+    }
+    get heading() {
+      const s = this.state;
+      if (this.name === "Clock") return s.saved ? "UTC set" : "UTC " + time(s.utc);
+      if (this.name === "Arrange") return (s.slot + 1) + ". " + title(this.order[s.slot]);
+      if (this.name === "Sleep") return "Deep sleep";
+      return this.name;
     }
     get description() {
-      if (!this.open) return "Launcher " + (this.page + 1) + " · " + this.name;
-      return [this.name, this.labels[this.focus]].filter(Boolean).join(" · ");
+      return [this.heading, this.labels[this.focus]].filter(Boolean).join(" · ");
     }
     hit(x, y) {
       function inside([a, b, w, h]) { return x >= a && x < a + w && y >= b && y < b + h; }
-      if (inside(this.open ? [0, 0, 48, 32] : [101, 0, 76, 27])) return this.open ? "back" : "page";
+      if (this.name !== "Desktop" && inside([0, 0, 48, 32])) return "back";
       const i = this.rects.findIndex(inside);
-      if (i !== -1) return this.open ? i : this.page * 4 + i;
+      if (i !== -1) return this.first + i;
+    }
+    show(name, focus = 0) {
+      this.archivePulse();
+      this.name = name;
+      this.focus = focus;
+      this.active = -1;
+      this.state = {};
+    }
+    enter(name) {
+      this.parents.push({ name: this.name, focus: this.focus });
+      if (name === "Device setup") name = "Setup";
+      if (this.name === "Developer") name = demoNames[this.focus];
+      this.show(name, name === "Remote" ? 3 : 0);
+      if (this.open) this.lastTool = this.tool;
+      if (name === "Clock") this.state.utc = Math.max(0, this.utc);
+      if (name === "Arrange") this.state = { slot: this.order.indexOf(this.lastTool), favorite: 0 };
     }
     press(key, origin = this.state) {
-      // A held Stop must not restart a completed session.
+      // A held control must not act on a different screen or restart a finished session.
       if (origin !== this.state) return;
-      if (key === "next") {
-        if (!this.open) this.tool = (this.tool + 1) % tools.length;
-        else if (this.rects.length) this.focus = (this.focus + 1) % this.rects.length;
-      } else if (key === "back") {
-        this.archivePulse();
-        this.open = Boolean(this.shortcutParent);
-        if (this.shortcutParent) {
-          this.tool = this.shortcutParent.tool;
-          this.focus = this.shortcutParent.focus;
-          this.shortcutParent = null;
-        }
-        this.active = -1;
-        this.state = {};
-      } else if (key === "page" && !this.open) {
-        this.tool = (this.page + 1) * 4;
-        if (this.tool >= tools.length) this.tool = 0;
-      } else if (!this.open) {
-        if (key !== "select" && (!Number.isInteger(key) || key < 0 || key >= tools.length)) return;
-        this.tool = key === "select" ? this.tool : key;
-        this.open = true;
-        this.focus = this.tool === 0 ? 3 : 0;
-      } else if (this.rects.length) {
-        if (key !== "select" && (!Number.isInteger(key) || key < 0 || key >= this.rects.length)) return;
-        if (key !== "select") this.focus = key;
-        return this.activate(this.focus);
+      if (key === "desktop" || key === "favorites") {
+        this.parents = [];
+        this.show("Desktop");
+        if (key === "favorites") this.enter("Favorites");
+        return;
       }
+      if (key === "back") {
+        const parent = this.parents.pop();
+        if (parent) this.show(parent.name, parent.focus);
+        return;
+      }
+      const labels = this.labels;
+      if (key === "next") {
+        if (labels.length) this.focus = (this.focus + 1) % labels.length;
+        return;
+      }
+      if (this.list && (key === "up" || key === "down")) {
+        this.focus = Math.max(0, Math.min(labels.length - 1, this.focus + (key === "up" ? -1 : 1)));
+        return;
+      }
+      const i = key === "select" ? this.focus : key;
+      if (!Number.isInteger(i) || i < 0 || i >= labels.length) return;
+      this.focus = i;
+      if (this.open) return this.activate(i);
+      if (this.list || this.name === "Desktop" || this.name === "Favorites") this.enter(labels[i]);
+      else this.configure(i);
+    }
+
+    // Arrange swaps the neighboring tools in a group and their saved slots.
+    neighbor(step) {
+      const id = this.order[this.state.slot];
+      if (id < 4 || tools[id].name === "Walkie") return;
+      const group = Object.values(this.groups).find(list => list.includes(tools[id].name));
+      const from = group.indexOf(tools[id].name), to = from + step;
+      const other = tools.findIndex(tool => tool.name === group[to]);
+      if (other >= 4) return { group, from, to, next: this.order.indexOf(other) };
+    }
+    configure(i) {
+      const s = this.state;
+      if (this.name === "Setup") {
+        if (i === 0) {
+          if (!this.sound) { this.sound = true; this.volume = 1; }
+          else if (this.volume < 3) this.volume++;
+          else this.sound = false;
+        } else if (i === 1) this.dim = !this.dim;
+        else if (i === 2) this.saver = !this.saver;
+        else this.enter(["Clock", "Arrange", "Sleep"][i - 3]);
+      } else if (this.name === "Arrange") {
+        const slot = s.slot, id = this.order[slot];
+        if (i < 2) s.slot = (slot + (i ? 1 : -1) + tools.length) % tools.length;
+        else if (i < 4) {
+          const swap = this.neighbor(i === 2 ? -1 : 1);
+          if (swap) {
+            const { group, from, to, next } = swap;
+            [group[from], group[to]] = [group[to], group[from]];
+            this.order[slot] = this.order[next];
+            this.order[next] = id;
+            s.slot = next;
+          }
+        } else if (i === 4) s.favorite = (s.favorite + 1) % 4;
+        else {
+          const previous = this.favorites.indexOf(id);
+          if (previous >= 0) this.favorites[previous] = this.favorites[s.favorite];
+          this.favorites[s.favorite] = id;
+        }
+      } else if (this.name === "Clock") {
+        s.saved = i === 3;
+        if (i === 0) s.utc = (s.utc + 60) % 1440;
+        else if (i === 1) s.utc = s.utc - s.utc % 60 + (s.utc + 1) % 60;
+        else if (i === 2) this.press("back");
+        else this.utc = s.utc;
+      } else if (this.name === "Sleep") this.press(i ? "desktop" : "back");
     }
 
     archivePulse() {
@@ -221,6 +417,7 @@ const Preview = (() => {
       if (this.name === "Mesh") {
         if (this.active >= 0 && ++this.state.seconds >= 60) {
           this.active = -1;
+          this.focus = 0;
           this.state = { timedOut: true };
         }
         return;
@@ -246,8 +443,8 @@ const Preview = (() => {
       if (this.state.chatRemaining) {
         if (--this.state.chatRemaining === 0) {
           this.active = -1;
+          this.focus = 0;
           this.state = { chatStatus: "Timed out" };
-          if (this.name === "Walkie") this.focus = 3;
         }
         return;
       }
@@ -328,10 +525,10 @@ const Preview = (() => {
         case "Mesh":
           if (i === 0) {
             this.active = -1;
-            this.state = { status: running ? "Stopped" : "Mesh locked" };
-          } else if (i === 1 && !running) {
-            this.active = i;
-            this.state = { seconds: 0, phrase: 0 };
+            if (this.demo && !running) {
+              this.active = 0;
+              this.state = { seconds: 0, phrase: 0 };
+            } else this.state = { status: running ? "Stopped" : "Mesh locked" };
           } else if (running && i === 2) s.phrase = (s.phrase + 1) % phrases.length;
           else if (running && i === 3) s.inbox = phrases[s.phrase];
           break;
@@ -463,24 +660,14 @@ const Preview = (() => {
           break;
         case "LoRa Chat": case "Walkie": {
           const chat = this.name === "LoRa Chat";
-          if (chat && !running && i === 1) {
+          if (chat && !this.demo) {
             this.state = { chatStatus: "Pair unavailable" };
             break;
           }
-          if (!chat && !running && i < walkieDestinations.length) {
-            const tool = tools.findIndex(({ name }) => name === walkieDestinations[i]);
-            if (tool < 0) break;
-            this.shortcutParent = { tool: this.tool, focus: this.focus };
-            this.tool = tool;
-            this.focus = 0;
-            this.state = {};
-            break;
-          }
-          if (i === 0 || !chat && !running && i === 3) {
+          if (i === 0) {
             this.active = running ? -1 : 0;
             this.state = running ? { chatStatus: "Stopped" } :
               { side: 0, inbox: [], draft: phrases[0], letter: 0, phrase: 0, chatRemaining: 60 };
-            if (!chat) this.focus = running ? 3 : 0;
           } else if (running) {
             if (!chat) s.sent = false;
             if (i === 1) {
@@ -524,10 +711,83 @@ const Preview = (() => {
     }
   }
 
-  function render(ctx, device, theme, frame, art) {
-    const { tool, page, open, focus, active, name, labels, state: s } = device;
+  // Match DesktopView.h. The landscape follows the four animation steps,
+  // independent of which custom sprite is assigned to each step.
+  const glyphs = [
+    [0x0fe, 0x101, 0x101, 0x155, 0x101, 0x101, 0x13e, 0x140, 0x180],
+    [0x082, 0x101, 0x129, 0x155, 0x139, 0x111, 0x092, 0x010, 0x038],
+    [0x000, 0x040, 0x1ff, 0x040, 0x000, 0x004, 0x1ff, 0x004, 0x000],
+    [0x00c, 0x019, 0x019, 0x01f, 0x03e, 0x070, 0x0e0, 0x1c0, 0x080],
+    [0x000, 0x0fe, 0x101, 0x145, 0x1e9, 0x141, 0x1bb, 0x0c6, 0x000],
+    [0x038, 0x0ba, 0x1ff, 0x0c6, 0x0c6, 0x0c6, 0x1ff, 0x0ba, 0x038],
+    [0x000, 0x17f, 0x000, 0x000, 0x17f, 0x000, 0x000, 0x17f, 0x000],
+    [0x010, 0x038, 0x038, 0x1ff, 0x0fe, 0x07c, 0x07c, 0x06c, 0x082]
+  ];
+  function icon(rect, x, y, index, ink) {
+    glyphs[index].forEach((bits, row) => {
+      for (let col = 0; col < 9; col++)
+        if (bits & (0x100 >> col)) rect(x + 2 * col, y + 2 * row, 2, 2, ink);
+    });
+  }
+
+  function landscape(rect, palette, step) {
+    const [bg, panel, selected, , , muted, line] = palette;
+    const sun = palette[13], drift = [0, 2, 4, 2][step];
+    for (const x of [26, 72, 131, 197, 217]) {
+      const y = 30 + x % 17;
+      rect(x, y, 2, 2, muted);
+      if (x % 4 === step) {
+        rect(x - 2, y, 6, 2, muted);
+        rect(x, y - 2, 2, 6, muted);
+      }
+    }
+    rect(72, 46, 16, 24, sun);
+    rect(70, 48, 20, 20, sun);
+    rect(68, 50, 24, 16, sun);
+    rect(66, 54, 28, 8, sun);
+    rect(56 + drift, 56, 22, 2, bg);
+    rect(82 + drift, 60, 26, 2, bg);
+    const ridge = [
+      56, 54, 50, 46, 44, 48, 50, 54, 58, 60, 58, 54, 56, 60, 62,
+      64, 64, 66, 66, 68, 68, 66, 64, 60, 58, 60, 60, 62, 58, 54,
+      52, 48, 52, 54, 58, 56, 60, 64, 62, 58, 54, 52, 48, 50, 52,
+      56, 54, 50, 48, 44, 40, 44, 48, 50, 52, 50, 46, 44, 42, 38
+    ];
+    ridge.forEach((y, i) => {
+      rect(i * 4, y, 4, 72 - y, selected);
+      if (y < 50 && i < 20) rect(i * 4, y, 4, 2, line);
+    });
+    rect(0, 72, 240, 24, panel);
+    rect(22, 72, 92, 2, line);
+    rect(67 + drift, 72, 26, 2, sun);
+    rect(72 - drift, 76, 16, 2, sun);
+    rect(74 + drift, 80, 12, 2, sun);
+    rect(76 - drift, 84, 6, 2, sun);
+    rect(26, 76, 34, 2, selected);
+    rect(44 + drift, 82, 16, 2, line);
+    rect(86 + drift, 78, 20, 2, selected);
+    function pine(x, feet, size, ink) {
+      [1, 1, 3, 5, 3, 5, 7, 5, 7, 9, 1, 1].forEach((width, i) =>
+        rect(x - (width >> 1) * size, feet - (12 - i) * size, width * size, size, ink));
+    }
+    for (const x of [10, 22, 36, 44, 52, 108, 186, 194, 212, 224, 232])
+      pine(x, 74, x % 3 === 0 ? 2 : 1, palette[9]);
+    for (const x of [16, 30, 200, 220, 230]) pine(x, 88, x === 16 || x === 220 ? 4 : 2, bg);
+    rect(0, 82, 34, 14, bg);
+    rect(0, 86, 48, 10, bg);
+    rect(0, 90, 62, 6, bg);
+    rect(104, 84, 136, 12, bg);
+    rect(94, 88, 18, 8, bg);
+    rect(84, 92, 14, 4, bg);
+    rect(104, 84, 76, 2, line);
+    rect(94, 88, 14, 2, line);
+  }
+
+  function render(ctx, device, theme, frame, art, step = 0, pose = "Idle") {
+    const { tool, open, focus, active, name, labels, state: s } = device;
     const running = active >= 0;
-    const [bg, panel, selected, accent, text, muted, line, success] = theme.palette.map(hex);
+    const palette = theme.palette.map(hex);
+    const [bg, panel, selected, accent, text, muted, line, success] = palette;
     const luma = theme.palette.map(([r, g, b]) => Math.floor((299 * r + 587 * g + 114 * b) / 1000));
     const good = luma.slice(0, 2).some(v => Math.abs(v - luma[7]) < 55) ? accent : success;
     function rect(x, y, w, h, color, radius = 0) {
@@ -554,7 +814,7 @@ const Preview = (() => {
     function wolf() {
       ctx.drawImage(art[frame], 10, 33);
       ctx.drawImage(art[19], 14, 113);
-      label(open ? "Twist" : "Wolfy", 60, 121, 1, !open && tool === 3 ? text : muted);
+      label("Twist", 60, 121, 1, muted);
     }
     function miniWolf(pose) {
       // Match the board's 2:1 sampling. Thin custom art may miss an entire pass.
@@ -572,19 +832,86 @@ const Preview = (() => {
       }
     }
 
+    function tile([x, y, w, h], chosen) {
+      if (chosen) {
+        rect(x, y, w, h, accent, 8);
+        rect(x + 2, y + 2, w - 4, h - 4, selected, 6);
+      } else rect(x, y, w, h, panel, 8);
+    }
+
     rect(0, 0, 240, 135, bg);
+    if (name === "Desktop") {
+      landscape(rect, palette, step);
+      ctx.drawImage(art[frame], 104, 16);
+      if (focus === 2) {
+        for (const x of [101, 185]) {
+          rect(x, 24, 2, 72, accent);
+          rect(x < 104 ? x : x - 6, 96, 8, 2, accent);
+        }
+      }
+      label(time(device.utc), 40, 16, 2);
+      label("UTC", 86, 19, 1, muted);
+      if (focus === 3) tile(desktopRects[3], true);
+      if (pose === "Charging") {
+        rect(172, 2, 2, 2, good);
+        rect(170, 4, 3, 2, good);
+        rect(168, 6, 4, 2, good);
+        rect(166, 8, 9, 2, good);
+        rect(170, 10, 4, 2, good);
+        rect(169, 12, 3, 2, good);
+        rect(168, 14, 2, 2, good);
+      }
+      desktopRects.slice(0, 2).forEach(([x, y, w, h], i) => {
+        const ink = focus === i ? bg : text;
+        rect(x, y, w, h, focus === i ? accent : panel, 7);
+        icon(rect, x + 10, y + 7, 6 + i, ink);
+        label(labels[i], x + w / 2 + 13, y + h / 2, i ? 1.5 : 2, ink);
+      });
+    }
     label("78%", 197, 16);
     rect(213, 10, 20, 12, text, 2);
     rect(214, 11, 18, 10, bg);
     rect(233, 14, 2, 4, text);
     rect(215, 12, 13, 8, good);
+    if (name === "Desktop") return;
+    label("< Back", 24, 16);
+    if (device.list) {
+      label(name, 116, 16, 2);
+      const first = device.first, count = labels.length;
+      device.rects.forEach(([x, y, w, h], row) => {
+        const i = first + row, chosen = i === focus;
+        const ink = chosen ? bg : text;
+        rect(x, y, w, h, chosen ? accent : panel, 7);
+        const route = name === "Developer" ? demoNames[i] : labels[i] === "Developer" ? "Walkie" : labels[i];
+        const id = tools.findIndex(tool => tool.name === route);
+        if (name === "Menu") icon(rect, x + 10, y + 7, i, chosen ? ink : accent);
+        else if (id >= 0 && id < 8) {
+          if (chosen) rect(x + 7, y + 4, 24, 24, panel, 4);
+          ctx.drawImage(art[16 + id], x + 11, y + 8);
+        } else if (id >= 8) {
+          for (const dx of [12, 20]) for (const dy of [9, 17]) rect(x + dx, y + dy, 6, 6, chosen ? ink : accent);
+        }
+        const left = name === "Menu" || id >= 0 ? 38 : 10;
+        const size = labels[i].length * 12 <= w - left - 24 ? 2 : 1.5;
+        label(labels[i], x + left + labels[i].length * 3 * size, y + 16, size, ink);
+        if (chosen) label(">", x + w - 13, y + 16, 2, ink);
+      });
+      if (count > listRows.length) {
+        const height = Math.floor(96 * listRows.length / count);
+        const offset = Math.floor(first * (96 - height) / (count - listRows.length));
+        rect(233, 35, 3, 96, selected);
+        rect(233, 35 + offset, 3, height, accent);
+      }
+      return;
+    }
     if (!open) {
-      label("WOLFY", 44, 14, 2.5, accent);
-      rect(101, 2, 76, 23, selected, 6);
-      label((page + 1) + "/" + pages + " >", 139, 14, 1.5, accent);
-      rect(4, 27, 232, 1, accent);
+      if (name === "Favorites") label(device.heading, 79, 16, 1);
+      else label(device.heading, 116, 16, device.heading.length <= 14 ? 1.5 : 1);
+      if (name === "Sleep") {
+        label("Auto restart in 60 s", 120, 45, 1.5);
+        label("Keys and touch will be off", 120, 69, 1, muted);
+      }
     } else {
-      label("< Back", 24, 16);
       if (name === "Wolfy") {
         label("Wolfy   Lv 2  35 XP", 116, 8, 1, accent);
         label("Happy  3/9 badges", 116, 24, 1, muted);
@@ -593,20 +920,12 @@ const Preview = (() => {
       else if (tool !== 0) label(name, 116, 16, name.length > 10 ? 1.5 : 2);
     }
     device.rects.forEach(([x, y, w, h], i) => {
-      const index = page * 4 + i;
-      const chosen = open ? focus === i : tool === index;
-      if (chosen) {
-        rect(x, y, w, h, accent, 8);
-        rect(x + 2, y + 2, w - 4, h - 4, selected, 6);
-      } else if (open || index !== 3) rect(x, y, w, h, panel, 8);
+      const chosen = focus === i;
+      tile(device.rects[i], chosen);
       const cx = x + w / 2, cy = y + h / 2;
       if (!open) {
-        if (index === 3) return wolf();
-        if (index < 8) ctx.drawImage(art[16 + index], x + 10, cy - 8);
-        const offset = index >= 8 ? 0 : page ? 32 : 36;
-        const width = page ? (index >= 8 ? w : 72) : tools[index].name.length * 12;
-        label(tools[index].name, x + offset + width / 2, cy, tools[index].name.length > 12 ? 1 : tools[index].name.length > 8 ? 1.5 : 2,
-          chosen ? accent : text, width);
+        const disabled = name === "Arrange" && (i === 2 || i === 3) && !device.neighbor(i === 2 ? -1 : 1);
+        label(labels[i], cx, cy, labels[i].length * 9 <= w - 6 ? 1.5 : 1, disabled ? muted : text);
       } else if (name === "Remote" && i === 4) {
         label(labels[i], cx, 8, 1, accent);
         label("No remote configured", cx, 24);
@@ -638,10 +957,9 @@ const Preview = (() => {
           (name === "LoRa Chat" && i > 1 && !running) ||
           (name === "Update" && i === 1 && !running) ||
           (name === "Library" && (i < 2 ? running : i === 3 && !running));
-        const small = (name === "Walkie" && !running && i === 2) ||
-          ((name === "Walkie" && running || name === "LoRa Chat") && value.length > 5) ||
+        const small = ((name === "Walkie" && running || name === "LoRa Chat") && value.length > 5) ||
           name === "Meshtastic" || (name === "Radio Settings" && i < 3) || (name === "Library" && i < 2);
-        const size = small ? 1 :
+        const size = !running && demoNames.includes(name) ? 2 : name === "Mesh" ? 1.25 : small ? 1 :
           value === "802.15.4" ? 1.25 : value === "Beacon" || tool >= 7 ? 1.5 : 2;
         label(value, cx, cy, size, disabled ? muted : tool === 3 && chosen ? accent : text, w - 8);
       }
@@ -663,7 +981,7 @@ const Preview = (() => {
     }
     if (name === "Music") {
       label(device.bpm + " BPM", 150, 108, 1.5);
-      label(device.sound ? "High" : "Muted", 150, 123, 1.25, device.sound ? muted : accent);
+      label(device.sound ? ["", "Low", "Mid", "High"][device.volume] : "Muted", 150, 123, 1.25, device.sound ? muted : accent);
     }
     if (tool === 3) wolf();
     if (tool === 1) label("Sensor unavailable", 85, 83, 1.5);
@@ -754,7 +1072,7 @@ const Preview = (() => {
       label(lines[2], 85, 113, 1, tool === 5 ? muted : accent);
     }
     if (tool === 8) {
-      const values = ["160 KiB", "16384 KiB", "32.0 C", "0d 00:01:30", "Unset", "Off"];
+      const values = ["160 KiB", "16384 KiB", "32.0 C", "0d 00:01:30", device.utc < 0 ? "Unset" : time(device.utc), "Off"];
       ["Free RAM", "Flash", "Chip temp", "Uptime", "Time UTC", "Radio"].forEach((name, i) => {
         const x = 4 + i % 2 * 119, y = 33 + Math.floor(i / 2) * 34;
         rect(x, y, 113, 30, panel, 5);
@@ -842,10 +1160,13 @@ const Preview = (() => {
         label(s.inbox[s.side] || "-", 133, 52, chat ? 1 : 1.5);
         label("Out", 17, 66, 1, muted);
         label(s.draft || "-", 133, 66, chat ? 1 : 1.5);
-      } else if (chat) {
+      } else if (chat && !device.demo) {
         label(s.chatStatus || "Attach LoRa antenna", 120, 43, 1.5, accent);
         label("LoRa TX locked", 120, 63, 1.5);
-      } else if (s.chatStatus) label(s.chatStatus, 120, 42, 1.5, accent);
+      } else {
+        label(chat ? s.chatStatus || "Local demo" : "Local demo", 120, 44, chat ? 1.5 : 2, accent);
+        label(chat ? "Radio off" : s.chatStatus || "Radio off", 120, chat ? 63 : 67, 1.5);
+      }
     }
     if (name === "Meshtastic") {
       if (running) {
@@ -873,9 +1194,9 @@ const Preview = (() => {
     if (name === "Mesh") {
       const status = s.inbox ? "Demo: A > relay > B" : running ? "Demo ready" :
         s.timedOut ? "Timed out" : s.status || "Confirm antenna";
-      label(status, 120, 43, 1.5, accent);
-      label(running ? s.inbox || "Radio off" : "Owned nodes only", 120, 63, 1, muted);
-      label(running ? phrases[s.phrase] : "2 relays max", 120, 84, 1.5);
+      label(!running && device.demo && !s.timedOut && !s.status ? "Local demo" : status, 120, 43, 1.5, accent);
+      label(running ? s.inbox || "Radio off" : device.demo ? "Radio off" : "Owned nodes only", 120, 63, 1, muted);
+      if (running) label(phrases[s.phrase], 120, 84, 1.5);
     }
     if (name === "FSK") {
       label(running ? "Demo RX  TX locked" : "Attach antenna  TX locked", 120, 41, 1, accent);
@@ -889,7 +1210,7 @@ const Preview = (() => {
       label(running ? "Demo: verified v2" : s.done ? "Simulation complete" : "Signed firmware only", 120, 70, 1.5, accent);
     }
   }
-  return { Device, render, pulseMs, toolCount: tools.length };
+  return { Device, Touch, bindKey, render, pulseMs, toolCount: tools.length };
 })();
 
 if (typeof module !== "undefined") module.exports = Preview;

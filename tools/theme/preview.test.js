@@ -13,8 +13,53 @@ const art = Array.from({ length: 24 }, (_, i) => i);
 const names = ["Remote", "Level", "Battery", "Wolfy", "Ports", "Nearby", "Radios", "Themes",
   "System", "Focus", "Motion", "Games", "Scope", "Sensors", "Air Mouse", "Media", "Walkie",
   "Library", "Update", "Music", "FSK", "Home", "LoRaWAN", "LoRa Chat", "Mesh", "Radio Settings", "Radio Pair", "Meshtastic"];
-const counts = [5, 2, 0, 3, 4, 3, 4, 3, 0, 5, 2, 3, 3, 3, 3, 4, 4, 4, 2, 11, 6, 3, 3, 8, 4, 5, 3, 8];
-const pages = Math.ceil(names.length / 4);
+const counts = [5, 2, 0, 3, 4, 3, 4, 3, 0, 5, 2, 3, 3, 3, 3, 4, 1, 4, 2, 11, 6, 3, 3, 1, 1, 5, 3, 8];
+const groups = {
+  Messages: ["Meshtastic", "LoRa Chat", "Mesh"],
+  Radio: ["Radios", "Nearby", "FSK", "LoRaWAN"],
+  Control: ["Remote", "Home", "Media", "Air Mouse"],
+  Tools: ["Level", "Ports", "Sensors", "Scope", "Motion", "Focus"],
+  Play: ["Music", "Games"],
+  Settings: ["Device setup", "Battery", "Wolfy", "Themes", "System", "Library", "Update",
+    "Radio Settings", "Radio Pair", "Developer"]
+};
+
+function gesture(d, ...points) {
+  const [start, ...rest] = points.map(([x, y]) => ({ x, y }));
+  const touch = new Preview.Touch(d, start);
+  for (const point of rest) touch.move(point);
+  d.press(touch.release(rest.at(-1) || start), touch.origin);
+}
+
+function choose(d, item, touch) {
+  const i = d.labels.indexOf(item);
+  assert.notEqual(i, -1, d.name + " missing " + item);
+  if (touch) {
+    for (let n = 0; n < i && i >= d.first + d.rects.length; n++)
+      gesture(d, [120, 110], [120, 55]);
+    const [x, y, w, h] = d.rects[i - d.first];
+    gesture(d, [x + w - 1, y + h - 1]);
+  } else {
+    for (let n = 0; n < i; n++) d.press("next");
+    assert.equal(d.focus, i);
+    d.press("select");
+  }
+}
+
+function openTool(d, name, touch = false, demo = name === "Walkie") {
+  d.press("desktop");
+  choose(d, "Menu", touch);
+  assert.deepEqual(d.labels, Object.keys(groups));
+  const target = demo ? "Developer" : name;
+  const group = Object.keys(groups).find(key => groups[key].includes(target));
+  choose(d, group, touch);
+  assert.deepEqual(d.labels, groups[group]);
+  choose(d, target, touch);
+  if (demo) choose(d, name + " demo", touch);
+  assert.equal(d.name, name);
+  assert.equal(d.tickMs, 0);
+  assert.equal(d.active, -1);
+}
 
 function render(device, selected = theme) {
   const labels = [], icons = [], outlines = [], bars = [], ears = [];
@@ -44,51 +89,70 @@ function render(device, selected = theme) {
     }
   };
   Preview.render(ctx, device, selected, 15, art);
-  const target = device.rects[device.open ? device.focus : device.tool % 4];
-  assert.deepEqual(outlines, target ? [target] : []);
-  assert.ok(device.open || labels.includes((device.page + 1) + "/" + pages + " >"));
+  const target = device.rects[device.focus - device.first];
+  const outlined = !device.list && (device.name !== "Desktop" || device.focus === 3);
+  assert.deepEqual(outlines, outlined && target ? [target] : []);
+  if (device.list) {
+    assert.ok(labels.includes(device.labels[device.focus]));
+    assert.ok(labels.includes(">"));
+  }
   return { labels, icons, bars, ears };
 }
 
-test("all pages use default order, preserve WFY1 art and ignore empty cells", () => {
+test("desktop and all six lists use the themed sprite and eight stable WFY1 icons", () => {
   const d = new Preview.Device();
   assert.equal(Preview.toolCount, names.length);
-  for (let page = 0; page < pages; page++) {
-    assert.equal(d.page, page);
+  assert.deepEqual(d.labels, ["Menu", "Favorites", "Wolfy", "Battery"]);
+  for (let i = 0; i < 4; i++) {
+    assert.equal(d.focus, i);
     const { labels, icons } = render(d);
-    const entries = names.slice(page * 4, page * 4 + 4);
-    assert.deepEqual(labels.slice(-entries.length), entries);
-    assert.deepEqual(icons, [[16, 17, 18, 15, 19], [20, 21, 22, 23]][page] || []);
-    assert.equal(d.rects.length, entries.length);
-    for (let i = entries.length; i < 4; i++) {
-      const left = 4 + i % 2 * 119, top = i < 2 ? 35 : 85;
-      for (const [x, y] of [[left, top], [left + 112, top + 45]]) {
-        assert.equal(d.hit(x, y), undefined);
-        d.press(d.hit(x, y));
-        assert.equal(d.open, false);
-        assert.equal(d.tool, page * 4);
-      }
-    }
-    d.press(d.hit(176, 26));
+    assert.deepEqual(icons, [15]);
+    for (const text of ["Menu", "Favorites", "--:--", "UTC", "78%"]) assert.ok(labels.includes(text));
+    d.press("next");
   }
-  assert.equal(d.tool, 0);
+  d.press("select");
+  const drawn = new Set();
+  for (const [group, entries] of Object.entries(groups)) {
+    assert.equal(d.labels[d.focus], group);
+    render(d);
+    d.press("select");
+    assert.deepEqual(d.labels, entries);
+    for (let i = 0; i < entries.length; i++) {
+      const first = Math.max(0, Math.min(i - 1, entries.length - 3));
+      assert.equal(d.first, first);
+      const visible = entries.slice(first, first + 3);
+      const { labels, icons } = render(d);
+      assert.deepEqual(labels.filter(label => entries.includes(label)), visible);
+      assert.deepEqual(icons, visible.map(name => names.indexOf(name)).filter(id => id >= 0 && id < 8).map(id => 16 + id));
+      icons.forEach(id => drawn.add(id));
+      d.rects.forEach(([x, y, w, h], row) => {
+        assert.equal(d.hit(x, y), first + row);
+        assert.equal(d.hit(x + w - 1, y + h - 1), first + row);
+        assert.equal(d.hit(x + w, y + h), undefined);
+      });
+      if (group === "Play") assert.equal(d.hit(90, 110), undefined);
+      d.press("next");
+    }
+    assert.equal(d.focus, 0);
+    d.press("back");
+    d.press("next");
+  }
+  assert.deepEqual([...drawn].sort(), [16, 17, 18, 19, 20, 21, 22, 23]);
 });
 
-test("keys and touch reach every control, preserve focus and clear examples on exit", () => {
+test("touch and keys reach each tool idle, preserve focus and clear examples on exit", () => {
   const d = new Preview.Device();
-  for (const [tool, name] of names.entries()) {
-    assert.equal(d.name, name);
-    const [x, y, w, h] = d.rects[tool % 4];
-    d.press(d.hit(x + w - 1, y + h - 1));
+  for (const touch of [false, true]) for (const [tool, name] of names.entries()) {
+    openTool(d, name, touch);
     assert.equal(d.tool, tool);
     assert.ok(d.open && d.description.startsWith(name));
     assert.equal(d.rects.length, counts[tool]);
     assert.equal(d.focus, tool === 0 ? 3 : 0);
+    assert.deepEqual(d.state, {});
     render(d);
     const start = d.focus;
     for (let i = 0; i < d.rects.length; i++) {
-      const current = (start + i) % counts[tool];
-      assert.equal(d.focus, current);
+      assert.equal(d.focus, (start + i) % counts[tool]);
       d.press("next");
     }
     assert.equal(d.focus, start);
@@ -97,22 +161,142 @@ test("keys and touch reach every control, preserve focus and clear examples on e
       assert.equal(d.hit(a + width - 1, b + height - 1), i);
       assert.notEqual(d.hit(a + width, b + height), i);
       d.press(d.hit(a, b));
-      if (name === "Walkie" && d.name !== name) d.press("back");
-      assert.equal(d.focus, name === "Walkie" && i === 3 ? 0 : i);
+      assert.equal(d.focus, i);
       render(d);
     });
-    d.press(d.hit(47, 31));
+    gesture(d, [47, 31]);
     assert.ok(!d.open && d.active === -1);
     assert.deepEqual(d.state, {});
-    assert.equal(d.tool, tool);
-    d.press("next");
+    assert.equal(d.labels[d.focus], name === "Walkie" ? "Walkie demo" : name);
+    d.press("back");
+    if (name === "Walkie") d.press("back");
+    assert.equal(d.name, "Menu");
+    assert.ok(groups[d.labels[d.focus]].includes(name === "Walkie" ? "Developer" : name));
+    d.press("back");
+    assert.equal(d.description, "Desktop · Menu");
   }
-  assert.equal(d.tool, 0);
+});
+
+test("touch gestures consume their release, clamp, cancel on reversal and respect stale targets", () => {
+  const d = new Preview.Device();
+  const held = d.state;
+  gesture(d, [12, 118]);
+  d.press("select", held);
+  assert.equal(d.description, "Menu · Messages");
+  gesture(d, [100, 50], [100, 82]);
+  assert.equal(d.focus, 0);
+  gesture(d, [100, 100], [100, 68]);
+  assert.equal(d.focus, 1);
+  gesture(d, [100, 100], [100, 55], [100, 69]);
+  gesture(d, [100, 100], [125, 68]);
+  gesture(d, [100, 78], [100, 112], [100, 78]);
+  assert.equal(d.description, "Menu · Radio");
+  for (let i = 0; i < 8; ++i) gesture(d, [120, 125], [120, 20]);
+  assert.equal(d.description, "Menu · Settings");
+  gesture(d, [110, 110]);
+  gesture(d, [12, 48], [95, 48]);
+  assert.equal(d.description, "Menu · Settings");
+  gesture(d, [12, 48], [95, 48], [80, 48]);
+  assert.equal(d.description, "Menu · Settings");
+  gesture(d, [23, 10], [23, 55]);
+  assert.equal(d.description, "Favorites · Battery");
+  gesture(d, [16, 94], [76, 94]);
+  assert.equal(d.description, "Favorites · Battery");
+  gesture(d, [15, 94], [75, 94]);
+  assert.equal(d.description, "Desktop · Menu");
+  gesture(d, [210, 8]);
+  assert.equal(d.name, "Battery");
+  gesture(d, [16, 8]);
+  assert.equal(d.description, "Desktop · Battery");
+  gesture(d, [140, 50]);
+  assert.equal(d.name, "Wolfy");
+  d.press("back");
+  assert.equal(d.description, "Desktop · Wolfy");
+});
+
+test("pointer and keyboard holds consume the following release and click", t => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const d = new Preview.Device(), next = {}, select = {};
+  Preview.bindKey(next, d, "next", "favorites", d.press.bind(d));
+  Preview.bindKey(select, d, "select", "desktop", d.press.bind(d));
+  function tap(button, duration) {
+    button.onpointerdown({ button: 0 });
+    t.mock.timers.tick(duration);
+    button.onpointerup();
+    button.onpointerleave();
+    button.onclick({ detail: 1 });
+  }
+  tap(next, 700);
+  assert.equal(d.description, "Favorites · Battery");
+  tap(select, 700);
+  assert.equal(d.description, "Desktop · Menu");
+  tap(select, 699);
+  assert.equal(d.description, "Menu · Messages");
+  const event = { key: "Enter", preventDefault() {} };
+  select.onkeydown(event);
+  t.mock.timers.tick(700);
+  select.onkeyup(event);
+  assert.equal(d.description, "Desktop · Menu");
+  next.onpointerdown({ button: 0 });
+  next.onpointercancel();
+  t.mock.timers.tick(700);
+  assert.equal(d.description, "Desktop · Menu");
+  select.onclick({ detail: 0 });
+  assert.equal(d.description, "Menu · Messages");
+});
+
+test("Favorites, setup, clock, pinning and sorting stay local to the preview", () => {
+  const d = new Preview.Device();
+  gesture(d, [116, 121]);
+  assert.deepEqual(d.labels, ["Battery", "Radios", "Themes", "System", "Setup"]);
+  render(d);
+  for (const [i, name] of d.labels.entries()) {
+    d.press(i);
+    assert.equal(d.name, name);
+    assert.equal(d.active, -1);
+    d.press("back");
+    assert.equal(d.focus, i);
+  }
+  d.press("back");
+  assert.equal(d.description, "Desktop · Favorites");
+  openTool(d, "Radios");
+  d.press("select");
+  assert.equal(d.tickMs, 250);
+  d.press("favorites");
+  assert.equal(d.tickMs, 0);
+  gesture(d, [132, 10]);
+  assert.equal(d.name, "Setup");
+  d.press(3);
+  d.press(0);
+  d.press(1);
+  assert.ok(render(d).labels.includes("UTC 01:01"));
+  d.press(3);
+  assert.equal(d.heading, "UTC set");
+  d.press("back");
+  d.press(4);
+  assert.ok(render(d).labels.includes("7. Radios"));
+  d.press(3);
+  d.press(5);
+  d.press("back");
+  d.press("back");
+  assert.deepEqual(d.labels, ["Radios", "Battery", "Themes", "System", "Setup"]);
+  d.press("desktop");
+  assert.ok(render(d).labels.includes("01:01"));
+  d.press("select");
+  d.press(1);
+  assert.deepEqual(d.labels, ["Nearby", "Radios", "FSK", "LoRaWAN"]);
+  d.press("back");
+  d.press(5);
+  d.press(0);
+  assert.equal(d.name, "Setup");
+  d.press("back");
+  assert.equal(d.description, "Settings · Device setup");
+  assert.deepEqual(new Preview.Device().favorites, [2, 6, 7, 8]);
 });
 
 test("Home requires a fresh simulated reading, supports Cancel and clears on Back", () => {
   const d = new Preview.Device();
-  d.press(21);
+  openTool(d, "Home");
   assert.equal(d.name, "Home");
   d.press(1);
   assert.equal(d.active, -1);
@@ -138,13 +322,14 @@ test("Home requires a fresh simulated reading, supports Cancel and clears on Bac
 
 test("Mesh simulates a three-node hop, keeps live mode locked and clears on timeout", () => {
   const d = new Preview.Device();
-  d.press(24);
+  openTool(d, "Mesh");
   assert.equal(d.name, "Mesh");
   d.press(0);
   assert.ok(render(d).labels.includes("Mesh locked"));
   d.press(3);
   assert.equal(d.tickMs, 0);
-  d.press(1);
+  openTool(d, "Mesh", false, true);
+  d.press(0);
   assert.ok(render(d).labels.includes("Radio off"));
   d.press(2);
   d.press(3);
@@ -153,7 +338,7 @@ test("Mesh simulates a three-node hop, keeps live mode locked and clears on time
   for (let i = 0; i < 60; i++) d.tick();
   assert.ok(render(d).labels.includes("Timed out"));
   assert.equal(d.state.inbox, undefined);
-  d.press(1);
+  d.press(0);
   d.press("back");
   assert.equal(d.tickMs, 0);
   assert.deepEqual(d.state, {});
@@ -161,7 +346,7 @@ test("Mesh simulates a three-node hop, keeps live mode locked and clears on time
 
 test("Music edits eight beats, keeps the draft on Back and stops after one pass", () => {
   const d = new Preview.Device();
-  d.press(19);
+  openTool(d, "Music");
   assert.equal(d.name, "Music");
   assert.ok(render(d).labels.includes("Muted"));
   d.press(8);
@@ -202,7 +387,7 @@ test("Music edits eight beats, keeps the draft on Back and stops after one pass"
 
 test("Remote switches TV and AC layouts with the title tile", () => {
   const d = new Preview.Device();
-  d.press(0);
+  openTool(d, "Remote");
   assert.ok(render(d).labels.includes("TV > AC"));
   d.press(d.hit(116, 16));
   assert.deepEqual(d.labels, ["Off", "Fan only", "Cool 22 C", "Cool 24 C", "AC > TV"]);
@@ -213,7 +398,7 @@ test("Remote switches TV and AC layouts with the title tile", () => {
 
 test("Nearby simulates Find without a connection and drops the stale Stop", () => {
   const d = new Preview.Device();
-  d.press(names.indexOf("Nearby"));
+  openTool(d, "Nearby");
   d.press(0);
   const held = d.state;
   assert.ok(render(d).labels.includes("Simulation only"));
@@ -228,7 +413,7 @@ test("Nearby simulates Find without a connection and drops the stale Stop", () =
 
 test("Nearby simulates a temporary nonconnecting beacon and consumes a held Stop", () => {
   const d = new Preview.Device();
-  d.press(names.indexOf("Nearby"));
+  openTool(d, "Nearby");
   assert.equal(d.tickMs, 0);
   assert.ok(render(d).labels.includes("Beacon"));
   d.press(d.hit(180, 80));
@@ -258,7 +443,7 @@ test("Radio Pulse scrolls 50 samples and reacts to distinct peaks using the sele
     palette: theme.palette.with(3, [249, 160, 112]).with(7, [136, 232, 224]),
     sequences: theme.sequences.with(0, [6]).with(7, [11])
   };
-  d.press(names.indexOf("Radios"));
+  openTool(d, "Radios");
   assert.ok(render(d).labels.includes("LoRa needs antenna"));
   d.press(d.hit(170, 35));
   assert.ok(render(d).labels.includes("Mean"));
@@ -295,7 +480,7 @@ test("Radio Pulse scrolls 50 samples and reacts to distinct peaks using the sele
 
 test("Radio Pulse keeps thin custom sprites visible on every pixel alignment", () => {
   const d = new Preview.Device();
-  d.press(names.indexOf("Radios"));
+  openTool(d, "Radios");
   d.press(0);
   for (const [x, y] of [[1, 1], [0, 1], [1, 0], [0, 0]]) {
     const frame = new Uint8ClampedArray(80 * 80 * 4);
@@ -306,7 +491,7 @@ test("Radio Pulse keeps thin custom sprites visible on every pixel alignment", (
 
 test("Stop, mode switches, Back and the one-minute limit clear Radio Pulse", () => {
   const d = new Preview.Device();
-  d.press(names.indexOf("Radios"));
+  openTool(d, "Radios");
   for (const action of ["select", 1, "back", "timeout"]) {
     d.press(0);
     assert.deepEqual(d.state.pulse.peaks, []);
@@ -340,7 +525,7 @@ test("Stop, mode switches, Back and the one-minute limit clear Radio Pulse", () 
 
 test("LoRa threshold and five summaries survive Back with no radio restart", () => {
   const d = new Preview.Device();
-  d.press(names.indexOf("Radios"));
+  openTool(d, "Radios");
   d.press(0);
   for (let i = 1; i < 5; i++) d.tick();
   assert.ok(render(d).labels.includes("HIGH"));
@@ -370,7 +555,7 @@ test("LoRa threshold and five summaries survive Back with no radio restart", () 
 
 test("energy cycles 16 independent channels, waits for samples and stops on time", () => {
   const d = new Preview.Device();
-  d.press(names.indexOf("Radios"));
+  openTool(d, "Radios");
   d.press(1);
   assert.equal(d.tickMs, 250);
   const energy = d.state.energy;
@@ -406,7 +591,7 @@ test("representative examples use the firmware control positions and local state
   const d = new Preview.Device();
   function open(name) {
     d.press("back");
-    d.press(names.indexOf(name));
+    openTool(d, name);
     assert.equal(d.active, -1);
   }
   function tap(x, y, expected) {
@@ -455,7 +640,7 @@ test("representative examples use the firmware control positions and local state
   tap(70, 80, "On my way");
   tap(70, 110, "Add B");
   tap(130, 110, "ReadyB");
-  tap(10, 78, "Local Demo");
+  tap(10, 78, "Local demo");
   open("LoRaWAN");
   tap(190, 110, "Confirm antenna");
   tap(190, 50, "Antenna OK");
@@ -483,11 +668,12 @@ test("representative examples use the firmware control positions and local state
 
 test("LoRa Chat simulates a two-way demo and expires without starting a radio", () => {
   const d = new Preview.Device();
-  d.press(names.indexOf("LoRa Chat"));
+  openTool(d, "LoRa Chat");
   assert.ok(render(d).labels.includes("LoRa TX locked"));
-  d.press(1);
+  d.press(0);
   assert.equal(d.active, -1);
   assert.ok(render(d).labels.includes("Pair unavailable"));
+  openTool(d, "LoRa Chat", false, true);
   d.press(0);
   d.press(3);
   d.press(1);
@@ -514,7 +700,7 @@ test("LoRa Chat simulates a two-way demo and expires without starting a radio", 
 
 test("Radio Settings requires region, antenna and explicit TX enable in order", () => {
   const d = new Preview.Device();
-  d.press(names.indexOf("Radio Settings"));
+  openTool(d, "Radio Settings");
   assert.ok(render(d).labels.includes("TX left 36000 / 36000 ms"));
   d.press(4);
   d.press(3);
@@ -539,7 +725,7 @@ test("Radio Settings requires region, antenna and explicit TX enable in order", 
 
 test("Radio Pair simulates review, cancellation and removal without USB", () => {
   const d = new Preview.Device();
-  d.press(names.indexOf("Radio Pair"));
+  openTool(d, "Radio Pair");
   d.press(2);
   assert.ok(render(d).labels.includes("Pair two owned boards via Mac"));
   d.press(0);
@@ -557,7 +743,7 @@ test("Radio Pair simulates review, cancellation and removal without USB", () => 
 
 test("Meshtastic preview composes and exchanges public text locally", () => {
   const d = new Preview.Device();
-  d.press(names.indexOf("Meshtastic"));
+  openTool(d, "Meshtastic");
   assert.ok(render(d).labels.includes("Public text  EU868 LongFast"));
   d.press(3);
   assert.equal(d.active, -1);
@@ -580,43 +766,45 @@ test("Meshtastic preview composes and exchanges public text locally", () => {
   assert.equal(d.active, -1);
 });
 
-test("Walkie opens destinations idle, returns to its selection and keeps the demo available", () => {
+test("Developer demos require Start, return to their own entry and ignore stale Stop", () => {
   const d = new Preview.Device();
-  d.press(names.indexOf("Walkie"));
-  assert.deepEqual(d.labels, ["Meshtastic", "Private Chat", "Radio Settings", "Local Demo"]);
+  for (const name of ["Walkie", "LoRa Chat", "Mesh"]) {
+    openTool(d, name, true, true);
+    assert.deepEqual(d.labels, ["Start demo"]);
+    gesture(d, [10, 98]);
+    assert.equal(d.tickMs, 1000);
+    d.press("next");
+    const held = d.state;
+    for (let i = 0; i < 60; ++i) d.tick();
+    assert.equal(d.focus, 0);
+    d.press("select", held);
+    assert.equal(d.tickMs, 0);
+    assert.ok(render(d).labels.includes("Timed out"));
+    d.press("select");
+    assert.equal(d.labels[0], "Stop");
+    d.press("back");
+    assert.equal(d.description, "Developer · " + name + " demo");
+    d.press("back");
+    assert.equal(d.description, "Settings · Developer");
+  }
+});
+
+test("pinning the original Walkie ID opens Messages without starting a demo", () => {
+  const d = new Preview.Device();
+  openTool(d, "Walkie");
+  d.press("favorites");
+  d.press(4);
+  d.press(4);
+  assert.ok(render(d).labels.includes("17. Messages"));
+  d.press(5);
+  d.press("favorites");
+  assert.equal(d.labels[0], "Messages");
+  d.press("select");
+  assert.deepEqual(d.labels, groups.Messages);
   d.press("select");
   assert.equal(d.name, "Meshtastic");
-  assert.equal(d.active, -1);
   assert.equal(d.tickMs, 0);
   d.press("back");
-  assert.equal(d.name, "Walkie");
-  assert.equal(d.focus, 0);
-  d.press("next");
-  d.press("select");
-  assert.equal(d.name, "LoRa Chat");
-  assert.equal(d.tickMs, 0);
   d.press("back");
-  assert.equal(d.name, "Walkie");
-  assert.equal(d.focus, 1);
-  d.press(d.hit(25, 115));
-  assert.equal(d.name, "Radio Settings");
-  assert.equal(d.tickMs, 0);
-  assert.ok(!d.radio.france && !d.radio.tx);
-  d.press("back");
-  d.press("next");
-  d.press("select");
-  assert.equal(d.name, "Walkie");
-  assert.equal(d.focus, 0);
-  assert.equal(d.rects.length, 8);
-  assert.ok(render(d).labels.includes("Ready"));
-  const held = d.state;
-  for (let i = 0; i < 60; ++i) d.tick();
-  assert.equal(d.focus, 3);
-  d.press("select", held);
-  assert.equal(d.tickMs, 0);
-  assert.ok(render(d).labels.includes("Timed out"));
-  d.press("select");
-  assert.ok(render(d).labels.includes("Ready"));
-  d.press("back");
-  assert.ok(!d.open && d.name === "Walkie");
+  assert.equal(d.description, "Favorites · Messages");
 });

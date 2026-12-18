@@ -53,8 +53,9 @@ canvas, progress { width: 100%; vertical-align: middle; image-rendering: pixelat
 #palette [aria-pressed=true] { outline: 2px solid white; outline-offset: 1px }
 #color { flex: none; width: 3rem; padding: .1rem }
 .bezel { background: #060a09; padding: .7rem; border: 1px solid #47544f; border-radius: 1rem; margin-bottom: .8rem }
-#screen { cursor: pointer; touch-action: manipulation }
-.controls button { flex: auto }
+#screen { cursor: pointer; touch-action: none }
+#screen.dim { filter: brightness(.5) }
+.controls button { touch-action: none; user-select: none; -webkit-touch-callout: none; flex: auto }
 #view { color: var(--mint); font-weight: 600 }
 #timeline { margin-top: .8rem }
 #timeline select { width: 100%; margin-top: .4rem }
