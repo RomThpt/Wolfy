@@ -307,6 +307,31 @@ static void controlCenter() {
     assert(rig.nav.screen() == Screen::Controls && rig.nav.focus() == 0);
 }
 
+static void dragInsidePower() {
+    Rig rig;
+    rig.open(0);
+    // All samples remain inside Power. A failed swipe must never send IR.
+    const Input edge{false, false, true, 10, 52};
+    const Input partial{false, false, true, 65, 52};
+    const Input down{false, false, true, 10, 77};
+    auto drag = [&](Input start, Input end, bool reverse = false) {
+        rig.sample(start);
+        rig.sample(end);
+        if (reverse) rig.sample(start);
+        rig.sample({});
+        assert(rig.nav.screen() == Screen::Remote && rig.nav.focus() == 3);
+    };
+    drag(edge, partial);
+    drag(edge, partial, true);
+    drag(edge, down);
+    drag(down, edge);
+    drag(partial, edge);
+    rig.sample(edge);
+    rig.sample({false, false, true, 34, 76});
+    rig.sample({}, 1, Action::Power); // Inclusive 24 px tap tolerance.
+    rig.press(edge, Action::Power);
+}
+
 static void gestures() {
     Rig rig;
     rig.open(0);
@@ -382,6 +407,7 @@ static void settingsDepth() {
 
 int main() {
     settingsDepth();
+    dragInsidePower();
     gestures();
     controlCenter();
     keyNavigation();

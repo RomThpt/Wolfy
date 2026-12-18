@@ -199,16 +199,16 @@ public:
                     else if (maxY_ - startY_ >= 32 && control_ > 0) --control_;
                 }
             } else {
-                if (hit(input.x, input.y) != target_) target_ = miss;
-                if (input.x < startX_ - 24 || input.x > startX_ + 24 ||
-                    (maxY_ > startY_ + 12 && input.y < maxY_ - 12) ||
+                const bool movedX = input.x < startX_ - 24 || input.x > startX_ + 24;
+                const bool movedY = input.y < startY_ - 24 || input.y > startY_ + 24;
+                // Cancel the tap permanently even if the swipe falls short or reverses.
+                if (movedX || movedY || hit(input.x, input.y) != target_) target_ = miss;
+                if (movedX || (maxY_ > startY_ + 12 && input.y < maxY_ - 12) ||
                     (minY_ < startY_ - 12 && input.y > minY_ + 12)) vertical_ = false;
-                if (input.y < startY_ - 24 || input.y > startY_ + 24 || input.x < maxX_ - 12)
-                    horizontal_ = false;
+                if (movedY || input.x < maxX_ - 12) horizontal_ = false;
                 if (input.y > maxY_) maxY_ = input.y;
                 if (input.y < minY_) minY_ = input.y;
                 if (input.x > maxX_) maxX_ = input.x;
-                if (maxX_ - startX_ >= 60 || maxY_ - minY_ >= 32) target_ = miss;
             }
             break;
         case Gesture::Key2:
