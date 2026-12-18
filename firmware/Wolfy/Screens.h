@@ -6,6 +6,7 @@
 #include <cstring>
 
 #include "Battery.h"
+#include "DesktopView.h"
 #include "Level.h"
 #include "LifeView.h"
 #include "SettingsView.h"
@@ -66,22 +67,7 @@ void header(Canvas& c, const Navigation& nav, const char* percent, bool stopping
         pixels(c, back.x + 10, back.y + back.h / 2, arrow, white);
         label(c, {back.x + 18, back.y, 30, back.h}, "Back", 1);
     }
-    constexpr auto b = layout::battery;
-    if (stopping) {
-        label(c, b, "Stopping", 1, amber);
-        return;
-    }
-    label(c, {b.x, b.y, 26, b.h}, percent, 1);
-    const int x = b.x + 29;
-    c.fillRoundRect(x, 10, 20, 12, 2, white);
-    c.fillRect(x + 1, 11, 18, 10, background);
-    c.fillRect(x + 20, 14, 2, 4, white);
-    if (percent[0] == '-') {
-        label(c, {x, 10, 20, 12}, "?", 1);
-    } else {
-        const int width = (16 * std::atoi(percent) + 99) / 100;
-        if (width) c.fillRect(x + 2, 12, width, 8, mint);
-    }
+    batteryHeader(c, percent, stopping);
 }
 
 template<typename Canvas>
