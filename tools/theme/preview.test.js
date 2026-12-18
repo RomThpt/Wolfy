@@ -12,8 +12,8 @@ const art = Array.from({ length: 24 }, (_, i) => i);
 
 const names = ["Remote", "Level", "Battery", "Wolfy", "Ports", "Nearby", "Radios", "Themes",
   "System", "Focus", "Motion", "Games", "Scope", "Sensors", "Air Mouse", "Media", "Walkie",
-  "Library", "Update", "Music", "FSK", "Home", "LoRaWAN", "LoRa Chat", "Mesh", "Radio Settings", "Radio Pair"];
-const counts = [5, 2, 0, 3, 4, 3, 4, 3, 0, 5, 2, 3, 3, 3, 3, 4, 8, 4, 2, 11, 6, 3, 3, 8, 4, 5, 3];
+  "Library", "Update", "Music", "FSK", "Home", "LoRaWAN", "LoRa Chat", "Mesh", "Radio Settings", "Radio Pair", "Meshtastic"];
+const counts = [5, 2, 0, 3, 4, 3, 4, 3, 0, 5, 2, 3, 3, 3, 3, 4, 8, 4, 2, 11, 6, 3, 3, 8, 4, 5, 3, 8];
 const pages = Math.ceil(names.length / 4);
 
 function render(device, selected = theme) {
@@ -552,4 +552,29 @@ test("Radio Pair simulates review, cancellation and removal without USB", () => 
   d.press("back");
   d.press("select");
   assert.ok(render(d).labels.includes("Chat and Mesh"));
+});
+
+test("Meshtastic preview composes and exchanges public text locally", () => {
+  const d = new Preview.Device();
+  d.press(names.indexOf("Meshtastic"));
+  assert.ok(render(d).labels.includes("Public text  EU868 LongFast"));
+  d.press(3);
+  assert.equal(d.active, -1);
+  d.press(0);
+  assert.equal(d.state.draft, "");
+  d.press(3);
+  assert.equal(d.state.status, "Check text");
+  d.press(2);
+  d.press(6);
+  d.press(7);
+  assert.equal(d.state.draft, "Ready");
+  d.press(3);
+  assert.equal(d.state.status, "Demo sent");
+  for (let i = 0; i < 4; i++) d.tick();
+  assert.equal(d.state.status, "Demo received");
+  d.press(1);
+  assert.ok(render(d).labels.includes(d.state.inbox.slice(32)));
+  for (let i = 4; i < 60; i++) d.tick();
+  assert.deepEqual(d.state, { status: "Timed out" });
+  assert.equal(d.active, -1);
 });
