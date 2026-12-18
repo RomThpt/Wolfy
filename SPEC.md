@@ -102,9 +102,12 @@ Center it where possible and show the scroll position for longer lists.
 
 Resolve swipes on release. Reject swipes that drift more than 24 pixels
 across the intended axis or reverse more than 12 pixels after a drag.
-Moving off a target cancels a tap. Cancel overlapping inputs and abandon
-a touch on a failed read. Opening a tool never activates a command.
-Consume held input across screen changes until release.
+Cancel a tap permanently if the finger leaves its target or travels more
+than 24 pixels from the starting point on either axis, even if it returns.
+Continue checking the separate swipe thresholds until release. Cancel
+overlapping inputs and abandon a touch on a failed read. Opening a tool
+never activates a command. Consume held input across screen changes
+until release.
 
 Keep all tools and controls reachable with two keys if touch fails.
 Use text or a shape alongside color to indicate status. Start with English
