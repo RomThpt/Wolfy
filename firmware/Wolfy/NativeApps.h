@@ -11,6 +11,7 @@
 #include "MeshApp.h"
 #include "MotionApp.h"
 #include "MusicApp.h"
+#include "RadioSettingsApp.h"
 #include "ScopeApp.h"
 #include "SensorsApp.h"
 #include "SystemApp.h"
@@ -22,6 +23,6 @@ namespace wolfy {
 // Append only. The settings record stores each tool's registration ID.
 using NativeApps = NativeRegistry<SystemApp, FocusApp, MotionApp, GamesApp, ScopeApp, SensorsApp,
                                   AirMouseApp, MediaApp, WalkieApp, LibraryApp, UpdateApp, MusicApp, FskApp,
-                                  HomeApp, LoRaWanApp, ChatApp, MeshApp>;
+                                  HomeApp, LoRaWanApp, ChatApp, MeshApp, RadioSettingsApp>;
 
 } // namespace wolfy

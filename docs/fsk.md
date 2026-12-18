@@ -3,7 +3,8 @@
 Attach the Nesso N1 antenna before listening. Use two owned devices with
 the same **Pair** (1–16) and opposite roles (**A > B** and **B > A**).
 Change pair and role while stopped. **Listen** starts the SX1262 only
-on demand. The default firmware can receive and always shows **TX locked**.
+on demand. Select France and confirm the antenna in [Radio Settings](radio-settings.md)
+before listening. Transmission is locked until explicitly enabled.
 Opening the tool starts no radio. Studio displays a simulated byte of 42.
 
 **In** shows the last accepted byte. **Byte +** increments **Out**, wrapping
@@ -14,14 +15,8 @@ If startup fails, check the board, antenna and shared bus before retrying.
 
 ## Transmission controls
 
-The default [policy](../firmware/Wolfy/Fsk.h) has no region, board approval
-or transmit permission. Keep it unchanged in shipping builds. Any separate
-transmit build requires an explicit EU868 profile, board verification and
-transmit approval. Verify the channel, power, antenna, airtime and local
-requirements for the actual deployment before enabling it. This profile
-does not determine whether transmission is permitted at a location.
-
-Only in an approved build, confirm the antenna is attached with **Ant?**
+Enable transmission in [Radio Settings](radio-settings.md) to use the
+shared airtime budget. Confirm the antenna is attached with **Ant?**
 after starting each session. Check **Ant OK** before pressing **Send**.
 One release requests one transmission. No automatic replies or retries
 occur. Attempts are spaced at least 60 seconds apart during a boot, even
@@ -31,8 +26,8 @@ It does not confirm delivery. Stop and inspect the device after an error.
 ## Interoperability
 
 Use [RadioLib 7.8.1](../README.md#compile-for-the-nesso-n1). The profile
-uses 868.3 MHz, 50 kb/s GFSK, BT 0.5, 25 kHz deviation, 156.2 kHz RX
-bandwidth, a 32-bit preamble, sync bytes `57 46 53 4B`, NRZ and RadioLib's
+uses 868.3 MHz GFSK with BT 0.5, 156.2 kHz RX bandwidth, either 50 kb/s
+and 25 kHz deviation or 25 kb/s and 12.5 kHz deviation, a 32-bit preamble, sync bytes `57 46 53 4B`, NRZ and RadioLib's
 two-byte modem CRC. Configured output power is 0 dBm. The fixed ten-byte
 payload is laid out as follows.
 

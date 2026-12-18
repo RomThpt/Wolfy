@@ -114,11 +114,13 @@ struct Fixture {
         bool send(WanPayload) { assert(false); return false; }
     } wan;
     struct Fsk : Device {
+        bool transmitEnabled() const { return false; }
         bool start() { ++starts; return true; }
         FskRead read(FskPacket&) { return FskRead::Idle; }
         bool send(const FskPacket&, bool) { assert(false); return false; }
     } fsk;
     struct Chat : Device {
+        bool transmitEnabled() const { return false; }
         bool demo = false;
         const char* start(bool local) { ++starts; demo = local; return nullptr; }
         ChatRead receive(ChatText&) { assert(!demo); return ChatRead::Idle; }
@@ -140,6 +142,15 @@ struct Fixture {
         }
         bool send(const char*) { assert(false); return false; }
     } mesh;
+    struct RadioSetup {
+        RadioConfig config;
+        RadioConsent consent;
+        struct State { RadioConfig config; uint32_t used; bool antenna, tx, available; };
+        State state() const { return {config, 0, consent.antenna(), consent.armed(), true}; }
+        void configure(RadioConfig value) { config = value; consent = {}; }
+        void confirmAntenna() { consent.confirm(config.france); }
+        void toggleTransmit() { consent.arm(); }
+    } radioSetup;
     WalkieDevice walkie;
     DailyMotionSample dailyMotion;
     int reads = 0;
@@ -1231,7 +1242,29 @@ void meshLifecycle() {
     assert(!f.app.toolbox.stopping() && f.mesh.starts == 1);
 }
 
+void radioSettingsFlow() {
+    Fixture f;
+    f.open<RadioSettingsApp>(100);
+    assert(f.app.navigation.nativeIndex() + Navigation::firstNative == 25);
+    assert(!f.radioSetup.config.france && !f.radioSetup.consent.antenna());
+    f.tap(110, 150, 115);
+    assert(!f.radioSetup.consent.armed());
+    f.tap(120, 25, 80);
+    f.tap(130, 40, 115);
+    assert(f.radioSetup.config.france && f.radioSetup.consent.antenna());
+    assert(!f.radioSetup.consent.armed());
+    f.tap(140, 150, 115);
+    assert(f.radioSetup.consent.armed());
+    f.tap(150, 100, 80);
+    assert(f.radioSetup.config.spreadingFactor == 8 && !f.radioSetup.consent.antenna());
+    f.tap(160, 185, 80);
+    assert(f.radioSetup.config.bitRate() == 25 && !f.radioSetup.consent.armed());
+    assert(!f.radios.starts && !f.chat.starts && !f.fsk.starts && !f.mesh.starts && !f.wan.starts);
+    assert(!std::strcmp(f.app.toolbox.radioStatus(), "Off"));
+}
+
 int main() {
+    radioSettingsFlow();
     meshLifecycle();
     chatLifecycle();
     wanLifecycle();

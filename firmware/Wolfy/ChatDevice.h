@@ -12,6 +12,8 @@ namespace wolfy {
 
 class ChatDevice {
 public:
+    bool transmitEnabled() const { return radioSettings.permits(); }
+
     const char* start(bool demo) {
         demo_ = demo;
         if (demo) {
@@ -23,6 +25,8 @@ public:
             bootloader_random_disable();
             return demoPeer_.valid() ? nullptr : "Demo unavailable";
         }
+        const auto settings = radioSettings.state();
+        if (!settings.config.france || !settings.antenna || !settings.available) return "Check Radio Settings";
         if (!store_.load()) return "Pair unavailable";
         return radio_.start() ? nullptr : "Radio unavailable";
     }
@@ -47,7 +51,7 @@ public:
     }
 
     bool send(const char* text, bool antenna) {
-        if (demo_ || !chatPolicy.permits(antenna)) return false;
+        if (demo_ || !antenna || !transmitEnabled()) return false;
         ChatPacket packet;
         ChatCodec codec(store_.peer(), aes_, store_);
         return codec.seal(packet, text) && radio_.send(packet.bytes, antenna);

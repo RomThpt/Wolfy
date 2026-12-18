@@ -5,11 +5,6 @@
 namespace wolfy {
 
 // Independent of direct Chat. Relays must have their own explicit approval.
-#if defined(WOLFY_MESH_EU868_VERIFIED) && WOLFY_MESH_EU868_VERIFIED == 1
-inline constexpr ChatPolicy meshPolicy{ChatRegion::EU868, true, true};
-#else
-inline constexpr ChatPolicy meshPolicy{};
-#endif
 enum class MeshRole { Locked, Endpoint, Relay, Demo };
 enum class MeshResult { Idle, Received, Forwarded, TxFailed, Error };
 

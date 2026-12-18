@@ -5,20 +5,6 @@
 
 namespace wolfy {
 
-// No enabled shipping profile. A reviewed build may approve this single
-// channel and board combination. The antenna still needs session confirmation.
-enum class FskRegion { None, EU868 };
-struct FskPolicy {
-    FskRegion region = FskRegion::None;
-    bool boardVerified = false;
-    bool allowTransmit = false;
-
-    constexpr bool permits(bool antenna) const {
-        return allowTransmit && boardVerified && region == FskRegion::EU868 && antenna;
-    }
-};
-inline constexpr FskPolicy fskPolicy{};
-
 enum class FskRead { Idle, Received, Error };
 
 // Fixed-length addressed datagram. The modem also checks a two-byte CRC.

@@ -7,7 +7,6 @@
 
 using namespace wolfy;
 
-static_assert(!meshPolicy.permits(true));
 static_assert(MeshApp::descriptor.valid());
 
 // Boundary fakes keep transcripts instead of implementing cryptography.

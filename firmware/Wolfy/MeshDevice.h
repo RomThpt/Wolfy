@@ -57,7 +57,7 @@ public:
     }
 
     MeshRole arm() {
-        if (!meshPolicy.permits(true) || !load()) {
+        if (!radioSettings.permits() || !load()) {
             clear();
             return MeshRole::Locked;
         }
@@ -65,7 +65,7 @@ public:
     }
 
     bool start() {
-        active_ = meshPolicy.permits(true) && profile_.role() != MeshRole::Locked && radio_.start();
+        active_ = radioSettings.permits() && profile_.role() != MeshRole::Locked && radio_.start();
         return active_;
     }
 
@@ -132,7 +132,7 @@ private:
     MeshRelay relay_;
     ChatStore<Preferences> store_;
     ChatAes cipher_;
-    ChatRadio<sizeof(MeshFrame::bytes)> radio_{meshPolicy};
+    ChatRadio<sizeof(MeshFrame::bytes)> radio_;
     bool active_ = false;
 };
 

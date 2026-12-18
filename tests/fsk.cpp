@@ -3,20 +3,14 @@
 
 using namespace wolfy;
 
-constexpr FskPolicy verified{FskRegion::EU868, true, true};
-static_assert(!fskPolicy.permits(true));
-static_assert(!FskPolicy{FskRegion::None, true, true}.permits(true));
-static_assert(!FskPolicy{FskRegion::EU868, false, true}.permits(true));
-static_assert(!FskPolicy{FskRegion::EU868, true, false}.permits(true));
-static_assert(!verified.permits(false) && verified.permits(true));
-
 struct Devices {
     struct {
         int starts = 0, stops = 0, sends = 0;
-        bool startOk = true, stopOk = true, sendOk = true;
+        bool txEnabled = false, startOk = true, stopOk = true, sendOk = true;
         FskRead result = FskRead::Idle;
         FskPacket incoming, outgoing;
 
+        bool transmitEnabled() const { return txEnabled; }
         bool start() { ++starts; return startOk; }
         bool stop() { ++stops; return stopOk; }
         FskRead read(FskPacket& p) { p = incoming; return result; }
@@ -79,7 +73,8 @@ static void receiveOnly() {
 
 static void exchange() {
     Devices a, b;
-    FskApp sender{verified}, receiver;
+    FskApp sender, receiver;
+    a.fsk.txEnabled = true;
     uint32_t t = UINT32_MAX - 100;
     auto press = [&](int i) { sender.update(++t, i, a, sender.active() ? "FSK" : "Off"); };
     press(2);

@@ -19,8 +19,9 @@ keeps the radio off. Studio simulates the editor and inboxes in memory.
 ## Owned pair
 
 1. Confirm the region, permitted airtime and board identity. Attach a
-   suitable antenna to each board before opening **Listen**. An authorized
-   build with `WOLFY_CHAT_EU868_VERIFIED=1` enables the antenna control.
+   suitable antenna to each board. Select France and confirm the antenna
+   in [Radio Settings](radio-settings.md) before opening **Listen**. Enable
+   TX there to use the separate in-session antenna control.
 2. Provision each board as described below. Select **Listen** on both
    boards. Pair or radio initialization failures leave the tool idle.
 3. Select **Ant?** on the sending board to confirm its antenna. Compose a
@@ -33,7 +34,8 @@ keeps the radio off. Studio simulates the editor and inboxes in memory.
    send already underway may finish before the next input poll. Other
    wireless tools remain locked during radio shutdown retries.
 
-Both endpoints use 868.3 MHz, SF7, 125 kHz bandwidth, coding rate 4/5,
+Both endpoints use 868.3 MHz, the same SF7–SF9 setting, 125 kHz bandwidth,
+coding rate 4/5,
 sync word `0x12`, eight preamble symbols and a configured power of 0 dBm.
 Each 64-byte frame has a version, clear peer IDs and a clear sequence,
 followed by encrypted length and text padding and a 16-byte tag.

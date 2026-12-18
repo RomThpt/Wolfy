@@ -46,6 +46,7 @@ or computer. The proposed release outcomes are listed below.
 | LoRaWAN | Share battery status with a private network | Join by OTAA, then request one battery uplink on port 10 |
 | LoRa Chat | Message a second owned board | Exchange authenticated short text over a provisioned link or try a local demo |
 | Mesh | Relay a message between owned boards | Demonstrate a three-node hop in memory or forward encrypted phrases through authorized relays |
+| Radio Settings | Configure live packet radios in France | Choose Off or France, set bounded presets, confirm antenna, authorize TX and view airtime |
 
 Remote is the proposed headline tool. It needs one known appliance and a
 verified set of infrared commands. If no appliance is available, the first
@@ -74,7 +75,7 @@ Ports, Nearby, Radios and Themes. Each additional page holds up to four
 tools in a two-by-two grid. Page three starts with System, Focus, Motion
 and Games. Page four has Scope, Sensors, Air Mouse and Media. The fifth
 page has Walkie, Library, Update and Music. Page six has FSK, Home, LoRaWAN
-and LoRa Chat. Page seven has Mesh. Advancing again returns to page one.
+and LoRa Chat. Page seven has Mesh and Radio Settings. Advancing again returns to page one.
 The Evergreen theme uses mint highlights, ivory text and a dark pine background.
 An outline marks the selection.
 
@@ -280,7 +281,7 @@ radio compatibility and power use still need hardware checks.
   Keep the draft until restart. Studio simulates the beats silently.
 - [FSK](docs/fsk.md) listens for one-byte values from an owned peer for
   up to 60 seconds. Stop on exit, blanking or device failure. Require a
-  reviewed region, verified hardware and explicit antenna confirmation
+  France profile, confirmed antenna and separate transmission opt-in
   before any send. Leave transmission locked by default.
 - [Home](docs/home.md) uses a private bridge on the owner's Mac. Require
   a fresh lamp reading for On or Off, then show the state reported by the
@@ -291,8 +292,8 @@ radio compatibility and power use still need hardware checks.
   Recheck before each write. Pairing and permit-join stay under the owner's
   control in Home Assistant.
 - [LoRaWAN](docs/lorawan.md) requires separate antenna confirmation, Join
-  and Send actions. Lock all transmission without a reviewed EU868 build
-  and private provisioning. Reserve a fresh DevNonce durably before joining.
+  and Send actions. Lock all transmission without the France profile, current transmission permission and
+  private provisioning. Reserve a fresh DevNonce durably before joining.
   Send a valid battery percentage only on request. End the session after
   one uplink, on cancel, exit, blanking, failure or after 60 seconds.
 - The [Thread profile](docs/thread.md) uses Home over USB. Route a single
@@ -302,17 +303,21 @@ radio compatibility and power use still need hardware checks.
   routing or endpoint exchanges leave the write controls disabled.
 - [LoRa Chat](docs/chat.md) uses AES-256-GCM with an owner-provisioned pair
   key, authenticated peer IDs and persistent sequence checks. A local demo
-  exchanges text with the radio off. Live transmission requires a reviewed
-  EU868 build and a separate antenna confirmation. Stop on request, exit,
+  exchanges text with the radio off. Live transmission requires the France profile, current transmission
+  permission and a separate antenna confirmation. Stop on request, exit,
   blanking, failure or after 60 seconds.
 - [Mesh](docs/mesh.md) demonstrates three-node delivery in memory. Live
-  operation requires private endpoint and relay provisioning, a reviewed
-  EU868 build and antenna confirmation followed by Start or Relay. Bind
+  operation requires private endpoint and relay provisioning and current
+  France transmission permission. Confirm the antenna, then select Start or Relay. Bind
   each forwarding envelope to its packet and remaining hop count with
   a Mesh key, and protect the message with the endpoint pair key. Persist
   sequence checks and forward through up to two relays. Limit the session
   to 60 seconds from antenna confirmation and stop on request, exit,
   blanking or failure.
+- [Radio Settings](docs/radio-settings.md) defaults to Off and saves region
+  and bounded presets. Antenna and TX consent expire at reboot. All SX1262
+  packet attempts share a 36-second rolling-hour budget, with a durable
+  reservation before TX and conservative aging after reset.
 
 ## 5. Power and firmware design
 

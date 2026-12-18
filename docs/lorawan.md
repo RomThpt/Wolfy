@@ -6,7 +6,9 @@ Opening the tool starts no radio. Studio simulates the steps locally.
 
 ## Operator controls
 
-1. Attach the correct antenna and select **Ant OK**. This checks provisioning
+1. Attach the correct antenna. Select France, confirm the antenna and enable
+   TX under [Radio Settings](radio-settings.md). Select **Ant OK** in LoRaWAN
+   to check provisioning
    without starting a session. A missing, unsupported or exhausted profile
    keeps the transmitter locked.
 2. Select **Join** to request one over-the-air activation (OTAA). Wait for
@@ -23,10 +25,13 @@ Opening the tool starts no radio. Studio simulates the steps locally.
 
 ## Owner provisioning
 
-Use RadioLib 7.8.1 and LoRaWAN 1.0.4 OTAA on EU868. Confirm the region,
-antenna, radio hardware, network settings and permitted airtime separately
-before authorizing a build with `WOLFY_LORAWAN_EU868_VERIFIED=1`. Keep
-RadioLib debug output disabled. Other bands and ABP are unsupported.
+Use RadioLib 7.8.1 with debug output disabled and LoRaWAN 1.0.4 OTAA on
+EU868. Configure the private network for the three mandatory 868.1, 868.3
+and 868.5 MHz uplink channels, 125 kHz LoRa, and a single transmission per
+uplink. Wolfy uses DR5 initially, disables ADR, and caps conducted transmit
+power at 0 dBm. The modem rejects other uplink frequencies, bandwidths and
+retransmissions. Join and Send each charge the shared airtime budget before
+the transmit command. Other bands and ABP are unsupported.
 
 Provision two private NVS blobs under the `wolfy-wan` namespace through
 the owner's trusted provisioning process. Multi-byte integers are big
