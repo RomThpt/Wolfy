@@ -127,10 +127,10 @@ void desktop(Canvas& c, const Companion& companion, int utc, const char* percent
     constexpr auto wolf = layout::desktop[2];
     theme::drawSprite(c, wolf.x, wolf.y, companion.pose(), companion.frame());
     if (focus == 2) {
+        // Leave the upper corners open beside the clock and the 100% label.
         for (int x : {wolf.x - 3, wolf.x + wolf.w + 1}) {
-            c.fillRect(x, wolf.y, 2, wolf.h, amber);
-            for (int y : {wolf.y - 2, wolf.y + wolf.h})
-                c.fillRect(x < wolf.x ? x : x - 6, y, 8, 2, amber);
+            c.fillRect(x, wolf.y + 8, 2, wolf.h - 8, amber);
+            c.fillRect(x < wolf.x ? x : x - 6, wolf.y + wolf.h, 8, 2, amber);
         }
     }
     char clock[12] = "--:--";

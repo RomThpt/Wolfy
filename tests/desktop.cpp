@@ -60,6 +60,11 @@ static void desktop() {
         assert(c.has("Favorites", layout::desktop[1], i == 1 ? ui::background : ui::white));
         assert((c.pixels[50][101] == ui::amber) == (i == 2));
         assert((c.pixels[16][184] == ui::amber) == (i == 3));
+        if (i == 2) {
+            // The widest battery label must have a clear background.
+            for (int y = 12; y < 20; ++y)
+                for (int x = 185; x < 209; ++x) assert(c.pixels[y][x] == ui::background);
+        }
         assert((c.pixels[72][67] == theme::color(14)) == (i == 0));
     }
     wolf.update(1000, -1, true);
