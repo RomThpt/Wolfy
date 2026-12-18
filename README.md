@@ -43,6 +43,7 @@ device actions locally.
 | [FSK](docs/fsk.md) | SX1262 | Attach the antenna, choose a pair and side, then listen for a byte. Transmission is locked by default. |
 | [Home](docs/home.md) | USB and Mac | Read a configured light and sensor through a private bridge. Switch the light and check the hub's reported state. The [Zigbee profile](docs/zigbee.md) uses an owned ZHA coordinator. |
 | [LoRaWAN](docs/lorawan.md) | SX1262 and battery | Join an owner-provisioned EU868 network, then send one battery reading. Transmission is locked by default. |
+| [LoRa Chat](docs/chat.md) | Memory or SX1262 | Try the local demo or exchange authenticated messages with an owned peer. Transmission is locked by default. |
 
 The [Thread profile](docs/thread.md) extends Home to one CoAP endpoint
 through an owner-configured Thread Border Router.

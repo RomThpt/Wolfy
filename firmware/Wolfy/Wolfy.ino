@@ -5,6 +5,7 @@
 #include "Feedback.h"
 #include "Motion.h"
 #include "ConfigDevice.h"
+#include "ChatDevice.h"
 #include "HidDevice.h"
 #include "HomeDevice.h"
 #include "IrDevice.h"
@@ -35,6 +36,7 @@ struct Devices {
     wolfy::WalkieDevice walkie;
     wolfy::FskDevice fsk;
     wolfy::LoRaWanDevice wan;
+    wolfy::ChatDevice chat;
     wolfy::ConfigDevice<wolfy::Navigation> config{app.navigation};
     wolfy::UpdateDevice updates;
 } devices;
