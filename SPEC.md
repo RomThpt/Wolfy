@@ -211,7 +211,7 @@ for up to one minute.
 Show LoRa power, bus, readiness or command failures in place of dBm.
 Only report signal strength after confirming receive mode.
 Both modes are receive-only. Neither records packets or identifiers.
-Thread and Zigbee stacks are outside the prototype scope.
+The Nesso N1 runs neither a Thread nor a Zigbee stack.
 
 During LoRa reception, [Radio Pulse Pro](docs/pulse-pro.md) shows
 **Listening**, live dBm, the last 50 readings and session minimum, mean
@@ -284,6 +284,10 @@ radio compatibility and power use still need hardware checks.
   a fresh lamp reading for On or Off, then show the state reported by the
   hub. Expire readings in ten seconds. Cancel, Back, blanking or six
   seconds without a reply ends the wait. Keep credentials off the board.
+  The [Zigbee profile](docs/zigbee.md) checks that the light and sensor
+  belong to the configured ZHA coordinator and come from paired devices.
+  Recheck before each write. Pairing and permit-join stay under the owner's
+  control in Home Assistant.
 - [LoRaWAN](docs/lorawan.md) requires separate antenna confirmation, Join
   and Send actions. Lock all transmission without a reviewed EU868 build
   and private provisioning. Reserve a fresh DevNonce durably before joining.

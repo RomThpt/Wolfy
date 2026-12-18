@@ -41,7 +41,7 @@ device actions locally.
 | [Update](docs/update.md) | USB and flash | Verify a signed package, confirm installation on Wolfy and restart manually. |
 | [Music](docs/music.md) | Buzzer | Set eight notes or rests, adjust the tempo and play once. Enable sound in Setup to hear the melody. |
 | [FSK](docs/fsk.md) | SX1262 | Attach the antenna, choose a pair and side, then listen for a byte. Transmission is locked by default. |
-| [Home](docs/home.md) | USB and Mac | Read a configured light and sensor through a private bridge. Switch the light and check the hub's reported state. |
+| [Home](docs/home.md) | USB and Mac | Read a configured light and sensor through a private bridge. Switch the light and check the hub's reported state. The [Zigbee profile](docs/zigbee.md) uses an owned ZHA coordinator. |
 | [LoRaWAN](docs/lorawan.md) | SX1262 and battery | Join an owner-provisioned EU868 network, then send one battery reading. Transmission is locked by default. |
 
 The [Thread profile](docs/thread.md) extends Home to one CoAP endpoint
