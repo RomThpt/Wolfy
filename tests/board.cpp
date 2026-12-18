@@ -45,7 +45,7 @@ struct Panel {
     bool keysOk = true;
     bool touchOk = true;
     uint8_t port = 3;
-    uint8_t contact[5]{0, 0, 84, 0, 140}; // Remote
+    uint8_t contact[5]{0, 0, 24, 0, 40}; // Menu
 
     bool read(uint8_t address, uint8_t reg, uint8_t* bytes, size_t count) {
         if (address == 0x43) {
@@ -127,7 +127,7 @@ void faults() {
     tick(190);
     panel.contact[0] = 0;
     tick(200);
-    assert(nav.screen() == Screen::Remote);
+    assert(nav.screen() == Screen::Menu);
 }
 
 void stuckTouchAfterFault() {
@@ -154,7 +154,7 @@ void stuckTouchAfterFault() {
     panel.port = 3;
     tick(100);
     tick(120);
-    assert(nav.screen() == Screen::Level);
+    assert(nav.screen() == Screen::Controls);
 }
 
 void overlap(bool asleep, bool simultaneousRelease) {
@@ -190,12 +190,12 @@ void stopWhileDebouncing() {
         assert(nav.update(t, controls.poll(t, panel)) == action);
     };
     panel.contact[0] = 1;
-    panel.contact[2] = 124; // More
+    panel.contact[4] = 140; // Favorites
     tick(0);
     panel.contact[0] = 0;
     tick(5);
     panel.contact[0] = 1;
-    panel.contact[2] = 24; // Themes
+    panel.contact[4] = 50; // Themes
     tick(10);
     panel.contact[0] = 0;
     tick(15);
@@ -244,7 +244,7 @@ void timerWake() {
     tick(110);
     panel.contact[0] = 0;
     tick(120);
-    assert(nav.screen() == Screen::Remote);
+    assert(nav.screen() == Screen::Menu);
 }
 
 int main() {

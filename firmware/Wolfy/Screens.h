@@ -32,83 +32,21 @@ void pixels(Canvas& c, int cx, int cy, const char (&art)[Rows][Columns], uint16_
 }
 
 template<typename Canvas>
-void header(Canvas& c, const Navigation& nav, const char* percent, bool stopping) {
-    if (nav.screen() == Screen::Launcher) {
-        // A two-pixel grid with a stepped slant for the WOLFY wordmark.
-        static constexpr char logo[][36] = {
-            "##...##.######.##.....######.##..##",
-            "##...##.######.##.....######.##..##",
-            "##...##.##..##.##.....##.....##..##",
-            "##.#.##.##..##.##.....#####...####.",
-            "##.#.##.##..##.##.....#####....##..",
-            "#######.##..##.##.....##.......##..",
-            ".##.##..######.######.##.......##..",
-            ".##.##..######.######.##.......##.."
-        };
-        for (int y = 0; y < 8; ++y) {
-            for (int x = 0; x < 35; ++x) {
-                if (logo[y][x] == '#') c.fillRect(10 - y / 2 + x * 2, 6 + y * 2, 2, 2, amber);
-            }
-        }
-        constexpr auto p = layout::page;
-        c.fillRoundRect(p.x, 2, p.w, p.h - 4, 6, selected);
-        char page[16];
-        std::snprintf(page, sizeof page, "%d/%d >", nav.pageIndex() + 1, Navigation::pageCount);
-        if (nav.launcherUtc >= 0 && nav.launcherUtc < 1440) {
-            label(c, {p.x, p.y, 36, p.h}, page, 1, amber);
-            char time[12];
-            std::snprintf(time, sizeof time, "%02d:%02d", nav.launcherUtc / 60, nav.launcherUtc % 60);
-            label(c, {p.x + 36, p.y, 40, p.h}, time, 1);
-        } else label(c, p, page, 1.5f, amber);
-        c.fillRect(4, 27, 232, 1, amber);
-    } else {
-        static constexpr char arrow[][6] = {"..#..", ".#...", "#####", ".#...", "..#.."};
-        constexpr auto back = layout::back;
-        pixels(c, back.x + 10, back.y + back.h / 2, arrow, white);
-        label(c, {back.x + 18, back.y, 30, back.h}, "Back", 1);
-    }
+void header(Canvas& c, const char* percent, bool stopping) {
+    static constexpr char arrow[][6] = {"..#..", ".#...", "#####", ".#...", "..#.."};
+    constexpr auto back = layout::back;
+    pixels(c, back.x + 10, back.y + back.h / 2, arrow, white);
+    label(c, {back.x + 18, back.y, 30, back.h}, "Back", 1);
     batteryHeader(c, percent, stopping);
 }
 
 template<typename Canvas>
 void wolf(Canvas& c, const Companion& companion, bool focused, const char* caption) {
-    constexpr auto r = layout::tools[3];
+    constexpr auto r = layout::mascot;
     if (focused) tile(c, r, true);
     theme::drawSprite(c, r.x + 6, r.y, companion.pose(), companion.frame());
     theme::drawIcon(c, r.x + 10, r.y + 80, 3);
     label(c, {r.x + 26, r.y + 80, 60, 16}, caption, 1, focused ? white : muted);
-}
-
-template<typename Canvas>
-void launcher(Canvas& c, const Navigation& nav, const Companion& companion) {
-    const int focus = nav.focus();
-    if (focus >= Navigation::pageSize) {
-        const int start = focus - focus % Navigation::pageSize;
-        for (int i = 0; i < Navigation::pageSize && start + i < Navigation::toolCount; ++i) {
-            const auto r = layout::remote[i];
-            const int index = nav.settings().tool(start + i);
-            const auto name = Navigation::descriptor(index).title;
-            const auto ink = start + i == focus ? amber : white;
-            tile(c, r, start + i == focus);
-            if (index < Navigation::firstNative) {
-                theme::drawIcon(c, r.x + 10, r.y + 15, index);
-                label(c, {r.x + 32, r.y, 72, r.h}, name, 2, ink);
-            } else {
-                const auto length = std::strlen(name);
-                label(c, r, name, length <= 8 ? 2 : length <= 12 ? 1.5f : 1, ink);
-            }
-        }
-        return;
-    }
-    wolf(c, companion, focus == 3, "Wolfy");
-    for (int i = 0; i < 3; ++i) {
-        const auto r = layout::tools[i];
-        tile(c, r, i == focus);
-        theme::drawIcon(c, r.x + 10, r.y + 7, i);
-        const auto name = Navigation::descriptor(i).title;
-        label(c, {r.x + 36, r.y, int(std::strlen(name)) * 12, r.h}, name, 2,
-              i == focus ? amber : white);
-    }
 }
 
 template<typename Canvas>
@@ -209,10 +147,21 @@ void renderScreen(Canvas& canvas, const Navigation& nav, const BatteryDisplay& b
                   const Toolbox& toolbox = {}, bool climate = false) {
     theme::dim = nav.settings().dim;
     ui::palette = {};
-    canvas.fillScreen(ui::background);
-    ui::header(canvas, nav, battery.percent, toolbox.stopping());
+    if (nav.screen() != Screen::Launcher && !nav.inMenu()) {
+        canvas.fillScreen(ui::background);
+        ui::header(canvas, battery.percent, toolbox.stopping());
+    }
     switch (nav.screen()) {
-    case Screen::Launcher: ui::launcher(canvas, nav, companion); break;
+    case Screen::Launcher:
+        ui::desktop(canvas, companion, nav.launcherUtc, battery.percent, toolbox.stopping(), nav.focus());
+        break;
+    case Screen::Menu:
+    case Screen::Category:
+    case Screen::Developer:
+        ui::menu(canvas, nav.menuTitle(), nav.focus(), nav.menuSize(),
+                 [&](int index) { return nav.menuLabel(index); }, battery.percent, toolbox.stopping(),
+                 nav.screen() == Screen::Menu, [&](int index) { return nav.menuTool(index); });
+        break;
     case Screen::Controls:
     case Screen::Setup:
     case Screen::Arrange:

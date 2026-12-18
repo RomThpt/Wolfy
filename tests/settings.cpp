@@ -94,7 +94,7 @@ static void keys() {
     assert(nav.screen() == Screen::Sleep && nav.focus() == 0);
     key(2);
     assert(nav.screen() == Screen::Setup);
-    for (int i = 0; i < 5; ++i) key(1);
+    assert(nav.focus() == 5);
     key(2);
     key(1);
     assert(key(2, 700) == Action::None && nav.screen() == Screen::Launcher);

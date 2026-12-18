@@ -1,6 +1,7 @@
 #include <cassert>
 #include <cstring>
 #include "Remote.h"
+#include "Routes.h"
 
 using namespace wolfy;
 
@@ -156,8 +157,7 @@ static Input tap(Rect rect) {
 
 static void touchAndWake() {
     Rig rig;
-    rig.sample(tap(layout::tools[0]));
-    rig.sample({});
+    routes::open(rig.nav, 0, [&](Input input) { rig.sample(input); });
     assert(rig.nav.screen() == Screen::Remote && rig.nav.focus() == 3);
     rig.sample({}, 30000);
     assert(!rig.nav.awake());
@@ -184,15 +184,14 @@ static void touchAndWake() {
     }
     rig.sample(tap(layout::back));
     rig.sample({});
-    assert(rig.nav.screen() == Screen::Launcher && rig.sender.calls == 4);
+    assert(rig.nav.screen() == Screen::Category && rig.sender.calls == 4);
     assert(std::strcmp(rig.remote.status(), "") == 0);
 }
 
 static void switchProfiles() {
     Rig rig;
     rig.remote = Remote{profile, ac};
-    rig.sample({false, true});
-    rig.sample({});
+    routes::open(rig.nav, 0, [&](Input input) { rig.sample(input); }, true);
     rig.sample({true});
     rig.sample({});
     assert(rig.nav.focus() == 4);
@@ -227,8 +226,10 @@ static void keysWithoutTouch() {
     Rig rig;
     constexpr Input down{false, true, false, 0, 0, false};
     constexpr Input up{false, false, false, 0, 0, false};
-    rig.sample(down);
-    rig.sample(up);
+    routes::open(rig.nav, 0, [&](Input input) {
+        input.touchAvailable = false;
+        rig.sample(input);
+    }, true);
     assert(rig.nav.screen() == Screen::Remote && rig.sender.calls == 0);
     rig.sample(down);
     rig.sample(up, 699);

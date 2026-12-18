@@ -37,7 +37,6 @@ public:
                 Devices& devices, bool displayReady) {
         const auto previous = navigation.screen();
         const int focus = navigation.focus();
-        const bool wasMore = navigation.more();
         const bool wasAwake = navigation.awake();
         // Leave a full idle interval to read the result after a transfer.
         const bool busy = stopping_ || toolbox.stopping();
@@ -54,7 +53,7 @@ public:
             else sleepRequested = true;
         }
         const auto screen = navigation.screen();
-        const bool changed = previous != screen || wasMore != navigation.more();
+        const bool changed = previous != screen;
         const bool waking = navigation.woke();
         const bool exiting = changed || (wasAwake && !navigation.awake()) || waking;
         const bool entering = first_ || changed || waking;
@@ -96,7 +95,7 @@ public:
             navigation.launcherUtc = time;
             clockAt_ = now;
         }
-        if ((screen == Screen::Launcher && !navigation.more()) || visiting) {
+        if (screen == Screen::Launcher || visiting) {
             if (entering) companion.enter(now, waking);
             const auto pose = companion.pose();
             const auto frame = companion.frame();
