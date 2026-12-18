@@ -1,5 +1,5 @@
 #include <cassert>
-#include "Navigation.h"
+#include "Routes.h"
 
 using namespace wolfy;
 
@@ -33,6 +33,10 @@ struct Rig {
         sample(input);
         sample({}, 50, expected);
     }
+
+    void open(int id, bool keys = true, bool demo = false) {
+        routes::open(nav, id, [&](Input input) { sample(input); }, keys, demo);
+    }
 };
 
 static Screen screen(int tool) {
@@ -43,8 +47,7 @@ static void keyNavigation() {
     Rig rig;
     assert(rig.nav.screen() == Screen::Launcher && rig.nav.awake());
     for (int i = 0; i < Navigation::toolCount; ++i) {
-        assert(rig.nav.focus() == i);
-        rig.press(key2);
+        rig.open(i);
         assert(rig.nav.screen() == screen(i));
         if (i == 0) {
             assert(rig.nav.focus() == 3);
@@ -55,7 +58,7 @@ static void keyNavigation() {
             rig.press(key2, Action::NextProfile);
             for (auto action : commands) {
                 rig.sample(key1);
-                rig.sample(key1, 1200);
+                rig.sample(key1, 600);
                 rig.sample({});
                 rig.press(key2, action);
             }
@@ -78,7 +81,7 @@ static void keyNavigation() {
             }
             assert(rig.nav.focus() == 0);
         } else {
-            const int count = Navigation::descriptor(i).count;
+            const int count = rig.nav.controls().count;
             for (int j = 0; j < count; ++j) {
                 assert(rig.nav.focus() == j);
                 rig.press(key2, Action::Activate);
@@ -93,8 +96,7 @@ static void keyNavigation() {
         assert(rig.nav.screen() == Screen::Launcher);
         rig.sample(key2, 1200);
         rig.sample({});
-        assert(rig.nav.screen() == Screen::Launcher && rig.nav.focus() == i);
-        rig.press(key1);
+        assert(rig.nav.screen() == Screen::Launcher && rig.nav.focus() == 0);
     }
     assert(rig.nav.focus() == 0);
 
@@ -113,11 +115,7 @@ static void touchNavigation() {
     rig.press(contact(layout::back));
     assert(rig.nav.screen() == Screen::Launcher);
     for (int i = 0; i < Navigation::toolCount; ++i) {
-        if (i && i % Navigation::pageSize == 0) {
-            rig.press(contact(layout::page));
-            assert(rig.nav.more() && rig.nav.focus() == i);
-        }
-        rig.press(contact(i < 4 ? layout::tools[i] : layout::remote[i % Navigation::pageSize]));
+        rig.open(i, false);
         assert(rig.nav.screen() == screen(i));
         if (i == 0) {
             assert(rig.nav.focus() == 3);
@@ -139,23 +137,24 @@ static void touchNavigation() {
             rig.sample(contact(layout::companion[0]));
             rig.sample({});
         } else if (i >= 4) {
-            const int count = Navigation::descriptor(i).count;
-            const Rect* controls = Navigation::descriptor(i).controls;
+            const int count = rig.nav.controls().count;
+            const Rect* controls = rig.nav.controls().controls;
             for (int j = 0; j < count; ++j) {
                 rig.press(contact(controls[j]), Action::Activate);
                 assert(rig.nav.focus() == j);
             }
         }
         rig.press(contact(layout::back));
-        assert(rig.nav.screen() == Screen::Launcher && rig.nav.focus() == i);
+        assert(rig.nav.inMenu() && rig.nav.menuTool(rig.nav.focus()) == i);
     }
-    rig.press(contact(layout::page));
-    assert(!rig.nav.more() && rig.nav.focus() == 0);
+    rig.press(contact(layout::back));
+    rig.press(contact(layout::back));
+    assert(rig.nav.screen() == Screen::Launcher && rig.nav.focus() == 0);
 }
 
 static void cancelGestures() {
     Rig rig;
-    rig.press(key2);
+    rig.open(0);
     auto power = contact(layout::remote[0]);
     auto outside = power;
     outside.x = layout::remote[0].x + layout::remote[0].w;
@@ -193,6 +192,15 @@ static void cancelGestures() {
     rig.sample(missing);
     missing.key2 = false;
     rig.sample(missing);
+    assert(rig.nav.screen() == Screen::Menu);
+    auto noTouch = [&](bool next) {
+        rig.sample({next, !next, false, 0, 0, false});
+        rig.sample({false, false, false, 0, 0, false});
+    };
+    noTouch(true);
+    noTouch(true);
+    noTouch(false);
+    noTouch(false);
     assert(rig.nav.screen() == Screen::Remote);
     rig.sample(power); // Recovery in mid-contact must not trigger Power.
     rig.sample({});
@@ -201,7 +209,7 @@ static void cancelGestures() {
 
 static void blankAndWake() {
     Rig rig(UINT32_MAX - 1000);
-    rig.press(key2);
+    rig.open(0);
     rig.sample({}, 29999);
     assert(rig.nav.awake());
     rig.sample({});
@@ -232,23 +240,21 @@ static void repeatedUse() {
     Rig rig;
     for (int i = 0; i < 50; ++i) {
         const int tool = i % Navigation::toolCount;
-        rig.press(key2);
+        rig.open(tool);
         assert(rig.nav.screen() == screen(tool));
         rig.sample(key2);
         rig.sample(key2, 700);
         rig.sample({});
-        assert(rig.nav.screen() == Screen::Launcher && rig.nav.focus() == tool);
-        rig.press(key1);
+        assert(rig.nav.screen() == Screen::Launcher && !rig.nav.focus());
     }
 }
 
 static void controlCenter() {
     Rig rig(UINT32_MAX - 100);
-    rig.press(contact(layout::page));
     rig.sample(key1);
     rig.sample({true, true}, 700);
     rig.sample({});
-    assert(rig.nav.screen() == Screen::Launcher && rig.nav.focus() == 4);
+    assert(rig.nav.screen() == Screen::Launcher && rig.nav.focus() == 0);
     rig.sample(key1);
     rig.sample(key1, 699);
     assert(rig.nav.screen() == Screen::Launcher);
@@ -257,14 +263,15 @@ static void controlCenter() {
     rig.sample({});
     assert(rig.nav.screen() == Screen::Controls && rig.nav.focus() == 0);
     rig.press(contact(layout::back));
-    assert(rig.nav.focus() == 4);
+    assert(rig.nav.focus() == 0);
     rig.sample(key1);
     rig.sample({}, 701);
     rig.press(key1);
     rig.press(key2);
     assert(rig.nav.screen() == Screen::Radios);
     rig.press(contact(layout::back));
-    assert(rig.nav.focus() == 6);
+    assert(rig.nav.screen() == Screen::Controls && rig.nav.focus() == 1);
+    rig.press(contact(layout::back));
 
     const Input start{false, false, true, 120, 10};
     const Input end{false, false, true, 120, 90};
@@ -274,7 +281,7 @@ static void controlCenter() {
         rig.sample(end);
         rig.sample(cancel);
         rig.sample({});
-        assert(rig.nav.screen() == Screen::Launcher && rig.nav.focus() == 6);
+        assert(rig.nav.screen() == Screen::Launcher && rig.nav.focus() == 0);
     }
     rig.sample(start);
     rig.sample({false, false, true, 120, 54});
@@ -282,7 +289,7 @@ static void controlCenter() {
     rig.sample(start, 30000); // Swipe used to wake.
     rig.sample(end);
     rig.sample({});
-    assert(rig.nav.screen() == Screen::Launcher && rig.nav.focus() == 6);
+    assert(rig.nav.screen() == Screen::Launcher && rig.nav.focus() == 0);
     rig.sample(start);
     rig.sample(end);
     assert(rig.nav.screen() == Screen::Launcher);
@@ -291,15 +298,91 @@ static void controlCenter() {
     rig.press(contact(layout::remote[3]));
     assert(rig.nav.nativeIndex() == 0);
     rig.press(contact(layout::back));
-    assert(rig.nav.focus() == Navigation::firstNative);
-    while (rig.nav.pageIndex() + 1 < Navigation::pageCount) rig.press(contact(layout::page));
-    for (int i = Navigation::toolCount % 4; i && i < 4; ++i) {
-        rig.press(contact(layout::remote[i]));
-        assert(rig.nav.screen() == Screen::Launcher);
+    assert(rig.nav.screen() == Screen::Controls && rig.nav.focus() == 3);
+    rig.press(contact(layout::back));
+    rig.open(1);
+    rig.sample(key1);
+    rig.sample(key1, 700);
+    rig.sample({});
+    assert(rig.nav.screen() == Screen::Controls && rig.nav.focus() == 0);
+}
+
+static void gestures() {
+    Rig rig;
+    rig.open(0);
+    const Input edge{false, false, true, 10, 52};
+    const Input end{false, false, true, 86, 52};
+    for (auto cancel : {Input{false, false, true, 68, 52}, Input{false, false, true, 86, 80},
+                        Input{false, false, false, 0, 0, false}, key1, key2}) {
+        rig.sample(edge);
+        rig.sample(end);
+        rig.sample(cancel);
+        rig.sample({});
+        assert(rig.nav.screen() == Screen::Remote && rig.nav.focus() == 3);
+    }
+    rig.sample(edge, 30000);
+    rig.sample(end);
+    rig.sample({});
+    assert(rig.nav.screen() == Screen::Remote);
+    for (auto screen : {Screen::Category, Screen::Menu, Screen::Launcher}) {
+        rig.sample(edge);
+        rig.sample(end);
+        assert(rig.nav.screen() != screen);
+        rig.sample({});
+        assert(rig.nav.screen() == screen);
+    }
+    for (int i = 0; i < 4; ++i) {
+        assert(rig.nav.focus() == i);
+        rig.press(key1);
+    }
+    rig.press(contact(layout::desktop[3]));
+    assert(rig.nav.screen() == Screen::Battery);
+    rig.press(contact(layout::back));
+    rig.press(contact(layout::desktop[2]));
+    assert(rig.nav.screen() == Screen::Companion);
+    rig.sample({false, false, true, 100, 8});
+    rig.sample({false, false, true, 100, 80});
+    rig.sample({});
+    assert(rig.nav.screen() == Screen::Controls);
+}
+
+static void settingsDepth() {
+    Rig rig;
+    rig.open(2, false);
+    rig.press(contact(layout::back));
+    assert(rig.nav.focus() == 1);
+    rig.press(contact(layout::menuRows[0]));
+    assert(rig.nav.screen() == Screen::Setup);
+    rig.press(contact(layout::settings[5]), Action::Activate);
+    assert(rig.nav.screen() == Screen::Sleep);
+    rig.press(contact(layout::back));
+    assert(rig.nav.screen() == Screen::Setup && rig.nav.focus() == 5);
+    rig.press(contact(layout::back));
+    assert(rig.nav.screen() == Screen::Category && rig.nav.focus() == 0);
+    rig.press(contact(layout::back));
+    assert(rig.nav.screen() == Screen::Menu && rig.nav.focus() == 5);
+
+    Settings prefs;
+    for (int i = 4; i < Navigation::toolCount; ++i)
+        prefs.order[i - 4] = Navigation::toolCount + 3 - i;
+    assert(rig.nav.applySettings(prefs));
+    for (int i = 0; i < Navigation::toolCount; ++i) rig.open(i, false);
+    rig.open(menu::id<WalkieApp>, false);
+    rig.press(contact(layout::back));
+    rig.press(contact(layout::back));
+    assert(rig.nav.focus() == rig.nav.menuSize() - 1);
+    assert(!std::strcmp(rig.nav.menuLabel(rig.nav.focus()), "Developer"));
+    for (int i : {menu::id<ChatApp>, menu::id<MeshApp>}) {
+        rig.sample(key2);
+        rig.sample({}, 700);
+        rig.open(i, true, true);
+        assert(rig.nav.demoRoute() && rig.nav.controls().count == 1);
     }
 }
 
 int main() {
+    settingsDepth();
+    gestures();
     controlCenter();
     keyNavigation();
     touchNavigation();

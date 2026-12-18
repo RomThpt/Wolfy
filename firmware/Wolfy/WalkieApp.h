@@ -9,9 +9,6 @@
 namespace wolfy {
 
 class WalkieApp {
-    static constexpr Rect shortcuts[]{
-        {4, 53, 113, 37}, {123, 53, 113, 37}, {4, 94, 113, 37}, {123, 94, 113, 37}
-    };
     static constexpr Rect controls[]{
         {4, 75, 55, 27}, {63, 75, 55, 27}, {122, 75, 55, 27}, {181, 75, 55, 27},
         {4, 105, 55, 27}, {63, 105, 55, 27}, {122, 105, 55, 27}, {181, 105, 55, 27}
@@ -21,9 +18,9 @@ class WalkieApp {
     static constexpr size_t letters = sizeof alphabet - 1;
 
 public:
-    static constexpr AppDescriptor descriptor{"Walkie", shortcuts};
+    static constexpr AppDescriptor descriptor{"Walkie", layout::sessionStart};
     static constexpr AppDescriptor demoDescriptor{"Walkie", controls};
-    static constexpr int demoControl = 3;
+    static constexpr int demoControl = 0;
     static_assert(demoDescriptor.valid());
     bool active() const { return active_; }
 
@@ -88,12 +85,10 @@ public:
     template<class Canvas>
     void render(Canvas& c, int focus) const {
         if (!active_) {
-            const char* labels[]{"Meshtastic", "Private Chat", "Radio Settings", "Local Demo"};
-            if (*status_) ui::label(c, {4, 33, 232, 18}, status_, 1.5f, ui::amber);
-            for (int i = 0; i < descriptor.count; ++i) {
-                ui::tile(c, shortcuts[i], i == focus);
-                ui::label(c, shortcuts[i], labels[i], i == 2 ? 1 : 1.5f);
-            }
+            ui::label(c, {4, 33, 232, 22}, "Local demo", 2, ui::amber);
+            ui::label(c, {4, 55, 232, 25}, *status_ ? status_ : "Radio off", 1.5f);
+            ui::tile(c, layout::sessionStart[0], focus == 0);
+            ui::label(c, layout::sessionStart[0], "Start demo", 2);
             return;
         }
         char title[40], add[8];

@@ -87,8 +87,8 @@ static void demo() {
     };
     assert(!devices.walkie.send(false, "X", 1));
     const int start = WalkieApp::demoControl;
-    assert(tick(start) && !app.active() && !tick(0)); // Entry consumes a held gesture.
-    shows("Meshtastic|Private Chat|Radio Settings|Local Demo");
+    assert(tick(start) && !app.active() && !tick(-1)); // Entry consumes a held gesture.
+    shows("Local demo|Radio off|Start demo");
     assert(tick(start, "Stopping") && !app.active());
     assert(tick(start) && app.active() && !tick(-1));
     shows("A > B");

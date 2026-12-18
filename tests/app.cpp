@@ -1,6 +1,7 @@
 #include <cassert>
 #include <cstring>
 #include "Application.h"
+#include "Routes.h"
 
 using namespace wolfy;
 
@@ -218,22 +219,13 @@ struct Fixture {
         return false;
     }
 
-    // Open by title via the real page controls, including after reordering.
+    void openTool(int id, uint32_t now, bool demo = false) {
+        routes::open(app.navigation, id, [&](Input input) { poll(now, input); }, false, demo);
+    }
+
     template<class App>
-    App& open(uint32_t release = 60) {
-        auto& nav = app.navigation;
-        assert(nav.screen() == Screen::Launcher);
-        int id = Navigation::firstNative;
-        while (id < Navigation::toolCount &&
-               std::strcmp(Navigation::descriptor(id).title, App::descriptor.title)) ++id;
-        assert(id < Navigation::toolCount);
-        const int slot = nav.settings().position(id);
-        const int pages = (slot / Navigation::pageSize - nav.pageIndex() + Navigation::pageCount)
-                          % Navigation::pageCount;
-        for (int i = pages; i; --i) tap(release - i * 10, 125, 10);
-        const auto tile = layout::remote[slot % Navigation::pageSize];
-        tap(release, tile.x, tile.y);
-        assert(nav.nativeIndex() == id - Navigation::firstNative);
+    App& open(uint32_t release = 60, bool demo = false) {
+        openTool(menu::id<App>, release, demo);
         return app.toolbox.native.get<App>();
     }
 
@@ -248,7 +240,7 @@ struct Fixture {
 
 void level() {
     Fixture f;
-    f.tap(10, 150, 80);
+    f.openTool(1, 10);
     assert(f.starts == 1 && f.app.navigation.screen() == Screen::Level);
     assert(std::strcmp(f.app.battery.display().percent, "-") == 0);
 
@@ -276,15 +268,15 @@ void level() {
     assert(!f.app.level.relative() && f.stops == 1);
 
     f.available = false;
-    f.tap(780, 150, 80);
+    f.openTool(1, 780);
     assert(f.starts == 2 && f.app.level.status() == LevelStatus::Unavailable);
     f.tap(800, 10, 10);
-    assert(f.app.navigation.screen() == Screen::Launcher);
+    assert(f.app.navigation.screen() == Screen::Category);
 }
 
 void levelDisplayLoss() {
     Fixture f;
-    f.tap(10, 150, 80);
+    f.openTool(1, 10);
     f.sample = Sample::Fresh;
     for (uint32_t t = 40; t <= 320; t += 40) f.poll(t);
     assert(f.app.level.status() == LevelStatus::Stable);
@@ -301,7 +293,7 @@ void levelDisplayLoss() {
 void remoteDisplayLoss() {
     Fixture f;
     f.app.remote = Remote{NecTv{"Test TV", 0, 0, 1, 2, 3, true}};
-    f.tap(10, 150, 50);
+    f.openTool(0, 10);
     assert(f.app.remote.configured());
     constexpr Input down{false, true};
     f.poll(20, down);
@@ -314,7 +306,7 @@ void remoteDisplayLoss() {
     assert(f.app.remote.climate() && !f.app.remote.configured());
     f.tap(60, 30, 50);
     f.tap(70, 10, 10);
-    assert(!f.app.remote.climate() && f.app.navigation.screen() == Screen::Launcher);
+    assert(!f.app.remote.climate() && f.app.navigation.screen() == Screen::Category);
 }
 
 void powerAndRemote() {
@@ -322,14 +314,14 @@ void powerAndRemote() {
     assert(f.poll(0));
     const int first = f.reads;
     assert(first > 0 && !f.poll(10));
-    f.tap(20, 200, 110);
+    f.tap(20, 200, 10);
     assert(f.reads == 2 * first);
     assert(!f.poll(1019));
     assert(f.poll(1020));
     assert(f.reads == 3 * first);
 
     f.tap(1040, 10, 10);
-    f.tap(1060, 150, 50);
+    f.openTool(0, 1060);
     assert(!f.app.remote.configured());
     f.tap(1080, 30, 50);
     assert(!f.poll(31080));
@@ -350,7 +342,7 @@ void companion() {
     assert(f.poll(30000, {true}) && wolf.pose() == Pose::Wake);
     f.poll(30010);
     assert(f.app.navigation.focus() == 0);
-    f.tap(30100, 50, 80);
+    f.tap(30100, 140, 50);
     assert(f.gyroStarts == 1 && !wolf.light());
     f.tap(30200, 155, 50);
     assert(wolf.pose() == Pose::Happy && wolf.light() && !wolf.beep());
@@ -360,7 +352,7 @@ void companion() {
     assert(wolf.pose() == Pose::Howl && wolf.beep());
     f.tap(30620, 10, 10);
     assert(wolf.sound() && !wolf.light() && !wolf.beep() && f.stops == 1);
-    f.tap(30640, 50, 80);
+    f.tap(30640, 140, 50);
     f.stopOk = false;
     assert(!f.poll(60640) && f.stops == 2);
     f.stopOk = true;
@@ -382,7 +374,7 @@ void chargeReactions() {
 
 void companionDisplayLoss() {
     Fixture f;
-    f.tap(10, 50, 80);
+    f.tap(10, 140, 50);
     f.sample = Sample::Fresh;
     f.poll(30); // Arm twist and face-up detection.
     f.displayReady = false;
@@ -397,7 +389,7 @@ void companionDisplayLoss() {
 
 void motionLoss() {
     Fixture f;
-    f.tap(10, 50, 80);
+    f.tap(10, 140, 50);
     auto& wolf = f.app.companion;
     f.sample = Sample::Fresh;
     assert(!f.app.gyroReady());
@@ -422,7 +414,7 @@ void motionLoss() {
     assert(f.poll(180) && wolf.pose() == Pose::Run);
     f.tap(200, 10, 10);
     f.available = false;
-    f.tap(220, 50, 80);
+    f.tap(220, 140, 50);
     assert(!f.app.gyroReady());
     f.tap(240, 150, 80);
     assert(wolf.pose() == Pose::Howl);
@@ -430,8 +422,7 @@ void motionLoss() {
 
 void portLifecycle() {
     Fixture f;
-    f.tap(10, 125, 10);
-    f.tap(20, 50, 50);
+    f.openTool(4, 20);
     assert(f.app.navigation.screen() == Screen::Ports);
     f.poll(30, {false, false, true, 50, 50});
     f.poll(40, {false, false, true, 150, 50}); // Cancel by dragging off.
@@ -452,23 +443,23 @@ void portLifecycle() {
     f.tap(31210, 150, 110);
     f.tap(31220, 10, 10);
     f.poll(32220);
-    assert(f.ports.lines == 2 && f.app.navigation.more());
-    for (int i = 1; i < Navigation::pageCount; ++i) f.tap(32220 + 10 * i, 125, 10);
-    assert(f.poll(32220 + 10 * (Navigation::pageCount - 1) + 250) && f.app.companion.frame() == 1);
-    f.tap(32600, 125, 10);
+    assert(f.ports.lines == 2 && f.app.navigation.screen() == Screen::Category);
+    f.tap(32230, 10, 10);
+    f.tap(32240, 10, 10);
+    assert(f.poll(32490) && f.app.companion.frame() == 1);
+    f.tap(32600, 50, 110);
     f.poll(62600);
-    f.poll(62605, {false, false, true, 125, 10});
-    f.poll(62610); // Wake consumes the page change.
-    assert(f.app.navigation.more());
-    for (int i = 1; i < Navigation::pageCount; ++i) f.tap(62610 + 10 * i, 125, 10);
-    assert(f.poll(62610 + 10 * (Navigation::pageCount - 1) + 250) && f.app.companion.frame() == 1);
+    f.poll(62605, {false, false, true, 10, 10});
+    f.poll(62610); // Wake consumes Back.
+    assert(f.app.navigation.screen() == Screen::Menu);
+    f.tap(62620, 10, 10);
+    assert(f.poll(62870) && f.app.companion.frame() == 1);
 }
 
 void beaconLifecycle() {
     Fixture f;
     auto& box = f.app.toolbox;
-    f.tap(10, 125, 10);
-    f.tap(20, 150, 50);
+    f.openTool(5, 20);
     f.poll(30, {false, false, true, 190, 80});
     f.poll(40, {false, false, true, 190, 110});
     f.poll(50);
@@ -490,8 +481,7 @@ void beaconLifecycle() {
 void radioLifecycle(bool lora) {
     Fixture f;
     f.percent = 83;
-    f.tap(10, 125, 10);
-    f.tap(20, 150, 50);
+    f.openTool(5, 20);
     assert(f.app.navigation.screen() == Screen::Nearby && !f.nearby.starts);
     f.displayReady = false;
     f.tap(30, 190, 50, false);
@@ -505,7 +495,7 @@ void radioLifecycle(bool lora) {
     f.nearby.stopOk = false;
     f.tap(70, 10, 10);
     assert(f.nearby.stops == 1 && f.app.toolbox.stopping());
-    f.tap(80, 50, 110);
+    f.openTool(6, 80);
     assert(f.app.navigation.screen() == Screen::Radios);
     f.tap(90, 190, 50, false);
     assert(!f.radios.starts);
@@ -523,7 +513,7 @@ void radioLifecycle(bool lora) {
     f.poll(30135, {false, false, true, 190, 110});
     f.poll(30140);
     f.tap(30150, 10, 10);
-    f.tap(30160, 150, 50);
+    f.openTool(5, 30160);
     f.tap(30170, 190, 110, false);
     assert(f.radios.starts == 1 && f.nearby.starts == 1);
     f.radios.stopOk = true;
@@ -538,8 +528,7 @@ void radioLifecycle(bool lora) {
 void radioPulseControls() {
     Fixture f;
     auto& radio = f.app.toolbox.radios;
-    f.tap(10, 125, 10);
-    f.tap(20, 50, 110);
+    f.openTool(6, 20);
     f.tap(30, 190, 80);
     f.tap(40, 50, 80);
     assert(radio.threshold() == -75 && !f.radios.starts);
@@ -563,8 +552,7 @@ void radioPulseControls() {
 void channelControls() {
     Fixture f;
     auto& radio = f.app.toolbox.radios;
-    f.tap(10, 125, 10);
-    f.tap(20, 50, 110);
+    f.openTool(6, 20);
     f.tap(30, 190, 110);
     assert(f.radios.channel == 15 && radio.channelStats(15).count == 1);
     f.poll(40, {true});
@@ -583,8 +571,7 @@ void channelControls() {
 void staleActivation() {
     Fixture f;
     f.percent = 83;
-    f.tap(10, 125, 10);
-    f.tap(20, 150, 50);
+    f.openTool(5, 20);
     f.tap(30, 190, 110);
     const Input stop{false, false, true, 190, 110};
     f.poll(40, stop);
@@ -605,7 +592,7 @@ void staleActivation() {
     assert(f.nearby.starts == 2 && !f.app.toolbox.stopping());
 
     f.tap(120, 10, 10);
-    f.tap(130, 50, 110);
+    f.openTool(6, 130);
     f.tap(140, 190, 50);
     f.poll(20140);
     f.poll(40140);
@@ -619,17 +606,16 @@ void staleActivation() {
     f.poll(60180, key2);
     f.poll(60880, key2);
     f.poll(60900);
-    assert(f.app.navigation.more() && f.radios.starts == 2);
-    f.tap(60910, 150, 50);
+    assert(f.app.navigation.screen() == Screen::Launcher && f.radios.starts == 2);
+    f.openTool(5, 60910);
     f.tap(60920, 10, 10);
-    assert(f.app.navigation.more() && f.app.toolbox.stopping());
+    assert(f.app.navigation.screen() == Screen::Category && f.app.toolbox.stopping());
 }
 
 void themeLifecycle() {
     Fixture f;
     auto& install = f.app.toolbox.themes;
-    f.tap(10, 125, 10);
-    f.tap(20, 150, 110);
+    f.openTool(7, 20);
     assert(f.app.navigation.screen() == Screen::Themes && !f.themes.starts);
     f.displayReady = false;
     f.tap(30, 190, 110, false);
@@ -675,16 +661,15 @@ void themeLifecycle() {
 void themeRadioExclusion() {
     Fixture f;
     f.percent = 83;
-    f.tap(10, 125, 10);
-    f.tap(20, 150, 110);
+    f.openTool(7, 20);
     f.tap(30, 190, 80);
     f.themes.stopOk = false;
     f.tap(40, 10, 10);
-    assert(f.app.navigation.more() && f.app.toolbox.stopping());
-    f.tap(50, 150, 50);
+    assert(f.app.navigation.screen() == Screen::Category && f.app.toolbox.stopping());
+    f.openTool(5, 50);
     f.tap(60, 190, 50, false);
     f.tap(70, 10, 10);
-    f.tap(80, 50, 110);
+    f.openTool(6, 80);
     f.tap(90, 190, 110, false);
     assert(!f.nearby.starts && !f.radios.starts);
     f.poll(30090);
@@ -697,7 +682,7 @@ void themeRadioExclusion() {
     assert(f.radios.starts == 1);
     f.radios.stopOk = false;
     f.tap(30130, 10, 10);
-    f.tap(30140, 150, 110);
+    f.openTool(7, 30140);
     f.tap(30150, 190, 80, false);
     const Input usb{false, false, true, 190, 50};
     f.poll(30160, usb);
@@ -742,12 +727,12 @@ void controlsAndSystem() {
     assert(f.system.reads == 3 && f.app.navigation.nativeIndex() == 0);
     f.tap(31130, 10, 10);
     f.poll(33000);
-    assert(f.system.reads == 3 && f.app.navigation.focus() == Navigation::firstNative);
+    assert(f.system.reads == 3 && f.app.navigation.screen() == Screen::Controls && f.app.navigation.focus() == 3);
 }
 
 void progression() {
     Fixture f;
-    f.tap(10, 50, 80);
+    f.tap(10, 140, 50);
     f.sample = Sample::Fresh;
     f.poll(50);
     f.gravity = -1;
@@ -764,8 +749,7 @@ void progression() {
     f.poll(2120);
     assert(f.app.companion.pose() == Pose::Shake && f.app.companion.life().xp() == 2);
     f.tap(2130, 10, 10);
-    f.tap(2140, 125, 10);
-    f.tap(2150, 150, 110);
+    f.openTool(7, 2150);
     f.tap(2160, 190, 80);
     f.themes.result = Transfer::Committed;
     f.poll(2170);
@@ -777,8 +761,7 @@ void progression() {
 
 void sleepBlocked() {
     Fixture f;
-    f.tap(10, 125, 10);
-    f.tap(20, 50, 110);
+    f.openTool(6, 20);
     f.tap(30, 190, 50);
     f.radios.stopOk = false;
     f.tap(40, 10, 10);
@@ -847,13 +830,10 @@ void offlineEntry() {
     Fixture f;
     for (int id = 0; id < Navigation::toolCount; ++id) {
         const int time = 10 + 800 * id;
-        f.poll(time, {false, true});
-        f.poll(time + 10);
+        f.openTool(id, time);
         f.poll(time + 20, {false, true});
         f.poll(time + 720);
-        assert(f.app.navigation.screen() == Screen::Launcher && f.app.navigation.focus() == id);
-        f.poll(time + 730, {true});
-        f.poll(time + 740);
+        assert(f.app.navigation.screen() == Screen::Launcher);
     }
     assert(!f.app.navigation.focus());
     assert(!f.nearby.starts && !f.radios.starts && !f.themes.starts && !f.hid.starts);
@@ -1045,10 +1025,7 @@ void hidLifecycle() {
     f.poll(30240, stop);
     f.poll(30250);
     f.tap(30260, 10, 10);
-    for (int i = 0; i < Navigation::pageCount && f.app.navigation.pageIndex() != 1; ++i)
-        f.tap(30266 + 6 * i, 125, 10);
-    assert(f.app.navigation.pageIndex() == 1);
-    f.tap(30300, 50, 110);
+    f.openTool(6, 30300);
     f.tap(30310, 190, 50, false);
     assert(!f.radios.starts);
     const Input key{false, true};
@@ -1135,7 +1112,7 @@ void librarySession() {
     assert(!std::memcmp(&candidate, &nav.settings(), sizeof candidate));
     assert(nav.nativeIndex() == id - Navigation::firstNative);
     f.tap(120, 10, 10);
-    assert(nav.focus() == 4);
+    assert(nav.screen() == Screen::Category && nav.menuTool(nav.focus()) == id);
     f.open<LibraryApp>(130);
     f.tap(140, 50, 110);
     f.poll(150);
@@ -1193,11 +1170,7 @@ void fskLifecycle() {
     assert(!app.active() && f.fsk.starts == 1);
     f.tap(30120, 10, 10);
     uint32_t nextTap = 30130;
-    for (int i = 0; i < Navigation::pageCount && f.app.navigation.pageIndex() != 1; ++i) {
-        f.tap(nextTap, 125, 10);
-        nextTap += 10;
-    }
-    f.tap(nextTap, 50, 110);
+    f.openTool(6, nextTap);
     assert(f.app.navigation.screen() == Screen::Radios);
     const Input start{false, false, true, 190, 50};
     f.poll(nextTap + 10, start);
@@ -1211,17 +1184,18 @@ void fskLifecycle() {
 
 void chatLifecycle() {
     Fixture f;
-    auto& app = f.open<ChatApp>(100);
+    auto& app = f.open<ChatApp>(100, true);
     assert(f.app.navigation.nativeIndex() + Navigation::firstNative == 23);
     assert(!app.active() && !f.chat.starts);
-    f.tap(110, 20, 80);
+    f.tap(110, 20, 110);
     assert(app.active() && f.chat.demo && !std::strcmp(f.app.toolbox.radioStatus(), "Off"));
     f.tap(120, 200, 80);
     f.tap(130, 80, 80);
     assert(!std::strcmp(app.inbox(), "Ready"));
     f.tap(140, 20, 80);
     assert(!app.active() && !*app.inbox());
-    f.tap(150, 80, 80);
+    f.open<ChatApp>(145);
+    f.tap(150, 80, 110);
     assert(app.live() && !std::strcmp(f.app.toolbox.radioStatus(), "Chat"));
     f.tap(160, 20, 80);
     f.tap(170, 200, 80);
@@ -1239,7 +1213,7 @@ void chatLifecycle() {
 
 void meshLifecycle() {
     Fixture f;
-    auto& app = f.open<MeshApp>(100);
+    auto& app = f.open<MeshApp>(100, true);
     assert(f.app.navigation.nativeIndex() + Navigation::firstNative == 24);
     assert(!app.active() && !f.mesh.starts && !f.mesh.reads);
     f.tap(110, 75, 110);
@@ -1247,6 +1221,7 @@ void meshLifecycle() {
     f.tap(120, 200, 110);
     f.tap(130, 25, 110);
     assert(!app.active() && !f.mesh.starts);
+    f.open<MeshApp>(135);
     f.tap(140, 25, 110);
     assert(app.role() == MeshRole::Relay && !f.mesh.starts);
     f.tap(150, 75, 110);
@@ -1262,6 +1237,32 @@ void meshLifecycle() {
     assert(!f.app.toolbox.stopping() && f.mesh.starts == 1);
 }
 
+void activeBack() {
+    for (int id : {menu::id<WalkieApp>, menu::id<ChatApp>, menu::id<MeshApp>}) {
+        Fixture f;
+        auto& nav = f.app.navigation;
+        f.openTool(id, 100, true);
+        f.tap(110, 150, 110);
+        assert(nav.controls().count > 1);
+        assert(!f.radios.starts && !f.mesh.starts && !std::strcmp(f.app.toolbox.radioStatus(), "Off"));
+        f.tap(120, 10, 10);
+        assert(nav.screen() == Screen::Developer && nav.menuTool(nav.focus()) == id);
+        assert(!f.app.toolbox.native.get<ChatApp>().active());
+        assert(!f.app.toolbox.native.get<WalkieApp>().active());
+        assert(!f.app.toolbox.native.get<MeshApp>().active());
+    }
+    Fixture f;
+    auto& chat = f.open<ChatApp>(100);
+    f.tap(110, 100, 110);
+    assert(chat.live());
+    f.poll(120, {false, false, true, 10, 90});
+    f.poll(130, {false, false, true, 90, 90});
+    f.poll(140);
+    assert(!chat.live() && !chat.antenna() && f.chat.stops == 1);
+    auto& nav = f.app.navigation;
+    assert(nav.screen() == Screen::Category && nav.menuTool(nav.focus()) == menu::id<ChatApp>);
+}
+
 void walkieShortcuts() {
     Fixture f;
     auto& nav = f.app.navigation;
@@ -1274,38 +1275,44 @@ void walkieShortcuts() {
     std::swap(reordered.order[chat + Navigation::firstNative - 4], reordered.order[2]);
     std::swap(reordered.order[setup + Navigation::firstNative - 4], reordered.order[3]);
     std::swap(reordered.order[meshtastic + Navigation::firstNative - 4], reordered.order[4]);
+    reordered.favorites[0] = menu::id<WalkieApp>;
     assert(nav.applySettings(reordered));
-    f.open<WalkieApp>(100);
-    assert(nav.nativeIndex() == walkie && nav.focus() == 0);
-
+    f.tap(90, 150, 110);
+    f.tap(100, 50, 50);
+    assert(nav.screen() == Screen::Category && !std::strcmp(nav.menuTitle(), "Messages"));
+    assert(!nav.demoRoute());
     f.poll(30100);
     assert(!nav.awake());
     f.poll(30110, {false, false, true, 150, 70});
     f.poll(30120);
-    assert(nav.awake() && nav.nativeIndex() == walkie && !f.chat.starts);
-    f.tap(30130, 150, 70);
-    assert(nav.nativeIndex() == chat && nav.focus() == 0 && !f.chat.starts);
-    f.tap(30140, 10, 10);
-    assert(nav.nativeIndex() == walkie && nav.focus() == 1);
-
-    f.poll(30150, {true});
-    f.poll(30160);
-    assert(nav.focus() == 2);
-    f.poll(30170, {false, true});
-    f.poll(30180);
+    assert(nav.awake() && nav.screen() == Screen::Category && !f.chat.starts);
+    auto chooseMessage = [&](int app, int now) {
+        for (int i = 0; i < 3; ++i) {
+            if (nav.menuTool(i) != app + Navigation::firstNative) continue;
+            f.tap(now, 100, layout::menuRows[i].y + 10);
+            assert(nav.nativeIndex() == app && nav.focus() == 0 && !nav.demoRoute());
+            f.tap(now + 10, 10, 10);
+            assert(nav.screen() == Screen::Category && nav.focus() == i);
+            return;
+        }
+        assert(false);
+    };
+    chooseMessage(chat, 30130);
+    f.meshtastic.eligible = true;
+    chooseMessage(meshtastic, 30150);
+    assert(!f.meshtastic.starts && !f.chat.starts);
+    f.tap(30170, 10, 10);
+    assert(nav.screen() == Screen::Controls && nav.focus() == 0);
+    f.open<RadioSettingsApp>(30180);
     assert(nav.nativeIndex() == setup && !f.radioSetup.config.france);
     f.poll(30190, {false, true});
     f.poll(30890, {false, true});
     f.poll(30900);
-    assert(nav.screen() == Screen::Launcher && nav.focus() == 5);
-
-    f.meshtastic.eligible = true;
+    assert(nav.screen() == Screen::Launcher && nav.focus() == 0);
     f.open<WalkieApp>(30920);
-    f.poll(30930, {false, true});
-    f.poll(30940);
-    assert(nav.nativeIndex() == meshtastic && nav.focus() == 0 && !f.meshtastic.starts);
+    assert(nav.nativeIndex() == walkie && nav.demoRoute());
     f.tap(30950, 10, 10);
-    assert(nav.nativeIndex() == walkie && nav.focus() == 0 && !f.meshtastic.starts);
+    assert(nav.screen() == Screen::Developer && nav.focus() == 0);
     assert(!std::memcmp(&nav.settings(), &reordered, sizeof reordered));
     assert(!f.chat.starts && !f.radios.starts && !std::strcmp(f.app.toolbox.radioStatus(), "Off"));
 }
@@ -1401,6 +1408,7 @@ void meshtasticLifecycle() {
 }
 
 int main() {
+    activeBack();
     walkieShortcuts();
     meshtasticLifecycle();
     pairLifecycle();

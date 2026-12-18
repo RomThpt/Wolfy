@@ -112,17 +112,15 @@ public:
         const auto before = controlState();
         native.get<MusicApp>().setVolume(nav.settings().sound ? nav.settings().volume : 0);
         if (nav.woke()) native.update(-1, now, -1, devices, radioStatus());
-        const auto& walkie = native.get<WalkieApp>();
-        bool redirected = false;
-        if (active && !blocked && nav.nativeIndex() == NativeApps::indexOf<WalkieApp>() &&
-            !walkie.active() && pressed >= 0 && pressed < WalkieApp::demoControl) {
-            static constexpr int shortcuts[]{NativeApps::indexOf<MeshtasticApp>(), NativeApps::indexOf<ChatApp>(),
-                                             NativeApps::indexOf<RadioSettingsApp>()};
-            redirected = nav.openNativeShortcut(shortcuts[pressed]);
-        }
         const int index = displayReady && nav.awake() ? nav.nativeIndex() : -1;
-        const bool appChange = native.update(index, now, blocked || redirected ? -1 : pressed, devices, radioStatus());
-        nav.setWalkieDemo(walkie.active());
+        auto& chat = native.get<ChatApp>();
+        auto& mesh = native.get<MeshApp>();
+        chat.setDemoRoute(nav.demoRoute());
+        mesh.setDemoRoute(nav.demoRoute());
+        const bool appChange = native.update(index, now, blocked ? -1 : nav.nativeAction(pressed),
+                                             devices, radioStatus());
+        nav.setSessionControls(native.get<WalkieApp>().active() || chat.active() ||
+                               mesh.role() != MeshRole::Locked);
         if (before != controlState()) {
             nav.cancelActivation();
             return true;

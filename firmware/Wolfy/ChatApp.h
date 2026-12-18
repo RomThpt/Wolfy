@@ -19,6 +19,10 @@ class ChatApp {
 
 public:
     static constexpr AppDescriptor descriptor{"LoRa Chat", controls};
+    void setDemoRoute(bool demo) {
+        if (demo != demoRoute_) status_ = demo ? "Local demo" : "Attach LoRa antenna";
+        demoRoute_ = demo;
+    }
     bool active() const { return active_; }
     bool live() const { return active_ && !demo_; }
     bool stopping() const { return stopping_; }
@@ -98,7 +102,7 @@ public:
     template<class Devices>
     void leave(Devices& devices) {
         if (active_) stop(devices.chat, "");
-        status_ = "Attach LoRa antenna";
+        status_ = demoRoute_ ? "Local demo" : "Attach LoRa antenna";
     }
 
     template<class Canvas>
@@ -115,14 +119,17 @@ public:
             ui::label(c, {30, 60, 206, 13}, *text_ ? text_ : "-", 1);
         } else {
             ui::label(c, {4, 33, 232, 20}, stopping_ ? "Stopping..." : status_, 1.5f, ui::amber);
-            ui::label(c, {4, 53, 232, 20}, txEnabled_ ? "EU868" : "LoRa TX locked", 1.5f);
+            ui::label(c, {4, 53, 232, 20}, demoRoute_ ? "Radio off" : txEnabled_ ? "EU868" : "LoRa TX locked", 1.5f);
+            ui::tile(c, layout::sessionStart[0], focus == 0);
+            ui::label(c, layout::sessionStart[0], demoRoute_ ? "Start demo" : "Listen", 2);
+            return;
         }
         std::snprintf(add, sizeof add, "Add %c", alphabet[letter_]);
-        const char* names[]{!active_ ? "Demo" : demo_ ? "Stop" : antenna_ ? "Ant OK" : "Ant?",
-                            !active_ ? "Listen" : demo_ ? "Swap" : "Stop", "Phrase", "Send",
+        const char* names[]{demo_ ? "Stop" : antenna_ ? "Ant OK" : "Ant?",
+                            demo_ ? "Swap" : "Stop", "Phrase", "Send",
                             "Prev", "Next", alphabet[letter_] == ' ' ? "Space" : add, "Del"};
         for (int i = 0; i < descriptor.count; ++i) {
-            const bool enabled = !stopping_ && (active_ || i < 2) &&
+            const bool enabled = !stopping_ &&
                 (!live() || ((i != 0 || txEnabled_) && (i != 3 || (txEnabled_ && antenna_))));
             ui::tile(c, controls[i], focus == i);
             ui::label(c, controls[i], names[i], std::strlen(names[i]) > 5 ? 1 : 1.5f,
@@ -148,6 +155,7 @@ private:
         std::snprintf(text_, sizeof text_, "%s", phrases[0]);
     }
 
+    bool demoRoute_ = false;
     bool txEnabled_ = false;
     bool active_ = false, demo_ = false, stopping_ = false, antenna_ = false;
     bool side_ = false, sent_ = false;

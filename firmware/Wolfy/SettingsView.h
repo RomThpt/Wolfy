@@ -18,9 +18,9 @@ void settingsView(Canvas& c, const Navigation& nav, bool saved) {
               enabled ? white : muted);
     };
     if (nav.screen() == Screen::Controls) {
-        label(c, {49, 0, 60, 32}, "Controls", 1);
+        label(c, {49, 0, 60, 32}, "Favorites", 1);
         for (int i = 0; i < 4; ++i)
-            button(layout::controls, i, Navigation::descriptor(prefs.favorites[i]).title);
+            button(layout::controls, i, Navigation::favoriteName(prefs.favorites[i]));
         button(layout::controls, 4, "Setup");
     } else if (nav.screen() == Screen::Setup) {
         const char* volumes[]{"Muted", "Vol low", "Vol mid", "Vol high"};
@@ -35,15 +35,15 @@ void settingsView(Canvas& c, const Navigation& nav, bool saved) {
         const int slot = nav.selectedSlot();
         const int favorite = nav.favoriteSlot();
         std::snprintf(text, sizeof text, "%d. %s%s", slot + 1,
-                      Navigation::descriptor(prefs.tool(slot)).title, saved ? "" : " !");
+                      Navigation::favoriteName(prefs.tool(slot)), saved ? "" : " !");
         label(c, layout::title, text, std::strlen(text) <= 14 ? 1.5f : 1);
         button(layout::settings, 0, "< Tool");
         button(layout::settings, 1, "Tool >");
-        button(layout::settings, 2, slot < 4 ? "Fixed" : "Earlier", slot > 4);
-        button(layout::settings, 3, slot < 4 ? "Fixed" : "Later",
-               slot >= 4 && slot + 1 < Navigation::toolCount);
+        const bool fixed = !nav.canMove(-1) && !nav.canMove(1);
+        button(layout::settings, 2, fixed ? "Fixed" : "Earlier", nav.canMove(-1));
+        button(layout::settings, 3, fixed ? "Fixed" : "Later", nav.canMove(1));
         std::snprintf(text, sizeof text, "%d: %s", favorite + 1,
-                      Navigation::descriptor(prefs.favorites[favorite]).title);
+                      Navigation::favoriteName(prefs.favorites[favorite]));
         button(layout::settings, 4, text);
         button(layout::settings, 5, "Pin here");
     } else if (nav.screen() == Screen::Clock) {

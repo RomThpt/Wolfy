@@ -6,7 +6,7 @@
 namespace wolfy {
 
 // IDs follow registration order. Reserve future IDs so appending an app
-// keeps the same on-flash format. The mascot and first page stay fixed.
+// keeps the same on-flash format. IDs 0 through 3 stay fixed.
 struct Settings {
     static constexpr int capacity = 36;
     uint8_t version = 1;

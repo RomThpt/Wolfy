@@ -1,4 +1,5 @@
 #include "Screens.h"
+#include "Routes.h"
 
 #include <cassert>
 #include <string>
@@ -86,17 +87,14 @@ static void next(Navigation& nav) {
 static void launcherAndRemote() {
     Canvas c;
     Navigation nav;
-    for (auto tool : layout::tools) {
+    for (auto tile : layout::desktop) {
         renderScreen(c, nav, {}, {}, "", false, "");
-        assert(c.has("Wolfy", layout::tools[3]) && c.has("-", layout::battery));
-        assert(c.has("Remote", layout::tools[0]) && c.has("Level", layout::tools[1]));
-        assert(c.has("Battery", layout::tools[2]));
-        assert(c.has(("1/" + std::to_string(Navigation::pageCount) + " >").c_str(), layout::page));
-        c.checkFocus(tool);
+        assert(c.has("Menu", layout::desktop[0]) && c.has("Favorites", layout::desktop[1]));
+        assert(c.has("-", layout::battery) && c.has("UTC"));
+        if (nav.focus() == 3) c.checkFocus(tile);
         next(nav);
     }
-    while (nav.more()) tap(nav, layout::page);
-    tap(nav, layout::tools[0]);
+    routes::open(nav, 0);
     renderScreen(c, nav, {}, {}, "", false, "Sent");
     assert(c.has("Back", layout::back) && c.has("No remote configured", layout::title));
     assert(!c.has("Sent"));
@@ -122,23 +120,20 @@ static void launcherAndRemote() {
     }
 }
 
-static void secondPage() {
+static void deviceTools() {
     Canvas c;
     Navigation nav;
     const char* names[] = {"Ports", "Nearby", "Radios", "Themes"};
     const char* states[] = {"Qwiic", "Sharing off", "Radios off", "Evergreen"};
-    tap(nav, layout::page);
     for (int i = 0; i < int(std::size(names)); ++i) {
-        renderScreen(c, nav, {}, {}, "", false, "");
-        assert(c.has(("2/" + std::to_string(Navigation::pageCount) + " >").c_str(), layout::page));
-        assert(c.has(names[i], layout::remote[i]));
-        c.checkFocus(layout::remote[i]);
-        tap(nav, layout::remote[i]);
+        routes::open(nav, i + 4);
         renderScreen(c, nav, {}, {}, "", false, "");
         assert(c.has(names[i], layout::title) && c.has(states[i]));
-        c.checkFocus(Navigation::descriptor(i + Navigation::pageSize).controls[0]);
+        c.checkFocus(Navigation::descriptor(i + 4).controls[0]);
         tap(nav, layout::back);
-        next(nav);
+        renderScreen(c, nav, {}, {}, "", false, "");
+        const int row = nav.focus() - layout::menuFirst(nav.focus(), nav.menuSize());
+        assert(c.has(names[i], layout::menuRows[row]));
     }
 }
 
@@ -146,7 +141,7 @@ static void companionStates() {
     Canvas c;
     Navigation nav;
     Companion wolf;
-    tap(nav, layout::tools[3]);
+    tap(nav, layout::desktop[2]);
     wolf.enter(0);
     for (auto button : layout::companion) {
         renderScreen(c, nav, {}, {}, "", false, "", wolf);
@@ -156,20 +151,20 @@ static void companionStates() {
         assert(c.has("Sound off", layout::companion[2]));
         next(nav);
     }
-    assert(c.has("Twist", layout::tools[3]));
+    assert(c.has("Twist", layout::mascot));
     renderScreen(c, nav, {}, {}, "", false, "", wolf, true, false);
-    assert(c.has("No gyro", layout::tools[3]));
+    assert(c.has("No gyro", layout::mascot));
     wolf.setSound(true);
     wolf.howl(0);
     renderScreen(c, nav, {}, {}, "", false, "", wolf, false, false);
-    assert(c.has("Sound on", layout::companion[2]) && c.has("Unsaved", layout::tools[3]));
+    assert(c.has("Sound on", layout::companion[2]) && c.has("Unsaved", layout::mascot));
 }
 
 static void levelStates() {
     Canvas c;
     Navigation nav;
     Level level;
-    tap(nav, layout::tools[1]);
+    routes::open(nav, 1);
     auto draw = [&] { renderScreen(c, nav, {}, level, "", false, ""); };
     draw();
     assert(c.has("Sensor unavailable") && !c.bubbles);
@@ -202,7 +197,7 @@ static void levelStates() {
 static void batteryStates() {
     Canvas c;
     Navigation nav;
-    tap(nav, layout::tools[2]);
+    tap(nav, layout::desktop[3]);
     renderScreen(c, nav, {}, {}, "", false, "");
     assert(c.has("?", layout::battery) && c.has("-", layout::battery));
     int dashes = 0;
@@ -242,8 +237,7 @@ static void radioPulse() {
     };
     Toolbox box;
     Navigation nav;
-    tap(nav, layout::page);
-    tap(nav, layout::remote[2]);
+    routes::open(nav, 6);
     for (int i = 0; i <= 50; ++i) {
         PulseCanvas c;
         receiver.dbm = i == 50 ? 0 : -128;
@@ -306,16 +300,16 @@ static void customTheme() {
     Navigation nav;
     Canvas c;
     for (int i = 0; i < Navigation::toolCount; ++i) {
-        const auto button = nav.more() ? layout::remote[i % Navigation::pageSize] : layout::tools[i];
-        renderScreen(c, nav, {}, {}, "", false, "");
-        c.checkFocus(button);
-        assert(c.background == 0 && ui::amber == 0xffff && ui::mint == ui::amber);
-        tap(nav, button);
+        routes::open(nav, i);
         renderScreen(c, nav, {}, {}, "", false, "");
         assert(c.background == 0 && c.has("Back"));
         if (nav.screen() == Screen::Themes) assert(c.has(theme::name()));
         tap(nav, layout::back);
-        next(nav);
+        renderScreen(c, nav, {}, {}, "", false, "");
+        assert(c.background == 0 && ui::amber == 0xffff && ui::mint == ui::amber);
+        const int row = nav.focus() - layout::menuFirst(nav.focus(), nav.menuSize());
+        assert(c.has(nav.menuLabel(nav.focus()), layout::menuRows[row]));
+        assert(c.has(">", layout::menuRows[row]));
     }
     theme::apply(nullptr);
     renderScreen(c, nav, {}, {}, "", false, "");
@@ -336,7 +330,7 @@ static void systemView() {
     nav.update(0, {false, false, true, 110, 90});
     nav.update(0, {});
     renderScreen(c, nav, {}, {}, "", false, "");
-    assert(c.has("Controls") && c.has("System", layout::remote[3]));
+    assert(c.has("Favorites") && c.has("System", layout::remote[3]));
     c.checkFocus(layout::remote[0]);
     tap(nav, layout::remote[3]);
     auto draw = [&](uint32_t t, const char* status) {
@@ -351,8 +345,8 @@ static void systemView() {
     assert(c.has("1d 01:01:01") && c.has("23:59") && c.has("Off"));
     tap(nav, layout::back);
     renderScreen(c, nav, {}, {}, "", false, "");
-    assert(c.has("System", layout::remote[0]));
-    c.checkFocus(layout::remote[0]);
+    assert(c.has("System", layout::remote[3]));
+    c.checkFocus(layout::remote[3]);
 }
 
 static void homeView() {
@@ -408,15 +402,33 @@ static void musicView() {
     assert(c.has("No buzzer") && c.has("Play"));
 }
 
+static void messageModes() {
+    for (int id : {menu::id<ChatApp>, menu::id<MeshApp>}) {
+        for (bool demo : {false, true}) {
+            Canvas c;
+            Navigation nav;
+            Toolbox box;
+            routes::open(nav, id, demo);
+            box.native.get<ChatApp>().setDemoRoute(nav.demoRoute());
+            box.native.get<MeshApp>().setDemoRoute(nav.demoRoute());
+            renderScreen(c, nav, {}, {}, "", false, "", {}, true, true, box);
+            const auto start = layout::sessionStart[0];
+            c.checkFocus(start);
+            assert(c.has(demo ? "Start demo" : id == menu::id<ChatApp> ? "Listen" : "Ant OK", start));
+            assert(c.has("Radio off") == demo && c.has("Local demo") == demo);
+        }
+    }
+}
+
 static void arrange() {
     Canvas c;
     Navigation nav;
     auto draw = [&] { renderScreen(c, nav, {}, {}, "", false, ""); };
     nav.launcherUtc = 1439;
     draw();
-    assert(c.has("23:59", layout::page));
+    assert(c.has("23:59", layout::header));
     const auto normal = ui::white;
-    tap(nav, layout::page);
+    routes::open(nav, 4);
     nav.update(0, {false, false, true, 110, 0});
     nav.update(0, {false, false, true, 110, 90});
     nav.update(0, {});
@@ -442,7 +454,7 @@ static void arrange() {
     for (int i = 0; i < 4; ++i) tap(nav, layout::settings[3]);
     tap(nav, layout::settings[5]);
     draw();
-    assert(c.has("9. Ports") && c.has("1: Ports"));
+    assert(c.has("10. Ports") && c.has("1: Ports"));
     tap(nav, layout::back);
     tap(nav, layout::back);
     draw();
@@ -451,18 +463,23 @@ static void arrange() {
     assert(nav.screen() == Screen::Ports);
     tap(nav, layout::back);
     draw();
-    assert(nav.focus() == 8 && c.has("Ports", layout::remote[0]));
-    tap(nav, layout::remote[0]);
-    assert(nav.screen() == Screen::Ports);
-    tap(nav, layout::back);
-    while (nav.pageIndex() != 1) tap(nav, layout::page);
-    draw();
-    assert(c.has("System", layout::remote[3]));
-    tap(nav, layout::remote[3]);
-    assert(nav.nativeIndex() == 0);
+    assert(nav.focus() == 0 && c.has("Ports", layout::controls[0]));
+    Navigation restored;
+    assert(restored.applySettings(nav.settings()));
+    routes::open(restored, 4);
+    tap(restored, layout::back);
+    assert(restored.screen() == Screen::Category && restored.focus() == 5);
+    assert(!std::strcmp(restored.menuLabel(1), "Sensors"));
+    renderScreen(c, restored, {}, {}, "", false, "");
+    assert(c.has("Ports", layout::menuRows[2]));
+    tap(restored, layout::menuRows[2]);
+    assert(restored.screen() == Screen::Ports);
+    routes::open(restored, 8);
+    assert(restored.nativeIndex() == 0);
 }
 
 int main() {
+    messageModes();
     musicView();
     homeView();
     arrange();
@@ -470,7 +487,7 @@ int main() {
     customTheme();
     radioPulse();
     launcherAndRemote();
-    secondPage();
+    deviceTools();
     companionStates();
     levelStates();
     batteryStates();

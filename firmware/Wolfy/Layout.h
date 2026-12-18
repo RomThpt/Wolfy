@@ -13,7 +13,6 @@ struct Rect {
 // All positions are in landscape pixels, in keyboard traversal order.
 namespace layout {
 inline constexpr Rect header{0, 0, 240, 32};
-inline constexpr Rect page{101, 0, 76, 27};
 inline constexpr Rect back{0, 0, 48, 32};
 inline constexpr Rect title{52, 0, 128, 32};
 inline constexpr Rect battery{184, 0, 56, 32};
@@ -21,9 +20,8 @@ inline constexpr Rect battery{184, 0, 56, 32};
 inline constexpr Rect companion[]{
     {101, 33, 135, 30}, {101, 67, 135, 30}, {101, 101, 135, 30}
 };
-inline constexpr Rect tools[]{
-    companion[0], companion[1], companion[2], {4, 33, 92, 98}
-};
+inline constexpr Rect mascot{4, 33, 92, 98};
+inline constexpr Rect sessionStart[]{{4, 85, 232, 46}};
 inline constexpr Rect remote[]{
     {4, 35, 113, 46}, {123, 35, 113, 46},
     {4, 85, 113, 46}, {123, 85, 113, 46}

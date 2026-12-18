@@ -16,6 +16,10 @@ class MeshApp {
 public:
     static constexpr AppDescriptor descriptor{"Mesh", controls};
     MeshRole role() const { return role_; }
+    void setDemoRoute(bool demo) {
+        if (demo != demoRoute_) status_ = demo ? "Local demo" : "Confirm antenna";
+        demoRoute_ = demo;
+    }
     bool active() const { return active_; }
     bool live() const { return active_ && role_ != MeshRole::Demo; }
     bool stopping() const { return stopping_; }
@@ -96,7 +100,7 @@ public:
     template<class Devices>
     void leave(Devices& devices) {
         if (role_ != MeshRole::Locked) stop(devices.mesh, "");
-        status_ = "Confirm antenna";
+        status_ = demoRoute_ ? "Local demo" : "Confirm antenna";
     }
 
     template<class Canvas>
@@ -106,10 +110,16 @@ public:
         const bool demo = role_ == MeshRole::Demo;
         const bool endpoint = active_ && !relay;
         ui::label(c, {4, 34, 232, 19}, stopping_ ? "Stopping" : status_, 1.5f, ui::amber);
+        if (!armed) {
+            ui::label(c, {4, 54, 232, 18}, demoRoute_ ? "Radio off" : "Owned nodes only", 1, ui::muted);
+            ui::tile(c, layout::sessionStart[0], focus == 0);
+            ui::label(c, layout::sessionStart[0], demoRoute_ ? "Start demo" : "Ant OK", 2);
+            return;
+        }
         ui::label(c, {4, 54, 232, 18}, endpoint ? (*inbox_ ? inbox_ : demo ? "Radio off" : "No messages") :
                   relay ? "Encrypted relay" : "Owned nodes only", 1, ui::muted);
         ui::label(c, {4, 74, 232, 19}, endpoint ? phrases[phrase_] : "2 relays max", 1.5f);
-        const char* labels[]{armed ? "Stop" : "Ant OK", !armed || demo ? "Demo" : relay ? "Relay" : "Start",
+        const char* labels[]{"Stop", demo ? "Demo" : relay ? "Relay" : "Start",
                              "Phrase", "Send"};
         const bool enabled[]{true, !active_, endpoint, endpoint};
         for (int i = 0; i < 4; ++i) {
@@ -131,6 +141,7 @@ private:
         return true;
     }
 
+    bool demoRoute_ = false;
     MeshRole role_ = MeshRole::Locked;
     bool active_ = false, stopping_ = false, sent_ = false;
     uint32_t since_ = 0, lastTx_ = 0;
