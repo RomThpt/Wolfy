@@ -1,23 +1,20 @@
 # Walkie
 
-Open **Walkie** to choose how to send a message.
+To try two simulated boards on one Wolfy, open **Menu → Settings →
+Developer → Walkie demo**. The other Developer rows open the
+[LoRa Chat demo](chat.md#local-demo) and [Mesh demo](mesh.md#try-the-demo).
+Each waits for **Start demo** and keeps the radio off.
 
-- **Meshtastic** opens the [public-channel text tool](meshtastic.md). Use it for text that
-  anyone monitoring that channel may read.
-- **Private Chat** opens [LoRa Chat](chat.md#owned-pair) for a pair of
-  owned boards. Use [Radio Pair](pair.md) to provision the pair before listening.
-- **Radio Settings** opens the [France EU868 controls](radio-settings.md)
-  for region, antenna confirmation and transmission permission.
-- **Local Demo** simulates boards A and B in the same device's RAM.
-
-Each shortcut opens its destination at rest. Select the destination's
-own controls when ready to start. Tap **Back** to return to Walkie or hold
-KEY2 to return to the launcher. Studio simulates the screens offline.
+For live messaging, open **Menu → Messages**. An old Walkie favorite
+now opens this list. Pick [Meshtastic](meshtastic.md) for public text,
+[LoRa Chat](chat.md#owned-pair) for two owned boards or [Mesh](mesh.md)
+for a relay. [Radio Settings](radio-settings.md) and [Radio Pair](pair.md)
+are in **Menu → Settings**. Selecting a tool starts no radio session.
 
 ## Try a conversation
 
-1. Select **Local Demo**. The SX1262 stays off and messages stay in RAM. A sends to B first. Both inboxes start empty and
-   the outgoing draft reads **Ready**.
+1. In Walkie demo, choose **Start demo**. A sends to B first. Both
+   inboxes start empty and the outgoing draft reads **Ready**.
 2. Select **Phrase** to cycle through five drafts. **Del** removes the final
    character. Use **Prev** and **Next** to choose a letter, digit, space or
    punctuation mark. **Add** appends the chosen character.
@@ -29,7 +26,8 @@ KEY2 to return to the launcher. Studio simulates the screens offline.
    both inboxes and the draft.
 
 Tap each target or use KEY1 to move the highlight and release KEY2 to
-activate. Holding KEY2 returns to the launcher.
+activate. Tap Back or swipe right from the left edge to return to
+Developer. Hold KEY2 for 700 ms to return to the desktop.
 
 ## Packet format
 
@@ -69,6 +67,6 @@ must fail with the transmission lock message.
 c++ -std=c++17 -Ifirmware/Wolfy -DWOLFY_WALKIE_TX=1 -fsyntax-only tests/walkie.cpp
 ```
 
-The shortcut checks also exercise reordered launcher slots, key and touch
-input and release after wake. Physical buttons, touch and RF behavior remain
-board checks under [#8](https://github.com/RomThpt/Wolfy/issues/8).
+The [navigation checks](../tests/navigation.cpp) exercise menu routes,
+key and touch input and release after wake. Physical buttons, touch and RF
+behavior remain board checks under [#8](https://github.com/RomThpt/Wolfy/issues/8).

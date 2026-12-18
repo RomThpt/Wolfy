@@ -1,8 +1,8 @@
 # Music
 
-Open **Music** on page five of the default launcher. The Nesso N1 uses
+Open **Menu → Play → Music**. The Nesso N1 uses
 its built-in buzzer. No cable, network or accessory is needed. A fresh
-setup is muted. To hear notes, open **Controls → Setup** and cycle
+setup is muted. To hear notes, open **Favorites → Setup** and cycle
 **Muted** to Low, Medium or High.
 
 1. Select any of the eight beats, reading left to right across each row.

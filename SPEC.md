@@ -1,13 +1,13 @@
 # Wolfy
 
-**Product specification · Draft 0.5 · 17 December 2026**
+**Product specification · Draft 0.6 · 18 December 2026**
 
 Wolfy is a pocket multitool for the Arduino Nesso N1. The design takes
 inspiration from the Flipper Zero's small, self-contained tools. The goal is
 to take Wolfy out of a pocket, choose a tool and use it with one hand.
 
-The name, target board, multitool concept, interactive wolf, paginated
-launcher and custom themes are confirmed.
+The name, target board, multitool concept, interactive wolf, animated
+desktop, six menu categories and custom themes are confirmed.
 The first release described below is a proposal for discussion. An English prototype has
 passed host tests and compiled for the Nesso N1. See the [build instructions](README.md).
 Remote ships with both appliance profiles empty and cannot transmit by default. Physical validation
@@ -37,7 +37,7 @@ or computer. The proposed release outcomes are listed below.
 | Sensors | Read a Qwiic temperature module | Check identity before showing a fresh TMP116 or TMP117 reading |
 | Air Mouse | Move a computer pointer | Pair, enable and use rotation and click controls |
 | Media | Control a media player | Pair, enable and send playback or volume commands |
-| Walkie | Choose a messaging tool | Open Meshtastic, private LoRa Chat or Radio Settings, or send text between simulated peers in memory |
+| Walkie demo | Try messaging offline | Send text between two simulated peers in memory with the radio off |
 | Library | Manage themes and settings | Select a valid slot or back up and restore settings over USB |
 | Update | Install a signed build | Stage a newer version over USB and select it for boot only with local approval |
 | Music | Compose an eight-beat melody | Edit notes and rests, set a tempo and follow playback even when muted |
@@ -70,58 +70,67 @@ and [board datasheet](https://docs.arduino.cc/resources/datasheets/TPX00227-data
 
 ## 3. Interaction design
 
-The confirmed launcher starts with Remote highlighted. The WOLFY wordmark
-and battery status sit above a divider. An animated wolf appears to the
-left of Remote, Level and Battery on the first page. By default the next page holds
-Ports, Nearby, Radios and Themes. Each additional page holds up to four
-tools in a two-by-two grid. Page three starts with System, Focus, Motion
-and Games. Page four has Scope, Sensors, Air Mouse and Media. The fifth
-page has Walkie, Library, Update and Music. Page six has FSK, Home, LoRaWAN
-and LoRa Chat. Page seven has Mesh, Radio Settings, Radio Pair
-and Meshtastic.
-Advancing again returns to page one.
-The Evergreen theme uses mint highlights, ivory text and a dark pine background.
-An outline marks the selection.
+Wolfy 6 replaces the paged launcher with an animated desktop. Start with
+**Menu** selected. Show the themed wolf against a lakeside landscape, UTC
+(`--:--` when unset) and battery status. Indicate unreadable charge with
+a question mark. During wireless shutdown retries, show **Stopping** in
+place of the gauge. Keep all touch targets inside 240 × 135 pixels.
 
-Tap the wolf or highlight Wolfy after Battery to open the companion.
-The input rules below also apply to this view.
+Open the [six categories](README.md#find-a-tool) in this order.
 
-| Input | Launcher | Inside a tool |
-| --- | --- | --- |
-| Tap a labeled target | Open the tool | Activate that control |
-| Tap the back arrow | No action | Return to the parent screen or launcher |
-| Press KEY1 briefly | Cycle through all tools in page order | Move to the next control, if any |
-| Hold KEY1 for 700 ms or swipe down from the header | Open Controls | No shortcut |
-| Release KEY2 after a short press | Open the highlighted tool | Activate the highlighted control |
-| Hold KEY2 for 700 ms | Stay on the launcher | Return to the launcher and consume the release |
+| Category | Default contents |
+| --- | --- |
+| Messages | Meshtastic, LoRa Chat, Mesh |
+| Radio | Radios, Nearby, FSK, LoRaWAN |
+| Control | Remote, Home, Media, Air Mouse |
+| Tools | Level, Ports, Sensors, Scope, Motion, Focus |
+| Play | Music, Games |
+| Settings | Device setup, Battery, Wolfy, Themes, System, Library, Update, Radio Settings, Radio Pair, Developer |
 
-Controls initially links to Battery, Radios, Themes and System. Closing it
-without choosing a shortcut preserves the launcher selection. Require at
-least 45 pixels of downward travel from the launcher header and release.
-Cancel on lateral movement over 24 pixels, upward reversal over 12 pixels,
-a failed touch read or a key press.
+Show up to three rows. Mark the selection with a highlight and a chevron.
+Center it where possible and show the scroll position for longer lists.
 
-Return to the same page with the last tool highlighted. Opening a tool never
-activates a command. A touch must start and end on the same target. Moving
-off a target cancels the tap. Ignore a held input across screen changes until
-it is released.
+| Input | Result |
+| --- | --- |
+| Tap a target or release KEY2 after a short press | Open the tapped or highlighted item, or activate its control |
+| Press KEY1 briefly | Cycle through Menu, Favorites, Wolfy and Battery on the desktop. Elsewhere, cycle through rows or controls |
+| Tap the wolf or battery on the desktop | Open the companion or Battery directly |
+| Start below the list header and swipe up or down at least 32 pixels | Move to the next or previous row without wrapping or opening it |
+| Tap Back or swipe right at least 60 pixels starting in the leftmost 16 pixels | Return one level with the previous selection highlighted. Stay put on the desktop |
+| Hold KEY1 for 700 ms or swipe down at least 45 pixels from the top 32 pixels | Exit the current tool and open Favorites. Back from Favorites returns to the desktop |
+| Hold KEY2 for 700 ms | Return to the desktop with Menu highlighted. Consume the release |
 
-Every action must remain accessible with the two keys if touch fails.
+Resolve swipes on release. Reject swipes that drift more than 24 pixels
+across the intended axis or reverse more than 12 pixels after a drag.
+Cancel a tap permanently if the finger leaves its target or travels more
+than 24 pixels from the starting point on either axis, even if it returns.
+Continue checking the separate swipe thresholds until release. Cancel
+overlapping inputs and abandon a touch on a failed read. Opening a tool
+never activates a command. Consume held input across screen changes
+until release.
+
+Keep all tools and controls reachable with two keys if touch fails.
 Use text or a shape alongside color to indicate status. Start with English
 interface labels for the prototype, subject to the language decision below.
 
 ## 4. Tool behavior
 
-### Controls
+### Favorites and setup
 
-**Setup** is the fifth Controls target. Allow any tool in one of four
-distinct favorite slots. Keep the mascot and three first-page tools fixed.
-Reorder later tools across page boundaries and preserve the selected tool.
-Persist these choices together with volume, mute, color dimming and saver
-mode. Keep unreadable settings intact and indicate unsaved changes.
+Start with Battery, Radios, Themes and System as four distinct favorites.
+The fifth target, **Setup**, also opens from **Settings → Device setup**.
+In Arrange, swap neighboring movable tools within the same category.
+Keep Remote, Level, Battery, Wolfy, Device setup and Developer fixed.
+Use the existing registration IDs and apply saved order separately to
+each category. Preserve earlier backups and favorites. A pinned Walkie
+ID opens **Messages** and carries that label in Favorites and Arrange.
+Keep all three demos under **Settings → Developer**.
+
+Persist favorites and order together with volume, mute, color dimming and
+saver mode. Keep unreadable settings intact and indicate unsaved changes.
 
 Set UTC hours and minutes offline with explicit confirmation. Show the
-clock on the launcher when known. Do not persist a stale time of day.
+clock on the desktop when known. Do not persist a stale time of day.
 Provide three buzzer duty levels and mute. Use software dimming because
 the backlight is binary. No vibration control is available.
 
@@ -129,7 +138,7 @@ the backlight is binary. No vibration control is available.
 
 The confirmed prototype behavior is as follows.
 
-- On the first launcher page and in the companion view, Wolfy blinks and dozes after
+- On the desktop and in the companion view, Wolfy blinks and dozes after
   12 seconds without a reaction or screen change. Waking the display starts
   a brief wake animation. A charging or pre-charge reading takes priority
   over the tired pose at 15% or less. Unknown charge never means empty.
@@ -245,9 +254,10 @@ discard incomplete or invalid uploads. Once saved, a theme survives a lost
 confirmation. **Reset** restores Evergreen across restarts.
 
 Apply the palette to every on-device screen and use the selected animation
-frames and icons on the launcher and companion. Load the newest valid
-selection offline. If no selection can be read, use Evergreen. Keep the
-two 64 KiB theme slots outside FFat and block uploads on unknown data.
+frames on the desktop and companion. Show the eight original tool icons
+in their menu rows. Load the newest valid selection offline. If no
+selection can be read, use Evergreen. Keep the two 64 KiB theme slots
+outside FFat and block uploads on unknown data.
 
 ### System
 
@@ -271,10 +281,12 @@ radio compatibility and power use still need hardware checks.
 - [Air Mouse and Media](docs/hid.md) require Pair and a separate Enable
   after the peer appears. Stop on idle blanking, link loss, exit or the
   two-minute limit. Stop pointing if fresh gyro data stops for 250 ms.
-- [Walkie](docs/walkie.md) opens Meshtastic, private LoRa Chat or Radio
-  Settings without activating a radio. Preserve the Walkie launcher slot
-  and return to Walkie on Back. The Local Demo simulates two peers with
-  RF off and clears both inboxes on exit, blanking or after 60 seconds.
+- **Messages** replaces the Walkie hub. Open each messaging tool idle.
+  Keep Radio Settings and Radio Pair in Settings. Under Developer, show
+  **Walkie demo**, **LoRa Chat demo** and **Mesh demo**. Require **Start
+  demo** for each simulation and return to Developer on Back. Keep radios
+  off. [Walkie](docs/walkie.md) simulates two peers and clears their
+  inboxes on Stop, exit, blanking or after 60 seconds.
 - [Library](docs/library.md) selects one of two validated theme slots.
   Export settings or review a restore over USB for up to 30 seconds.
   Applying a restore requires a fresh confirmation on the device.
@@ -358,7 +370,7 @@ Keep input handling, rendering and device access separate
 so navigation can be tested without a board.
 
 - A shared input handler turns touch and key events into actions. The
-  launcher owns navigation, inactivity timing and wake behavior.
+  shell owns navigation, inactivity timing and wake behavior.
 - Each tool owns its screen state and releases its resources on exit.
   A missing peripheral should disable only the affected feature.
 - Require an initialized display and a completed action before starting
@@ -378,15 +390,15 @@ observed results when testing.
 
 | ID | Test | Expected result |
 | --- | --- | --- |
-| W01 | Start on battery with USB disconnected | Launcher accepts input within 3 seconds of power-on |
-| W02 | Open and exit every tool using keys only, then touch only. Open Walkie shortcuts with reordered tools | Both paths work and the previous selection is preserved. Shortcuts open the intended idle screens |
-| W03 | Hold KEY2 inside Remote, then release it | Launcher appears and no IR command is sent |
+| W01 | Start on battery with USB disconnected | Animated desktop accepts input within 3 seconds of power-on. Menu is highlighted |
+| W02 | Open every tool in all six categories using keys only, then touch only. Try the wolf and battery shortcuts | Both paths reach each idle screen. Back restores the parent selection. Holding KEY2 returns to the desktop with Menu highlighted |
+| W03 | Open Control → Remote, hold KEY2 for 700 ms and release | Desktop stays visible. No IR command is sent and Menu stays closed |
 | W04 | Let the display blank, then tap Power | The screen wakes and the appliance stays unchanged |
 | W05 | Exercise each command on the agreed appliance from 1 m away | Each action produces the expected response exactly once |
 | W06 | Zero Level, tilt each axis independently, then return to the reference | The correct axis responds and the bubble returns to the center target |
 | W07 | Disconnect and reconnect USB while Battery is open | Values refresh without freezing or inventing a charge state |
 | W08 | Simulate unavailable touch, IMU and gauge readings separately | Keys still work, missing data is explicit and other tools remain usable |
-| W09 | Run 50 open and close cycles across all launcher pages | No reset, stuck input or unintended IR transmission occurs |
+| W09 | Run 50 open and close cycles across the six categories. Scroll long lists, swipe back from the left edge and cancel drags | No reset, stuck input, accidental selection or IR transmission. Focus and scroll position match each route |
 | W10 | Open Wolfy with each input path, pet, howl, twist from rest, toggle sound and restart | Reactions animate and flash the LED. A fresh setup is silent. The beep follows the saved setting |
 | W11 | Observe idle, low charge, charging, blanking and wake. Wake by touching Sound | Wolfy dozes, appears tired at 15% or less and reacts to charging. The display blanks at 30 seconds. Wake leaves sound unchanged |
 | W12 | Probe Qwiic with no accessory and a known compatible device. Read known Grove and HAT inputs | Internal addresses are skipped. The external address, digital levels and raw ADC counts match the fixture |
@@ -394,19 +406,19 @@ observed results when testing.
 | W14 | Check Link, BLE and Beacon on a phone. Try Find with sound on and off. Keep the display awake | Only charge is shared over Link and BLE. Find shows a message and respects mute. Beacon shows the temporary name only. Switch, BLE disconnect and timeout end the relevant mode |
 | W15 | Attach the LoRa antenna. Try LoRa muted and with sound, vary received power, then switch to 802.15.4 and keep the display awake | At 868 MHz, verify live dBm, the rolling graph, peaks, ears and pitch, rate and volume. Check HIGH and history. Cycle channels 11–26 and verify independent means and silent readings. No transmission. Listening stops within one minute |
 | W16 | Open each session-based tool, cancel input, start activity, blank and wake. Simulate a failed radio stop | Entry, cancellation and wake start nothing. Blanking stops activity. Shutdown retries block new wireless sessions |
-| W17 | Install distinct themes over USB and temporary Wi-Fi, then reboot offline | Both modes show instructions and report success. The chosen icons, mascot and palette persist across the original pages, with the palette applied to all tools |
+| W17 | Install distinct themes over USB and temporary Wi-Fi, then reboot offline | Both modes show instructions and report success. The chosen wolf animates on the desktop and companion. The original eight tool rows retain their icons and all screens use the palette |
 | W18 | Interrupt an upload, reject a damaged file, simulate unavailable storage and reset a valid installation | Keep the previous valid selection on failed transfer. Fall back to Evergreen if nothing loads. Reset survives reboot |
 | W19 | Leave Themes idle during transfer, hold Stop through completion and switch to Nearby or Radios after exit | Stay awake for up to two minutes, then show the result for 30 seconds. No restart on release. No overlapping radio activity |
-| W20 | Open Controls by swipe and KEY1, cancel each path and open System offline | Cancellation and wake trigger no shortcut. The correct tool stays highlighted after exit. System shows available values and marks an unset clock |
-| W21 | Rearrange later tools, swap favorites, set UTC and adjust volume, colors and saver. Restart offline | Launcher routing and preferences persist. UTC appears when set. Saver blanks eligible screens at 15 seconds as defined in section 5 |
+| W20 | Open Favorites by tap, header swipe and KEY1 hold. Try interrupted swipes, wake and Back. Open System offline | Cancellation, release and wake activate no shortcut. Back from System restores the favorite. System shows available values and marks an unset clock |
+| W21 | Reorder tools within a category, swap favorites, set UTC and adjust volume, colors and saver. Restart offline | Group membership, order and preferences persist. The desktop shows UTC when set. Saver blanks eligible screens at 15 seconds as defined in section 5 |
 | W22 | Cancel deep sleep, retry with shutdown pending, then confirm when ready | Only the final confirmation sleeps. Restart after 60 seconds consumes held inputs |
 | W23 | Shake, flip, zero Level and install a theme. Wait for save and restart offline | Each accepted event earns its reward once. XP and badges persist |
 | W24 | Finish work, a break and a game while holding a control | One reward per successful outcome, none for a break. Release starts nothing |
 | W25 | Track steps and play by tilt, then interrupt readings | No stale steps or moves. Games still accept buttons. Exit stops sampling |
 | W26 | Compare Scope with Ports, disconnect a temperature sensor and blank the screen | Trace gaps and failed readings are explicit. Acquisition stops on blanking |
 | W27 | Pair with an authorized host, enable each HID tool and interrupt the link. Try Nearby during shutdown | No input before Enable. Check pointer orientation, click release and media response. No overlapping radio activity |
-| W28 | Exchange local texts in Walkie and LoRa Chat and swap peers. Run the three-node Mesh demo and verify the Meshtastic wire fixture. Restart each mode | Local demos deliver with radios off and restart with an empty inbox and a Ready draft. The public wire fixture matches and the Meshtastic draft resets |
-| W29 | Switch slots, restore reordered favorites and stage a signed newer build. Cancel each USB review before repeating with confirmation | Cancellations preserve preferences and boot selection. Confirmed changes survive restart. Held input cannot confirm |
+| W28 | Start all three demos under Settings → Developer. Swap peers in Walkie and LoRa Chat, send via the Mesh relay and restart. Separately check the Meshtastic wire fixture | Demos deliver locally with radios off and restart with an empty inbox and Ready draft. Back returns to Developer. The public wire fixture matches and the Meshtastic draft resets |
+| W29 | Switch slots, restore a paged backup with a Walkie favorite and reordered tools, then stage a signed newer build. Cancel each USB review before repeating with confirmation | Cancellations preserve preferences and boot selection. Confirmed changes survive restart. Walkie opens Messages, order stays within categories and held input cannot confirm |
 
 Before any firmware replacement, confirm the connected board, obtain
 permission to flash, save a private backup of the current flash contents

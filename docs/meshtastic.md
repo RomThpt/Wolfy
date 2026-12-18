@@ -1,8 +1,9 @@
 # Meshtastic public text
 
 Attach the LoRa antenna. In [**Radio Settings**](radio-settings.md), select **France** and confirm the
-antenna. Enable TX there if you want to send. Open **Meshtastic** and
-choose **Listen**. Wolfy shows the latest public text under **In**.
+antenna. Enable TX there if you want to send.
+Open **Menu → Messages → Meshtastic** and choose **Listen**. Wolfy shows
+the latest public text under **In**.
 Use **More** to page through an incoming message longer than 32 characters.
 
 Use **Phrase** to fill the draft or **Prev**, **Next**, **Add** and **Del**

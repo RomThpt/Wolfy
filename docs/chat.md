@@ -6,7 +6,8 @@ The default build locks transmission. Only EU868 is supported.
 
 ## Local demo
 
-1. Select **Demo**. The first side starts with a **Ready** draft.
+1. Open **Menu → Settings → Developer → LoRa Chat demo**. Select
+   **Start demo**. The first side starts with a **Ready** draft.
 2. Select **Send**, then **Swap**. The other side shows the received text.
 3. Choose a **Phrase** or use **Prev**, **Next**, **Add** and **Del** to
    edit up to 28 printable ASCII characters. Send a reply and swap again.
@@ -22,8 +23,9 @@ keeps the radio off. Studio simulates the editor and inboxes in memory.
    suitable antenna to each board. Select France and confirm the antenna
    in [Radio Settings](radio-settings.md) before opening **Listen**. Enable
    TX there to use the separate in-session antenna control.
-2. Provision each board as described below. Select **Listen** on both
-   boards. Pair or radio initialization failures leave the tool idle.
+2. Provision each board as described below. On both boards, open
+   **Menu → Messages → LoRa Chat** and select **Listen**. Pair or radio
+   initialization failures leave the tool idle.
 3. Select **Ant?** on the sending board to confirm its antenna. Compose a
    message and select **Send**. **Sent** confirms local transmission.
    Check the other board's inbox for delivery. There are no acknowledgments

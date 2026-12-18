@@ -16,7 +16,10 @@ Evergreen opens immediately. No server, network or package install is needed.
    Import or export a single tile as a native-size PNG.
 3. Choose an animation. Assign each of its four steps a frame number, or
    click a step to edit the shared frame. Play advances every 300 ms.
-   Tap the preview or use Next, Select and Back to explore the launcher.
+   Try the [desktop and menus](../README.md#navigate-wolfy-6) by tapping
+   the preview or using Next, Select and Back. Hold KEY1 for Favorites
+   or KEY2 for the desktop. Check the wolf on the desktop and the
+   eight original icons in their tool rows.
    The simulation uses packed pixels, approximate fonts and sample readings.
    Preview buttons cannot control hardware or start a transfer.
 4. Choose a palette entry and change its color. The editor preserves pixel
@@ -32,7 +35,7 @@ Evergreen opens immediately. No server, network or package install is needed.
 
 ### Install
 
-Open the second launcher page and **Themes**. Tap a control or cycle with KEY1 and
+Open **Menu → Settings → Themes**. Tap a control or cycle with KEY1 and
 short-press KEY2 to select USB, Wi-Fi or Reset. Wait for any previous
 wireless session to finish stopping. Each installer stays awake for up to
 two minutes. Tap **Stop** to cancel. Tap **Back** or hold KEY2 for 700 ms
@@ -56,7 +59,7 @@ colors so it remains readable during recovery.
 
 ### Device library
 
-On builds with **Library**, select **A** or **B** to switch between validated
+Open **Menu → Settings → Library**. Select **A** or **B** to switch between validated
 installed themes. Back up or restore device settings in Studio over USB.
 See the [device library guide](../docs/library.md) for rollback and local
 confirmation. Studio also links to the [signed updater](../tools/update/index.html).

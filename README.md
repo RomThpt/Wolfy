@@ -1,22 +1,52 @@
 # Wolfy
 
 Wolfy is an English-language multitool prototype for the Arduino Nesso N1.
-The launcher starts on Remote. Tap a tool to open it, or press KEY1 to
-move the highlight and release KEY2 after a short press to select it.
-Tap the page counter to advance one page. After the last page it returns
-to the first. KEY1 cycles through every tool, skipping empty slots.
 
-Swipe down from the launcher header or hold KEY1 for 700 ms on the
-launcher to open **Controls**. The default favorites are Battery, Radios,
-Themes and System. Opening a shortcut starts no radio or transfer.
+## Navigate Wolfy 6
 
-Tap **Back** to go up one screen or hold KEY2 for 700 ms to return to the launcher.
-By default the display blanks after 30 seconds without touch or key input, except
-in Level or while Focus, Motion, Games, Themes, Update or Radio Pair has an active session.
-The first gesture only wakes the display. The table follows the default order
-across seven pages. Try all 28 tools in the offline
-[Wolfy Studio preview](tools/theme/index.html). Its controls simulate
-device actions locally.
+Wolfy starts on an animated desktop with **Menu** selected. Tap **Menu**
+to choose a category, then tap a tool. Swipe up or down on the list to
+move one row at a time. Tap the wolf to play or the battery to see its
+readings. The clock shows UTC or `--:--` until set.
+
+- **Keys only** — Press KEY1 briefly to cycle through Menu, Favorites,
+  Wolfy and Battery. Release KEY2 after a short press to select. Repeat
+  inside lists and tools. Hold KEY2 for 700 ms to return to the desktop
+  with Menu selected. Releasing it there does nothing.
+- **Back** — Tap the back arrow or swipe right starting at the left edge.
+  This returns one level and highlights the item you opened.
+- **Favorites** — Tap Favorites on the desktop, hold KEY1 for 700 ms or
+  swipe down from the top of the screen. The last two shortcuts leave
+  the current tool. Back from Favorites returns to the desktop. The
+  initial shortcuts are Battery, Radios, Themes and System.
+
+The first gesture after blanking only wakes the display. The default
+timeout is 30 seconds, except in Level or while Focus, Motion, Games,
+Themes, Update or Radio Pair has an active session.
+
+### Find a tool
+
+The six categories replace the seven launcher pages. These are the
+default lists in **Menu**.
+
+| Category | Items in order |
+| --- | --- |
+| Messages | Meshtastic, LoRa Chat, Mesh |
+| Radio | Radios, Nearby, FSK, LoRaWAN |
+| Control | Remote, Home, Media, Air Mouse |
+| Tools | Level, Ports, Sensors, Scope, Motion, Focus |
+| Play | Music, Games |
+| Settings | Device setup, Battery, Wolfy, Themes, System, Library, Update, Radio Settings, Radio Pair, Developer |
+
+**Messages** replaces the Walkie hub. For a simulation, open **Settings →
+Developer**, choose **Walkie demo**, **LoRa Chat demo** or **Mesh demo**
+and select **Start demo**. All three keep the radio off. Opening a tool
+from Messages leaves it idle until you choose an action.
+
+Try these paths in the offline [Wolfy Studio preview](tools/theme/index.html).
+Its controls simulate device actions locally.
+
+### Tool reference
 
 | Tool | Hardware | How to use it |
 | --- | --- | --- |
@@ -36,7 +66,7 @@ device actions locally.
 | [Sensors](docs/lab.md#sensors) | Qwiic | Select the address of a TMP116 or TMP117 module and choose **Read**. |
 | [Air Mouse](docs/hid.md) | Bluetooth LE and BMI270 | Pair with your computer, check the peer, then choose **Enable** to point and click. |
 | [Media](docs/hid.md) | Bluetooth LE | Pair and enable playback and volume controls on your computer. |
-| [Walkie](docs/walkie.md) | Launcher and memory | Open Meshtastic, private LoRa Chat or Radio Settings. The local demo sends text between simulated peers. |
+| [Walkie demo](docs/walkie.md) | Memory | Send text between two simulated peers under Settings → Developer. |
 | [Library](docs/library.md) | Flash and USB | Switch between two stored themes or back up and restore settings. |
 | [Update](docs/update.md) | USB and flash | Verify a signed package, confirm installation on Wolfy and restart manually. |
 | [Music](docs/music.md) | Buzzer | Set eight notes or rests, adjust the tempo and play once. Enable sound in Setup to hear the melody. |
@@ -52,10 +82,11 @@ device actions locally.
 The [Thread profile](docs/thread.md) extends Home to one CoAP endpoint
 through an owner-configured Thread Border Router.
 
-## Customize Controls
+## Customize Favorites
 
-Select **Setup** in the Controls header or press KEY1 four times from the
-first favorite and release KEY2. Changes to sound, colors, idle timeout,
+Open **Menu → Settings → Device setup** or tap **Setup** in the Favorites
+header. With keys, hold KEY1 to open Favorites, release it, then press
+KEY1 four times and briefly press KEY2. Changes to sound, colors, idle timeout,
 favorites and order save locally. “Unsaved” or “!” indicates a storage error.
 
 - Cycle **Muted** through low, medium and high buzzer output. The companion
@@ -65,10 +96,11 @@ favorites and order save locally. “Unsaved” or “!” indicates a storage e
 - Select **Saver 15s** to shorten the idle timeout. The same tools stay
   awake during use. Themes retains its 30-second result timer.
 - Select **Set UTC**, advance hours and minutes separately and choose **Set**
-  or **Cancel**. The launcher shows the time beside the page number. A loss
-  of power may clear the clock. There is no network time synchronization.
+  or **Cancel**. The desktop shows the time. A loss of power may clear
+  the clock. There is no network time synchronization.
 - In **Arrange**, use **< Tool** and **Tool >** to select a tool. Move it
-  with **Earlier** and **Later**. The first page is fixed. Cycle the numbered
+  within its category with **Earlier** and **Later**. Remote, Level,
+  Battery and Wolfy stay fixed. To change a shortcut, cycle the numbered
   favorite in the lower left and select **Pin here**. Pinning an existing
   favorite swaps its position with the chosen slot.
 - **Deep sleep** opens a confirmation with **Cancel** selected. **Sleep 60s**
@@ -76,10 +108,18 @@ favorites and order save locally. “Unsaved” or “!” indicates a storage e
   cannot wake the device early. If shutdown or a progress save is pending,
   wait and try again. Timer wake and power draw still need board testing.
 
+### Upgrading from the paged launcher
+
+Keep your settings or restore a [Library backup](docs/library.md). Your
+saved order applies within each category. Tools always stay in their
+assigned categories. An old Walkie favorite becomes **Messages** and
+opens the list of messaging tools. You can also pin **Messages** in
+Arrange. Developer stays last in Settings.
+
 ## Meet Wolfy
 
-Tap the wolf or press KEY1 three times from the startup selection, then
-release KEY2 after a short press. Tap **Pet** or **Howl**, or use KEY1 to
+Tap the wolf on the desktop. With keys, press KEY1 twice from the startup
+selection and briefly press KEY2. Tap **Pet** or **Howl**, or use KEY1 to
 highlight a control and KEY2 to activate it. Hold still briefly and twist
 the board in the plane of the screen to make Wolfy run. Try two shakes
 from rest or turn the board face down from face up. These reactions and
@@ -89,7 +129,7 @@ flashes the LED. **Sound off** means muted, the initial setting. Tap it to
 enable a short beep on each reaction. Sound is saved locally when toggled.
 “Unsaved” means the change applies now but may be lost after a restart.
 
-## Use the other pages
+## Use the tools
 
 Opening a tool leaves its controls idle. Tap a control or select it with
 KEY1 and KEY2. Leaving or blanking stops scans, USB output and wireless
@@ -147,7 +187,7 @@ for oscillator setup or **RX failed** for entering receive mode.
 
 ### Themes
 
-Choose **Themes** (initially on the second page) to see the active theme. Wolfy loads the
+Choose **Settings → Themes** to see the active theme. Wolfy loads the
 latest valid selection from local flash at startup, with Evergreen built in
 as a fallback. No network or computer is required to use an installed theme.
 
@@ -163,24 +203,25 @@ as a fallback. No network or computer is required to use an installed theme.
 
 ### System
 
-Open **System** from the launcher or its default shortcut in **Controls**. Readings update
-once per second. Temperature is measured inside the chip. A dash means
-unavailable. The clock reads **Unset** until the system has a valid time.
+Open **Settings → System** or use its default shortcut in **Favorites**.
+Readings update once per second. Temperature is measured inside the chip.
+A dash means unavailable. The clock reads **Unset** until the system has
+a valid time.
 This view works offline and never connects to a time server.
 
-System and all later tools use the [native app SDK](sdk/README.md).
+System is an example of a tool built with the [native app SDK](sdk/README.md).
 
 ### Library and Update
 
 Open [Wolfy Studio](tools/theme/index.html) locally. Its **Device settings**
-section works with **Library** → **USB**. A backup includes the launcher
+section works with **Settings → Library → USB**. A backup includes the tool
 order and favorites. A restore needs **Confirm** on the device. See the
 [Library guide](docs/library.md) for what gets saved and how to switch themes.
 
 For firmware, follow the [signed update guide](docs/update.md). The **Verify
 a signed firmware update** link in Studio opens the [offline verifier](tools/update/index.html).
 On an authorized board with a verified backup, choose **Start USB** in
-**Update**. Check the staged version and choose **Install** on Wolfy.
+**Settings → Update**. Check the staged version and choose **Install** on Wolfy.
 Power cycle manually only after “Restart to apply”.
 
 ## Host checks

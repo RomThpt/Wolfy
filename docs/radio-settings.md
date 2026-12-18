@@ -1,6 +1,6 @@
 # Radio Settings
 
-Open **Radio Settings** on page seven. Select **France** only when using
+Open **Menu → Settings → Radio Settings**. Select **France** only when using
 an authorized Nesso N1 with its suitable 868 MHz antenna in France.
 The region and modem presets are saved locally. New installations start
 with the region **Off**. Opening this screen starts no radio.

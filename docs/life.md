@@ -1,7 +1,7 @@
 # Companion progression
 
 The companion keeps its progress between views. These are prototype choices
-for [issue #37](https://github.com/RomThpt/Wolfy/issues/37). [Controls](../README.md#customize-controls)
+for [issue #37](https://github.com/RomThpt/Wolfy/issues/37). [Setup](../README.md#customize-favorites)
 shares the companion mute switch and sets the buzzer level. The companion
 title shows progress. Successful Level zeroing and committed theme installs
 award five XP each, including an installation whose browser reply was lost.

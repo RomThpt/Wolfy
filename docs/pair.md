@@ -1,8 +1,8 @@
 # Radio Pair
 
-Use **Radio Pair** on each owned Wolfy and the local Python 3 tool on a
-trusted Mac. Pairing needs two connected Nesso N1 boards. Mesh can also
-include one or two owned relay boards in the same session. With one
+Use **Menu → Settings → Radio Pair** on each owned Wolfy and the local
+Python 3 tool on a trusted Mac. Pairing needs two connected Nesso N1 boards.
+Mesh can also include one or two owned relay boards in the same session. With one
 board, you can still remove its pairing, use the LoRa Chat and Mesh
 demos, and change settings in the other radio tools.
 
