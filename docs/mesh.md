@@ -6,7 +6,7 @@ offers an offline demo and keeps live Mesh locked.
 
 ## Try the demo
 
-1. Go to page seven and open **Mesh**. Select **Demo**.
+1. Open **Menu → Settings → Developer → Mesh demo**. Select **Start demo**.
 2. Select **Phrase** to cycle the draft, then select **Send**. The screen
    shows **Demo: A > relay > B** and the message received at B.
 3. Select **Stop** to clear the draft and inbox. Back, blanking and the
@@ -31,9 +31,9 @@ keys if any node loses state or if you change the membership.
 
 ## Start a session
 
-Attach the antenna, select **Ant OK**, then select **Start** on an
-endpoint or **Relay** on a provisioned relay. The second action opens the
-radio session. At an endpoint, choose one of the preset phrases and
+Attach the antenna and open **Menu → Messages → Mesh**. Select **Ant OK**,
+then **Start** on an endpoint or **Relay** on a provisioned relay.
+This opens the radio session. At an endpoint, choose a preset phrase and
 select **Send**. **Sent** confirms the local operation. Check the
 other endpoint's inbox for delivery.
 

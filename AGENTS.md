@@ -27,8 +27,10 @@ Radio Settings authorization and a durable shared airtime reservation. Keep
 receive-only measurements and local demos free of transmit commands.
 
 Append new apps to the [registry](firmware/Wolfy/NativeApps.h). Their order
-defines persistent IDs for settings, favorites and backups. Follow the
-[SDK guide](sdk/README.md) for shutdown, input and motion handling.
+defines persistent IDs for settings, favorites and backups. Add each app
+to one category in `Menu.h` and mirror its route in Studio. Keep the
+Walkie favorite mapped to Messages and local demos under Settings →
+Developer. See the [SDK guide](sdk/README.md) for shutdown and input.
 
 Load themes once at startup and keep the mapped flash valid while rendering.
 Reserve the two slots at `0xfd0000` and plan FFat migration before changing

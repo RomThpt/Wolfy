@@ -1,12 +1,12 @@
 # Device library and settings
 
 [Library](../firmware/Wolfy/LibraryApp.h) manages stored themes and
-launcher settings offline.
+device settings offline.
 
 ## Choose a theme
 
-Open Library and select **A** or **B**. Each row shows the validated theme
-name or **Unavailable**. The title below the header shows the current theme.
+Open **Menu → Settings → Library** and select **A** or **B**. Each row shows
+the validated theme name or **Unavailable**. The title below the header shows the current theme.
 Switch back by selecting the other row. **Reset** in Themes selects
 Evergreen. Both stored themes remain selectable until another upload replaces
 one. The installer uses the slot opposite the latest selection. Keep the
@@ -28,7 +28,7 @@ and resetting never erase a sector or change the partition layout.
 2. Open **Library** on Wolfy and choose **USB**. In Studio under **Device
    settings**, choose **Back up settings** and select the board port.
    Save the downloaded `.wfs` file. It contains sound, volume, dimming,
-   power saving, favorites and launcher order. Themes and companion
+   power saving, favorites and tool order. Themes and companion
    progress stay separate.
 3. To restore, select the file in Studio, start another **USB** session in
    Library and choose **Restore settings**. After selecting the port,
@@ -38,6 +38,11 @@ and resetting never erase a sector or change the partition layout.
    any unconfirmed restore. A browser cancellation may occur after the
    transfer. Cancel on Wolfy as well. If a transfer fails, reopen **USB**
    and retry with a complete file.
+
+Backups from the paged launcher keep their tool IDs. Wolfy 6 applies the
+saved order within each [category](../README.md#find-a-tool). A restored
+Walkie favorite reads **Messages** and opens the messaging list. The local
+simulations are under **Settings → Developer**.
 
 Firmware uses the [signed updater](../tools/update/index.html) linked
 from Studio. See the [verification and install guide](update.md).

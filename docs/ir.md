@@ -1,10 +1,10 @@
 # Remote
 
-Remote opens on TV with Vol + focused. Tap the title to change between TV
-and AC. With keys, move past Vol + with KEY1 and press KEY2 on the title.
+Open **Menu → Control → Remote**. TV opens with Vol + focused.
+Tap the title to switch between TV and AC. With keys, move past Vol + with KEY1 and press KEY2 on the title.
 Changing profile sends nothing. Tap a command or briefly press KEY2 to send
 once on release. Drag outside the control to cancel a tap. Hold KEY2 for
-700 ms to return to the launcher. Reopening Remote restores TV.
+700 ms to return to the desktop. Reopening Remote restores TV.
 
 Both profiles ship empty. **No remote configured** disables all four
 commands for that profile. No IR pin setup occurs on entry, while switching
